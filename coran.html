@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cercles Iqra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Mise en page : une page de lecture continue, avec un espace d'étude (lecteur + répétition) au centre.
+   Palette : vert-bleu profond, papier à reflet vert, or discret réservé aux ornements de verset. */
+:root{
+  --paper:#f3f6f2;
+  --surface:#ffffff;
+  --ink:#142b26;
+  --muted:#4d625c;
+  --emerald:#0d6657;
+  --emerald-ink:#ffffff;
+  --emerald-soft:#d9ebe5;
+  --gold:#8a6a1c;
+  --gold-soft:#e9dfbf;
+  --line:#cfdcd6;
+  --focus:#0d6657;
+  --warn:#8a4b0f;
+  --font-ar:'Amiri','Scheherazade New','Noto Naskh Arabic',serif;
+  --font-ui:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0e1917;--surface:#142320;--ink:#e4eee9;--muted:#9db3ab;--emerald:#4fbfa6;--emerald-ink:#06231d;
+    --emerald-soft:#173a32;--gold:#d6b45e;--gold-soft:#3a3118;--line:#27403a;--focus:#4fbfa6;--warn:#e3a867;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0e1917;--surface:#142320;--ink:#e4eee9;--muted:#9db3ab;--emerald:#4fbfa6;--emerald-ink:#06231d;
+  --emerald-soft:#173a32;--gold:#d6b45e;--gold-soft:#3a3118;--line:#27403a;--focus:#4fbfa6;--warn:#e3a867;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--font-ui);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--paper)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{padding-block:3.5rem;scroll-margin-top:4.5rem}
+h1,h2,h3{font-family:var(--font-ui);text-wrap:balance;margin:0}
+h2{font-size:clamp(1.6rem,3.6vw,2.2rem);font-weight:800;letter-spacing:-.015em;line-height:1.15}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem}
+.lead{color:var(--muted);max-width:62ch;margin-top:.8rem}
+.ar{font-family:var(--font-ar)}
+
+/* En-tête */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:1rem;padding-block:.55rem}
+.brand{display:flex;align-items:baseline;gap:.5rem;text-decoration:none;color:var(--ink);font-weight:800;white-space:nowrap}
+.brand .ar{font-size:1.5rem;color:var(--emerald);line-height:1}
+.links{display:flex;gap:.2rem;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none;justify-content:flex-end}
+.links::-webkit-scrollbar{display:none}
+.links a{white-space:nowrap;padding:.45rem .75rem;border-radius:999px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.9rem}
+.links a:hover{background:var(--emerald-soft);color:var(--ink)}
+
+/* Boutons et champs */
+.btn{font:600 .95rem var(--font-ui);padding:.7rem 1.15rem;border-radius:8px;border:1px solid var(--emerald);cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none}
+.btn.primary{background:var(--emerald);color:var(--emerald-ink)}
+.btn.ghost{background:transparent;color:var(--emerald)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+select,input[type=text]{font:inherit;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;max-width:100%}
+label.field{display:flex;flex-direction:column;gap:.35rem;font-size:.85rem;font-weight:600;color:var(--muted);min-width:0}
+label.field select,label.field input{color:var(--ink);font-weight:500;font-size:1rem;width:100%}
+
+/* Accueil */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:2.5rem;align-items:center;padding-top:2.5rem}
+.hero h1{font-size:clamp(2.1rem,5.6vw,3.5rem);font-weight:800;line-height:1.06;letter-spacing:-.025em}
+.hero .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.6rem}
+.mushaf{background:var(--surface);border:1px solid var(--gold);border-radius:6px;padding:7px}
+.mushaf-in{border:1px solid var(--gold-soft);border-radius:3px;padding:1.4rem 1rem 1.1rem}
+.mushaf .cap{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:.9rem}
+.mushaf .verse{font-family:var(--font-ar);direction:rtl;text-align:center;font-size:clamp(2rem,6vw,2.9rem);line-height:2}
+.end{font-size:.85em;color:var(--gold);padding-inline:.2em}
+.dots{display:flex;gap:6px;margin-top:.7rem;justify-content:center}
+.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--emerald)}
+.dots i.on{background:var(--emerald)}
+
+/* Publics */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.25rem;margin-top:2rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.4rem;min-width:0}
+.panel h3{margin-bottom:.5rem}
+.panel p,.panel li{color:var(--muted)}
+.panel ul{margin:.8rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.3rem}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald);background:var(--emerald-soft);padding:.2rem .55rem;border-radius:4px;margin-bottom:.7rem}
+
+/* Parcours */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:2rem}
+.step{background:var(--paper);padding:1.4rem;min-width:0}
+.step .k{font-family:var(--font-ar);font-size:2rem;color:var(--emerald);line-height:1.3;direction:rtl}
+.step .n{font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.step h3{margin:.25rem 0 .4rem}
+.step p{color:var(--muted);font-size:.95rem}
+
+/* Cercles */
+.seance{margin-top:2rem}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:1rem 0 1.2rem;background:var(--line)}
+.bar i{display:block;border-right:2px solid var(--paper)}
+.bar i:nth-child(1){background:var(--gold)}
+.bar i:nth-child(2){background:var(--emerald)}
+.bar i:nth-child(3){background:var(--muted)}
+.bar i:nth-child(4){background:var(--emerald-soft)}
+.seance ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem}
+.seance li strong{display:block}
+.seance li span{color:var(--muted);font-size:.92rem}
+.seance li em{font-style:normal;font-weight:700;color:var(--emerald);font-size:.85rem}
+.slots{width:100%;border-collapse:collapse;margin-top:.8rem;font-size:.95rem}
+.slots th,.slots td{text-align:left;padding:.55rem .6rem;border-top:1px solid var(--line);vertical-align:top}
+.slots th{font-weight:600;color:var(--muted);white-space:nowrap}
+.scroll-x{overflow-x:auto}
+.note{font-size:.85rem;color:var(--muted);margin-top:.8rem}
+
+/* Espace d'étude */
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:1.5rem;margin-top:2rem;align-items:start}
+.pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:.8rem;margin-bottom:1rem}
+.reader .mushaf-in{padding:1.6rem 1rem}
+.reader .ar-block{font-family:var(--font-ar);direction:rtl;text-align:center;line-height:2.15;font-size:var(--ar-size,2.4rem)}
+.reader .meta{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-top:1rem;border-top:1px solid var(--gold-soft);padding-top:.8rem}
+.opts{display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:center;margin-top:1rem;font-size:.9rem}
+.opts label{display:inline-flex;align-items:center;gap:.45rem;min-height:32px}
+.opts input[type=range]{width:140px;max-width:100%}
+.lines{list-style:none;margin:1.2rem 0 0;padding:0;display:flex;flex-direction:column;gap:.9rem}
+.lines li{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.6rem}
+.lines .n{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.lines .tr{font-style:italic;color:var(--emerald)}
+.lines .fr{color:var(--ink)}
+.hide-tr .tr{display:none}
+.hide-fr .fr{display:none}
+.side{display:flex;flex-direction:column;gap:1.25rem;position:sticky;top:calc(env(safe-area-inset-top,0px) + 4.5rem)}
+.count{display:flex;align-items:baseline;gap:.4rem;font-variant-numeric:tabular-nums}
+.count b{font-size:2.6rem;line-height:1;font-weight:800;color:var(--emerald)}
+.count span{color:var(--muted)}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:.7rem 0 1rem}
+.meter i{display:block;height:100%;width:0;background:var(--emerald);transition:width .2s}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
+.chip{font:600 .9rem var(--font-ui);padding:.4rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:40px;min-width:44px}
+.chip[aria-pressed=true]{background:var(--emerald);border-color:var(--emerald);color:var(--emerald-ink)}
+.btnrow{display:flex;flex-wrap:wrap;gap:.5rem}
+.status{min-height:1.5em;font-size:.9rem;color:var(--emerald);font-weight:600;margin-top:.7rem}
+.audio-box audio{width:100%;margin-top:.7rem}
+.audio-box input[type=file]{font:inherit;font-size:.85rem;max-width:100%;margin-top:.5rem}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;margin:.7rem 0}
+.day{font:600 .8rem var(--font-ui);padding:.5rem 0;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;min-height:44px}
+.day[aria-pressed=true]{background:var(--emerald);border-color:var(--emerald);color:var(--emerald-ink)}
+.day.today{box-shadow:0 0 0 2px var(--gold)}
+
+/* Carnet */
+.carnet{margin-top:2rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.4rem 1.4rem}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem;align-items:center;padding:1rem 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .nm{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap}
+.row .nm .ar{font-size:1.6rem;color:var(--emerald);line-height:1.4}
+.row .nm strong{font-weight:700}
+.row small{display:block;color:var(--muted);font-size:.85rem}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:.15rem .5rem;border-radius:4px;background:var(--gold-soft);color:var(--warn);margin-left:.4rem}
+
+/* Encadrement */
+.principes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1.25rem;margin-top:2rem}
+
+/* Inscription */
+.form{display:grid;gap:1rem;margin-top:2rem;max-width:720px}
+.form .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem 1rem;margin:0;min-width:0;background:var(--surface)}
+legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
+.choices{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem}
+.choices label{display:inline-flex;align-items:center;gap:.5rem;min-height:36px}
+.err{color:var(--warn);font-weight:600;font-size:.9rem;min-height:1.3em}
+.reco{margin-top:1.5rem;max-width:720px;border:1px solid var(--emerald);border-radius:10px;padding:1.4rem;background:var(--surface)}
+.reco h3{margin-bottom:.6rem}
+.reco dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1rem;margin:0 0 1rem}
+.reco dt{color:var(--muted);font-weight:600}
+.reco dd{margin:0}
+.reco textarea{width:100%;min-height:150px;font:400 .9rem/1.5 var(--font-ui);padding:.7rem;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
+
+footer{border-top:1px solid var(--line);padding-block:2rem 3rem;color:var(--muted);font-size:.88rem}
+footer .wrap{display:flex;flex-direction:column;gap:.5rem}
+
+@media (max-width:860px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:2rem}
+  .studio{grid-template-columns:minmax(0,1fr)}
+  .side{position:static}
+  section{padding-block:2.5rem}
+}
+@media (max-width:520px){
+  .brand span.t{display:none}
+  .pick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pick label:first-child{grid-column:1 / -1}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#accueil"><span class="ar" lang="ar">اقرأ</span><span class="t">Cercles Iqra</span></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#parcours">Parcours</a>
+      <a href="#cercles">Cercles</a>
+      <a href="#outils">Espace d’étude</a>
+      <a href="#carnet">Carnet</a>
+      <a href="#encadrement">Encadrement</a>
+      <a href="#inscription">Inscription</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section id="accueil" style="padding-top:2.5rem">
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow">Cercles d’études coraniques · jeunes et adultes</p>
+      <h1>Apprendre et méditer le Coran à son rythme, ensemble</h1>
+      <p class="lead">Des petits groupes encadrés, des parcours adaptés à chaque niveau et un espace d’étude pour s’exercer entre deux séances : lire, réciter juste, mémoriser, comprendre.</p>
+      <div class="actions">
+        <a class="btn primary" href="#inscription">Rejoindre un cercle</a>
+        <a class="btn ghost" href="#outils">Tester l’espace d’étude</a>
+      </div>
+    </div>
+    <div class="mushaf" aria-label="Exemple : verset 1 de la sourate Al-Ikhlâs, répété trois fois sur cinq">
+      <div class="mushaf-in">
+        <div class="verse" lang="ar" dir="rtl">قُلْ هُوَ ٱللَّهُ أَحَدٌ <span class="end">۝١</span></div>
+        <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        <div class="cap"><span>Sourate Al-Ikhlâs · verset 1</span><span>Répétition 3 sur 5</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="publics" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow">Deux entrées</p>
+    <h2>Une pédagogie qui s’adapte à l’âge et à l’emploi du temps</h2>
+    <div class="two">
+      <article class="panel">
+        <span class="tag">Jeunes</span>
+        <h3>Des séances vivantes, une progression pas à pas</h3>
+        <p>Formats dynamiques et pédagogie ludique : de courtes activités, des objectifs clairs et des encouragements à chaque étape.</p>
+        <ul><li>Séances courtes et variées</li><li>Suivi partagé avec les parents</li><li>Révision régulière des sourates apprises</li></ul>
+      </article>
+      <article class="panel">
+        <span class="tag">Adultes</span>
+        <h3>Un rythme bienveillant, sans jugement</h3>
+        <p>Horaires souples en soirée et le week-end. Chacun avance depuis son niveau réel, y compris en partant de zéro.</p>
+        <ul><li>Créneaux compatibles avec le travail</li><li>Groupes de niveau homogène</li><li>Corrections douces, entre pairs</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="parcours">
+  <div class="wrap">
+    <p class="eyebrow">Parcours et niveaux</p>
+    <h2>Quatre étapes, du premier alphabet à la compréhension</h2>
+    <p class="lead">On entre dans le parcours au niveau où l’on se trouve. Chaque étape prépare la suivante.</p>
+    <div class="steps">
+      <div class="step"><div class="k" lang="ar">قِرَاءَة</div><div class="n">Étape 1</div><h3>Lire</h3><p>Alphabet arabe, voyelles, lecture fluide des mots et des versets.</p></div>
+      <div class="step"><div class="k" lang="ar">تَجْوِيد</div><div class="n">Étape 2</div><h3>Réciter juste</h3><p>Tajwid : prononciation des lettres, pauses, règles d’application.</p></div>
+      <div class="step"><div class="k" lang="ar">حِفْظ</div><div class="n">Étape 3</div><h3>Mémoriser</h3><p>Hifz : sourates courtes, blocs progressifs, révision pour consolider.</p></div>
+      <div class="step"><div class="k" lang="ar">فَهْم</div><div class="n">Étape 4</div><h3>Comprendre</h3><p>Vocabulaire, thèmes, explication accessible des versets et mise en pratique.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="cercles">
+  <div class="wrap">
+    <p class="eyebrow">Cercles d’études</p>
+    <h2>De petits groupes, un encadrant, un objectif par semaine</h2>
+    <div class="two">
+      <article class="panel">
+        <h3>Modalités</h3>
+        <p>Chaque cercle se tient en présentiel, dans une mosquée ou un centre, ou à distance en visioconférence. Les deux formules suivent le même programme.</p>
+        <ul><li>Présentiel : mosquée ou centre</li><li>À distance : visioconférence</li><li>Groupes de taille réduite pour que chacun récite à son tour</li></ul>
+      </article>
+      <article class="panel">
+        <h3>Créneaux types</h3>
+        <div class="scroll-x">
+          <table class="slots">
+            <tr><th></th><th>Jeunes</th><th>Adultes</th></tr>
+            <tr><th>Journée</th><td>Mercredi après-midi</td><td>Pause de midi</td></tr>
+            <tr><th>Soir</th><td>Séance courte en début de soirée</td><td>Après le travail</td></tr>
+            <tr><th>Week-end</th><td>Samedi matin</td><td>Dimanche matin</td></tr>
+          </table>
+        </div>
+        <p class="note">Exemples à confirmer avec le responsable de votre cercle.</p>
+      </article>
+    </div>
+    <article class="panel seance">
+      <h3>Fiche de séance type · environ 40 minutes</h3>
+      <div class="bar" role="img" aria-label="Répartition : rappel 5 minutes, récitation individuelle 20, correction 10, objectif 5"><i style="width:12.5%"></i><i style="width:50%"></i><i style="width:25%"></i><i style="width:12.5%"></i></div>
+      <ol>
+        <li><em>5 min</em><strong>Rappel court</strong><span>Ce qui a été vu la semaine précédente.</span></li>
+        <li><em>20 min</em><strong>Écoute et récitation</strong><span>Chacun récite à son tour, les autres écoutent.</span></li>
+        <li><em>10 min</em><strong>Correction bienveillante</strong><span>Reprise des points de prononciation, sans jugement.</span></li>
+        <li><em>5 min</em><strong>Objectif de la semaine</strong><span>Versets à répéter et à réviser avant la prochaine séance.</span></li>
+      </ol>
+    </article>
+  </div>
+</section>
+
+<section id="outils">
+  <div class="wrap">
+    <p class="eyebrow">Espace d’étude</p>
+    <h2>Lire, répéter, retenir</h2>
+    <p class="lead">Choisissez une sourate et un ou plusieurs versets, puis répétez en comptant vos récitations. Vous pouvez aussi charger l’enregistrement de votre enseignant pour l’écouter en boucle.</p>
+
+    <div class="studio">
+      <div class="reader">
+        <div class="pick">
+          <label class="field">Sourate<select id="sel-surah"></select></label>
+          <label class="field">Du verset<select id="sel-from"></select></label>
+          <label class="field">Au verset<select id="sel-to"></select></label>
+        </div>
+        <div class="mushaf">
+          <div class="mushaf-in">
+            <div class="ar-block" id="ar" lang="ar" dir="rtl"></div>
+            <div class="meta"><span id="meta-name"></span><span id="meta-range"></span></div>
+          </div>
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="opt-tr" checked> Translittération</label>
+          <label><input type="checkbox" id="opt-fr" checked> Traduction</label>
+          <label>Taille <input type="range" id="opt-size" min="1.6" max="3.6" step="0.1" value="2.4" aria-label="Taille du texte arabe"></label>
+        </div>
+        <ol class="lines" id="lines"></ol>
+        <p class="note">La traduction française donne le sens des versets, de façon indicative. Pour la récitation, suivez les corrections de votre enseignant.</p>
+      </div>
+
+      <aside class="side">
+        <div class="panel">
+          <h3>Répétition</h3>
+          <div class="count" aria-live="polite"><b id="cnt">0</b><span>sur <span id="tgt">5</span></span></div>
+          <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><i id="meter-i"></i></div>
+          <div class="chips" role="group" aria-label="Nombre de répétitions">
+            <button class="chip" data-t="3" aria-pressed="false">3×</button>
+            <button class="chip" data-t="5" aria-pressed="true">5×</button>
+            <button class="chip" data-t="10" aria-pressed="false">10×</button>
+            <button class="chip" data-t="20" aria-pressed="false">20×</button>
+          </div>
+          <div class="btnrow">
+            <button class="btn primary" id="btn-rep" type="button">J’ai récité</button>
+            <button class="btn ghost" id="btn-next" type="button">Suite</button>
+          </div>
+          <div class="status" id="status" role="status"></div>
+          <p class="note" id="today-reps"></p>
+        </div>
+
+        <div class="panel audio-box">
+          <h3>Écoute en boucle</h3>
+          <p class="note" style="margin-top:0">Chargez un enregistrement depuis votre téléphone. Il se rejouera jusqu’au nombre de répétitions choisi.</p>
+          <input type="file" id="audio-file" accept="audio/*" aria-label="Choisir un enregistrement audio">
+          <label class="field" style="margin-top:.7rem">Vitesse
+            <select id="audio-rate"><option value="0.75">Lente (0,75×)</option><option value="1" selected>Normale</option><option value="1.25">Rapide (1,25×)</option></select>
+          </label>
+          <audio id="audio" controls hidden></audio>
+        </div>
+
+        <div class="panel">
+          <h3>Cette semaine</h3>
+          <div class="week" id="week"></div>
+          <label class="field">Objectif de séances
+            <select id="goal"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option></select>
+          </label>
+          <p class="note" id="week-sum"></p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section id="carnet">
+  <div class="wrap">
+    <p class="eyebrow">Carnet de suivi</p>
+    <h2>Ce que vous apprenez, ce que vous révisez</h2>
+    <p class="lead">Indiquez où vous en êtes pour chaque sourate. Une sourate acquise qui n’a pas été révisée depuis une semaine passe en « À réviser ».</p>
+    <div class="carnet" id="carnet-list"></div>
+    <p class="note">Le carnet reste sur cet appareil, dans ce navigateur.</p>
+  </div>
+</section>
+
+<section id="encadrement">
+  <div class="wrap">
+    <p class="eyebrow">Équipe et encadrement</p>
+    <h2>Une charte pédagogique simple</h2>
+    <div class="principes">
+      <article class="panel"><h3>Bienveillance</h3><p>On corrige avec douceur. Personne n’est jugé sur son niveau de départ.</p></article>
+      <article class="panel"><h3>Petits groupes</h3><p>Assez peu de personnes pour que chacun puisse réciter à chaque séance.</p></article>
+      <article class="panel"><h3>Progression par niveau</h3><p>Chaque apprenant rejoint le groupe qui correspond à ce qu’il sait déjà faire.</p></article>
+      <article class="panel"><h3>Transparence</h3><p>Pour les jeunes, les parents voient l’objectif de la semaine et les sourates en cours.</p></article>
+    </div>
+    <div class="two">
+      <article class="panel"><h3>Enseignants et récitateurs</h3><p>Ils transmettent la lecture, le tajwid et la récitation, et corrigent à l’écoute.</p></article>
+      <article class="panel"><h3>Encadrants de cercle</h3><p>Ils animent chaque groupe, fixent l’objectif de la semaine et font le lien avec les familles.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="inscription">
+  <div class="wrap">
+    <p class="eyebrow">Inscription et orientation</p>
+    <h2>Trouvez le cercle qui vous convient</h2>
+    <p class="lead">Répondez à quelques questions : vous obtenez un parcours et un créneau conseillés, ainsi qu’un résumé à transmettre à votre responsable de cercle.</p>
+
+    <form class="form" id="form" novalidate>
+      <div class="grid2">
+        <label class="field">Prénom<input type="text" id="f-prenom" autocomplete="given-name"></label>
+        <fieldset>
+          <legend>Public</legend>
+          <div class="choices">
+            <label><input type="radio" name="age" value="Jeune" checked> Jeune</label>
+            <label><input type="radio" name="age" value="Adulte"> Adulte</label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="grid2">
+        <label class="field">Niveau actuel
+          <select id="f-niveau">
+            <option value="debutant">Je ne lis pas encore l’arabe</option>
+            <option value="lent">Je lis, mais lentement</option>
+            <option value="courant">Je lis couramment</option>
+            <option value="hifz">Je mémorise déjà des sourates</option>
+          </select>
+        </label>
+        <label class="field">Objectif principal
+          <select id="f-objectif">
+            <option value="lire">Apprendre à lire</option>
+            <option value="tajwid">Réciter juste (tajwid)</option>
+            <option value="memoriser">Mémoriser</option>
+            <option value="comprendre">Comprendre le sens</option>
+          </select>
+        </label>
+      </div>
+      <fieldset>
+        <legend>Disponibilités</legend>
+        <div class="choices">
+          <label><input type="checkbox" name="dispo" value="jour"> En semaine, en journée</label>
+          <label><input type="checkbox" name="dispo" value="soir"> En semaine, le soir</label>
+          <label><input type="checkbox" name="dispo" value="weekend"> Le week-end</label>
+        </div>
+      </fieldset>
+      <label class="field">Modalité
+        <select id="f-modalite"><option>Présentiel ou à distance</option><option>Présentiel</option><option>À distance</option></select>
+      </label>
+      <div class="err" id="form-err" role="alert"></div>
+      <div><button class="btn primary" type="submit">Voir mon orientation</button></div>
+    </form>
+
+    <div class="reco" id="reco" hidden>
+      <h3>Orientation conseillée</h3>
+      <dl id="reco-dl"></dl>
+      <p class="note" id="reco-note" style="margin:0 0 .8rem"></p>
+      <label class="field">Résumé à envoyer à votre responsable de cercle
+        <textarea id="reco-text" readonly></textarea>
+      </label>
+      <div class="btnrow" style="margin-top:.8rem"><button class="btn ghost" type="button" id="btn-copy">Copier le résumé</button></div>
+      <div class="status" id="copy-status" role="status"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><strong>Cercles Iqra</strong> · Apprentissage du Coran pour jeunes et adultes</span>
+    <span>Ce formulaire ne transmet rien automatiquement : copiez le résumé et envoyez-le à votre responsable de cercle. L’inscription d’un jeune se fait avec l’accord d’un parent ou tuteur.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* Données : [texte arabe, translittération, sens en français] */
+var SURAHS=[
+ {id:'fatiha',nom:'Al-Fâtiha',ar:'ٱلْفَاتِحَة',sens:'L’Ouverture',v:[
+  ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ','Bismi llāhi r-raḥmāni r-raḥīm','Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.'],
+  ['ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ','Al-ḥamdu lillāhi rabbi l-ʿālamīn','Louange à Allah, Seigneur des mondes.'],
+  ['ٱلرَّحْمَٰنِ ٱلرَّحِيمِ','Ar-raḥmāni r-raḥīm','Le Tout Miséricordieux, le Très Miséricordieux.'],
+  ['مَـٰلِكِ يَوْمِ ٱلدِّينِ','Māliki yawmi d-dīn','Maître du Jour de la rétribution.'],
+  ['إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ','Iyyāka naʿbudu wa iyyāka nastaʿīn','C’est Toi seul que nous adorons, et c’est Toi seul dont nous implorons le secours.'],
+  ['ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ','Ihdinā ṣ-ṣirāṭa l-mustaqīm','Guide-nous dans le droit chemin,'],
+  ['صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ','Ṣirāṭa lladhīna anʿamta ʿalayhim ghayri l-maghḍūbi ʿalayhim wa lā ḍ-ḍāllīn','le chemin de ceux que Tu as comblés de bienfaits, non de ceux qui encourent Ta colère, ni des égarés.']
+ ]},
+ {id:'ikhlas',nom:'Al-Ikhlâs',ar:'ٱلْإِخْلَاص',sens:'Le Monothéisme pur',v:[
+  ['قُلْ هُوَ ٱللَّهُ أَحَدٌ','Qul huwa llāhu aḥad','Dis : « Il est Allah, Unique.'],
+  ['ٱللَّهُ ٱلصَّمَدُ','Allāhu ṣ-ṣamad','Allah, le Soutien de tous.'],
+  ['لَمْ يَلِدْ وَلَمْ يُولَدْ','Lam yalid wa lam yūlad','Il n’a pas engendré, et n’a pas été engendré.'],
+  ['وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ','Wa lam yakun lahu kufuwan aḥad','Et nul n’est égal à Lui. »']
+ ]},
+ {id:'falaq',nom:'Al-Falaq',ar:'ٱلْفَلَق',sens:'L’Aube naissante',v:[
+  ['قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ','Qul aʿūdhu bi-rabbi l-falaq','Dis : « Je cherche protection auprès du Seigneur de l’aube naissante,'],
+  ['مِن شَرِّ مَا خَلَقَ','Min sharri mā khalaq','contre le mal de ce qu’Il a créé,'],
+  ['وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ','Wa min sharri ghāsiqin idhā waqab','contre le mal de l’obscurité quand elle s’étend,'],
+  ['وَمِن شَرِّ ٱلنَّفَّـٰثَـٰتِ فِى ٱلْعُقَدِ','Wa min sharri n-naffāthāti fī l-ʿuqad','contre le mal de celles qui soufflent sur les nœuds,'],
+  ['وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ','Wa min sharri ḥāsidin idhā ḥasad','et contre le mal de l’envieux quand il envie. »']
+ ]},
+ {id:'nas',nom:'An-Nâs',ar:'ٱلنَّاس',sens:'Les Hommes',v:[
+  ['قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ','Qul aʿūdhu bi-rabbi n-nās','Dis : « Je cherche protection auprès du Seigneur des hommes,'],
+  ['مَلِكِ ٱلنَّاسِ','Maliki n-nās','le Roi des hommes,'],
+  ['إِلَـٰهِ ٱلنَّاسِ','Ilāhi n-nās','le Dieu des hommes,'],
+  ['مِن شَرِّ ٱلْوَسْوَاسِ ٱلْخَنَّاسِ','Min sharri l-waswāsi l-khannās','contre le mal du tentateur furtif,'],
+  ['ٱلَّذِى يُوَسْوِسُ فِى صُدُورِ ٱلنَّاسِ','Alladhī yuwaswisu fī ṣudūri n-nās','qui souffle le doute dans les poitrines des hommes,'],
+  ['مِنَ ٱلْجِنَّةِ وَٱلنَّاسِ','Mina l-jinnati wa n-nās','qu’il soit parmi les djinns ou parmi les hommes. »']
+ ]}
+];
+
+function $(id){return document.getElementById(id);}
+var AR_DIGITS='٠١٢٣٤٥٦٧٨٩';
+function toAr(n){return String(n).replace(/\d/g,function(d){return AR_DIGITS.charAt(+d);});}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pad(n){return n<10?'0'+n:''+n;}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function todayKey(){return ymd(new Date());}
+
+/* Stockage local (léger, par appareil) */
+var store={days:{},goal:4,carnet:{},reps:{},target:5};
+function load(){
+  try{var r=localStorage.getItem('iqra.v1');if(r){var o=JSON.parse(r);for(var k in o){store[k]=o[k];}}}catch(e){}
+}
+function save(){try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(e){}}
+load();
+
+/* Lecteur */
+var R={s:1,from:1,to:1,target:store.target||5,count:0};
+var elSurah=$('sel-surah'),elFrom=$('sel-from'),elTo=$('sel-to');
+
+SURAHS.forEach(function(s,i){
+  var o=document.createElement('option');
+  o.value=i;o.textContent=s.nom+' — '+s.sens;
+  elSurah.appendChild(o);
+});
+
+function fillRange(){
+  var n=SURAHS[R.s].v.length,h='';
+  for(var i=1;i<=n;i++){h+='<option value="'+i+'">'+i+'</option>';}
+  elFrom.innerHTML=h;elTo.innerHTML=h;
+  elFrom.value=R.from;elTo.value=R.to;
+}
+
+function renderReader(){
+  var s=SURAHS[R.s],ar=[],lines='';
+  for(var i=R.from;i<=R.to;i++){
+    var v=s.v[i-1];
+    ar.push(v[0]+' <span class="end">۝'+toAr(i)+'</span>');
+    lines+='<li><span class="n">'+i+'</span><div><div class="tr">'+esc(v[1])+'</div><div class="fr">'+esc(v[2])+'</div></div></li>';
+  }
+  $('ar').innerHTML=ar.join(' ');
+  $('lines').innerHTML=lines;
+  $('meta-name').textContent='Sourate '+s.nom+' · '+s.v.length+' versets';
+  $('meta-range').textContent=R.from===R.to?'Verset '+R.from:'Versets '+R.from+' à '+R.to;
+  renderCount();
+}
+
+function renderCount(){
+  $('cnt').textContent=R.count;
+  $('tgt').textContent=R.target;
+  var pct=Math.round(R.count/R.target*100);
+  $('meter-i').style.width=pct+'%';
+  $('meter').setAttribute('aria-valuenow',pct);
+  $('btn-rep').textContent=R.count>=R.target?'Nouvelle série':'J’ai récité';
+  var chips=document.querySelectorAll('.chip');
+  for(var i=0;i<chips.length;i++){chips[i].setAttribute('aria-pressed',String(+chips[i].getAttribute('data-t')===R.target));}
+  var n=store.reps[todayKey()]||0;
+  $('today-reps').textContent=n?'Aujourd’hui : '+n+' récitation'+(n>1?'s':'')+' comptée'+(n>1?'s':'')+'.':'';
+}
+
+function addRep(){
+  if(R.count>=R.target)return;
+  R.count++;
+  var k=todayKey();
+  store.reps[k]=(store.reps[k]||0)+1;
+  if(R.count>=R.target){
+    store.days[k]=true;
+    $('status').textContent='Série terminée. Passez à la suite quand vous êtes prêt.';
+    renderWeek();
+  }
+  save();renderCount();
+}
+
+function resetSeries(){R.count=0;$('status').textContent='';renderCount();}
+
+elSurah.addEventListener('change',function(){R.s=+elSurah.value;R.from=1;R.to=1;fillRange();resetSeries();renderReader();});
+elFrom.addEventListener('change',function(){R.from=+elFrom.value;if(R.to<R.from){R.to=R.from;elTo.value=R.to;}resetSeries();renderReader();});
+elTo.addEventListener('change',function(){R.to=+elTo.value;if(R.from>R.to){R.from=R.to;elFrom.value=R.from;}resetSeries();renderReader();});
+
+$('btn-rep').addEventListener('click',function(){
+  if(R.count>=R.target){resetSeries();}else{addRep();}
+});
+$('btn-next').addEventListener('click',function(){
+  var n=SURAHS[R.s].v.length,len=R.to-R.from+1,f=R.to+1;
+  if(f>n){f=1;}
+  R.from=f;R.to=Math.min(n,f+len-1);
+  elFrom.value=R.from;elTo.value=R.to;
+  resetSeries();renderReader();
+});
+Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){
+  c.addEventListener('click',function(){
+    R.target=+c.getAttribute('data-t');store.target=R.target;save();
+    if(R.count>R.target){R.count=R.target;}
+    renderCount();
+  });
+});
+$('opt-tr').addEventListener('change',function(){$('lines').classList.toggle('hide-tr',!this.checked);});
+$('opt-fr').addEventListener('change',function(){$('lines').classList.toggle('hide-fr',!this.checked);});
+$('opt-size').addEventListener('input',function(){$('ar').style.setProperty('--ar-size',this.value+'rem');document.querySelector('.reader .ar-block').style.setProperty('--ar-size',this.value+'rem');});
+
+/* Audio chargé par l'utilisateur */
+var audio=$('audio'),audioUrl=null;
+$('audio-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0];
+  if(!f)return;
+  try{
+    if(audioUrl){URL.revokeObjectURL(audioUrl);}
+    audioUrl=URL.createObjectURL(f);
+    audio.src=audioUrl;audio.hidden=false;
+    audio.playbackRate=+$('audio-rate').value;
+  }catch(e){$('status').textContent='Cet enregistrement ne peut pas être lu ici.';}
+});
+$('audio-rate').addEventListener('change',function(){audio.playbackRate=+this.value;});
+audio.addEventListener('ended',function(){
+  addRep();
+  if(R.count<R.target){
+    try{audio.currentTime=0;var p=audio.play();if(p&&p.catch){p.catch(function(){});}}catch(e){}
+  }
+});
+
+/* Semaine */
+var DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+function weekDates(){
+  var t=new Date(),off=(t.getDay()+6)%7,out=[];
+  for(var i=0;i<7;i++){out.push(new Date(t.getFullYear(),t.getMonth(),t.getDate()-off+i));}
+  return out;
+}
+function renderWeek(){
+  var ds=weekDates(),tk=todayKey(),h='',done=0;
+  ds.forEach(function(d,i){
+    var k=ymd(d),on=!!store.days[k];
+    if(on)done++;
+    h+='<button type="button" class="day'+(k===tk?' today':'')+'" data-k="'+k+'" aria-pressed="'+on+'" aria-label="'+DAYS[i]+' '+d.getDate()+(on?', séance faite':'')+'">'+DAYS[i]+'</button>';
+  });
+  $('week').innerHTML=h;
+  $('goal').value=String(store.goal);
+  $('week-sum').textContent=done+' séance'+(done>1?'s':'')+' sur '+store.goal+' visée'+(store.goal>1?'s':'')+' cette semaine.'+(done>=store.goal?' Objectif atteint.':'');
+}
+$('week').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('.day'):null;
+  if(!b)return;
+  var k=b.getAttribute('data-k');
+  if(store.days[k]){delete store.days[k];}else{store.days[k]=true;}
+  save();renderWeek();
+});
+$('goal').addEventListener('change',function(){store.goal=+this.value;save();renderWeek();});
+
+/* Carnet */
+var STATUS={'':'Pas commencé',cours:'En cours',acquis:'Acquis',revoir:'À réviser'};
+function daysSince(k){
+  var a=new Date(todayKey()+'T00:00:00'),b=new Date(k+'T00:00:00');
+  return Math.floor((a-b)/86400000);
+}
+function renderCarnet(){
+  var h='';
+  SURAHS.forEach(function(s){
+    var c=store.carnet[s.id]||{st:'',d:''};
+    var late=c.st==='acquis'&&c.d&&daysSince(c.d)>=7;
+    var opts='';
+    for(var k in STATUS){opts+='<option value="'+k+'"'+(k===c.st?' selected':'')+'>'+STATUS[k]+'</option>';}
+    h+='<div class="row"><div><div class="nm"><span class="ar" lang="ar">'+s.ar+'</span><strong>'+s.nom+'</strong>'+(late?'<span class="badge">À réviser</span>':'')+'</div>'+
+       '<small>'+s.v.length+' versets'+(c.d?' · mis à jour le '+c.d.split('-').reverse().join('/'):'')+'</small></div>'+
+       '<label class="field"><span class="sr" style="position:absolute;left:-9999px">Statut de '+s.nom+'</span><select data-id="'+s.id+'">'+opts+'</select></label></div>';
+  });
+  $('carnet-list').innerHTML=h;
+}
+$('carnet-list').addEventListener('change',function(e){
+  var id=e.target.getAttribute('data-id');
+  if(!id)return;
+  store.carnet[id]={st:e.target.value,d:todayKey()};
+  save();renderCarnet();
+});
+
+/* Orientation */
+var PARCOURS={
+  initiation:'Initiation et alphabet arabe',
+  tajwid:'Règles de récitation (tajwid)',
+  memorisation:'Mémorisation et révision (hifz)',
+  comprehension:'Compréhension et sens'
+};
+var SLOTS={
+  Jeune:{jour:'Mercredi après-midi',soir:'Séance courte en début de soirée',weekend:'Samedi matin'},
+  Adulte:{jour:'Pause de midi',soir:'Après le travail, en soirée',weekend:'Dimanche matin'}
+};
+var NIV={debutant:'Je ne lis pas encore l’arabe',lent:'Je lis, mais lentement',courant:'Je lis couramment',hifz:'Je mémorise déjà des sourates'};
+var OBJ={lire:'Apprendre à lire',tajwid:'Réciter juste',memoriser:'Mémoriser',comprendre:'Comprendre le sens'};
+var DISPO={jour:'en semaine, en journée',soir:'en semaine, le soir',weekend:'le week-end'};
+
+$('form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var age=document.querySelector('input[name="age"]:checked').value;
+  var dispos=Array.prototype.map.call(document.querySelectorAll('input[name="dispo"]:checked'),function(i){return i.value;});
+  var err=$('form-err');
+  if(!dispos.length){err.textContent='Cochez au moins une disponibilité pour proposer un créneau.';return;}
+  err.textContent='';
+  var niv=$('f-niveau').value,obj=$('f-objectif').value,mod=$('f-modalite').value;
+  var p={lire:'initiation',tajwid:'tajwid',memoriser:'memorisation',comprendre:'comprehension'}[obj];
+  var note='';
+  if(niv==='debutant'&&p!=='initiation'){p='initiation';note='Vous commencez par la lecture : elle prépare l’objectif « '+OBJ[obj].toLowerCase()+' ».';}
+  else if(niv==='lent'&&(p==='memorisation'||p==='comprehension')){p='tajwid';note='Une lecture plus fluide et juste facilitera ensuite « '+OBJ[obj].toLowerCase()+' ».';}
+  else if(niv==='hifz'&&p==='initiation'){p='memorisation';}
+  var slots=dispos.map(function(d){return SLOTS[age][d]+' ('+DISPO[d]+')';});
+  var prenom=$('f-prenom').value.replace(/^\s+|\s+$/g,'');
+  var cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
+
+  var dl='<dt>Cercle</dt><dd>'+cercle+'</dd><dt>Parcours</dt><dd>'+PARCOURS[p]+'</dd><dt>Créneaux</dt><dd>'+slots.map(esc).join('<br>')+'</dd><dt>Modalité</dt><dd>'+esc(mod)+'</dd>';
+  $('reco-dl').innerHTML=dl;
+  $('reco-note').textContent=note;
+  var txt='Demande d’orientation — Cercles Iqra\n'+
+    (prenom?'Prénom : '+prenom+'\n':'')+
+    'Public : '+age+'\n'+
+    'Niveau : '+NIV[niv]+'\n'+
+    'Objectif : '+OBJ[obj]+'\n'+
+    'Parcours conseillé : '+PARCOURS[p]+'\n'+
+    'Créneaux possibles : '+slots.join(' ; ')+'\n'+
+    'Modalité : '+mod+(age==='Jeune'?'\nInscription avec l’accord d’un parent ou tuteur.':'');
+  $('reco-text').value=txt;
+  $('copy-status').textContent='';
+  $('reco').hidden=false;
+  try{$('reco').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(x){}
+});
+
+$('btn-copy').addEventListener('click',function(){
+  var ta=$('reco-text'),st=$('copy-status');
+  ta.focus();ta.select();
+  var done=function(){st.textContent='Résumé copié.';};
+  var fail=function(){st.textContent='Le texte est sélectionné : copiez-le avec le menu de votre appareil.';};
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(ta.value).then(done,fail);
+    }else{fail();}
+  }catch(e){fail();}
+});
+
+/* Démarrage */
+elSurah.value=String(R.s);
+fillRange();
+renderReader();
+renderWeek();
+renderCarnet();
+})();
+</script>
+</body>
+</html>
