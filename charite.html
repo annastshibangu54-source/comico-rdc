@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Al-Ihsân — Collecte & Distribution de la Zakat et des Sadaqa</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Plus Jakarta Sans & Amiri -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Configuration Tailwind avec la palette demandée -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        warmWhite: '#FBF9F5',
+                        warmSand: '#F2EDE4',
+                        deepTeal: '#0F4C45',
+                        tealMid: '#196B61',
+                        tealSoft: '#E4F0EE',
+                        terracotta: '#C87D32',
+                        terracottaSoft: '#FDF3E7',
+                        subtleGold: '#D4AF37',
+                        charcoal: '#1F2933',
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        arabic: ['Amiri', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FBF9F5;
+            color: #1F2933;
+        }
+        .arabic-text {
+            font-family: 'Amiri', serif;
+            direction: rtl;
+        }
+        .progress-bar-fill {
+            transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* Style dédié à l'impression du reçu */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #receipt-printable, #receipt-printable * {
+                visibility: visible;
+            }
+            #receipt-printable {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 2rem;
+            }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FBF9F5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #196B61;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-deepTeal selection:text-warmWhite">
+
+    <!-- ==================== NAVIGATION ==================== -->
+    <header class="sticky top-0 z-40 bg-warmWhite/95 backdrop-blur-md border-b border-warmSand shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-20">
+                <!-- Logo -->
+                <a href="#" class="flex items-center space-x-3 group">
+                    <div class="w-11 h-11 rounded-2xl bg-deepTeal flex items-center justify-center text-subtleGold shadow-md group-hover:scale-105 transition-transform">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="font-extrabold text-xl text-deepTeal tracking-tight">Al-Ihsân</span>
+                            <span class="arabic-text text-lg text-terracotta font-bold">الإحسان</span>
+                        </div>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">Zakat & Sadaqa Solidaire</span>
+                    </div>
+                </a>
+
+                <!-- Menu Desktop -->
+                <nav class="hidden lg:flex items-center space-x-7 text-sm font-semibold text-charcoal">
+                    <a href="#distinction" class="hover:text-deepTeal transition-colors">Zakat & Sadaqa</a>
+                    <a href="#calculateur-zakat" class="hover:text-deepTeal transition-colors">Calculateur Zakat</a>
+                    <a href="#packs-solidaires" class="hover:text-deepTeal transition-colors">Packs & Dons</a>
+                    <a href="#transparence" class="hover:text-deepTeal transition-colors">Distributions & Impact</a>
+                    <a href="#demander-aide" class="hover:text-terracotta transition-colors">Demander de l'aide</a>
+                </nav>
+
+                <!-- Bouton Panier Solidaire + Menu Mobile -->
+                <div class="flex items-center space-x-3">
+                    <button onclick="toggleCartDrawer()" class="relative inline-flex items-center space-x-2 px-4 py-2.5 rounded-2xl bg-deepTeal hover:bg-tealMid text-white text-sm font-bold shadow-md shadow-deepTeal/15 transition-all cursor-pointer">
+                        <svg class="w-5 h-5 text-subtleGold" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                        </svg>
+                        <span class="hidden sm:inline">Panier Solidaire</span>
+                        <span id="cart-badge-count" class="px-2 py-0.5 rounded-full bg-terracotta text-white text-xs font-extrabold">0</span>
+                    </button>
+
+                    <button onclick="toggleMobileMenu()" class="lg:hidden p-2.5 rounded-xl text-deepTeal hover:bg-warmSand focus:outline-none" aria-label="Menu">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Menu Mobile Déroulant -->
+        <div id="mobile-menu" class="hidden lg:hidden bg-warmWhite border-b border-warmSand px-4 pt-2 pb-6 space-y-2.5">
+            <a href="#distinction" onclick="toggleMobileMenu()" class="block py-2 text-sm font-semibold text-charcoal hover:text-deepTeal">Zakat & Sadaqa (Distinction)</a>
+            <a href="#calculateur-zakat" onclick="toggleMobileMenu()" class="block py-2 text-sm font-semibold text-charcoal hover:text-deepTeal">Calculateur Zakat al-Mal</a>
+            <a href="#packs-solidaires" onclick="toggleMobileMenu()" class="block py-2 text-sm font-semibold text-charcoal hover:text-deepTeal">Catalogue des Packs Solidaires</a>
+            <a href="#transparence" onclick="toggleMobileMenu()" class="block py-2 text-sm font-semibold text-charcoal hover:text-deepTeal">Registre des Distributions & Impact</a>
+            <a href="#demander-aide" onclick="toggleMobileMenu()" class="block py-2 text-sm font-semibold text-terracotta">Espace Confidentiel : Demander de l'aide</a>
+        </div>
+    </header>
+
+    <!-- ==================== 1. SECTION HERO & COMPTEURS D'IMPACT ==================== -->
+    <section class="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-24 bg-gradient-to-b from-warmWhite via-warmSand/40 to-warmWhite">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-4xl mx-auto">
+                <div class="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-tealSoft text-deepTeal text-xs font-bold uppercase tracking-wider mb-6 border border-deepTeal/15">
+                    <span class="w-2 h-2 rounded-full bg-terracotta animate-pulse"></span>
+                    <span>Dignité Humaine • Redistribution Éthique & Traçable</span>
+                </div>
+
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-charcoal tracking-tight leading-tight mb-6">
+                    Transformer votre générosité en <span class="text-deepTeal underline decoration-terracotta decoration-4 underline-offset-8">dignité concrète</span>
+                </h1>
+
+                <p class="text-base sm:text-xl text-slate-600 leading-relaxed mb-10 max-w-2xl mx-auto">
+                    Nous collectons et distribuons la <strong>Zakat</strong> et les <strong>Sadaqa</strong> avec une séparation comptable stricte : chaque dollar confié atteint directement les foyers dans le besoin, dans le respect total de leur dignité.
+                </p>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <a href="#packs-solidaires" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-deepTeal hover:bg-tealMid text-white font-bold shadow-lg shadow-deepTeal/20 transition-all text-center">
+                        Faire un don (Zakat ou Sadaqa)
+                    </a>
+                    <a href="#calculateur-zakat" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white hover:bg-warmSand text-deepTeal font-bold border border-deepTeal/20 shadow-sm transition-all text-center">
+                        Calculer ma Zakat al-Mal
+                    </a>
+                </div>
+            </div>
+
+            <!-- Compteurs d'Impact Dynamiques -->
+            <div class="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
+                <div class="bg-white rounded-3xl p-7 border border-warmSand shadow-sm text-center">
+                    <span class="text-xs font-bold uppercase tracking-wider text-terracotta block mb-1">Accompagnement Direct</span>
+                    <span id="counter-families" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">1 420</span>
+                    <span class="text-sm font-medium text-slate-600 mt-2 block">Familles & foyers aidés cette année</span>
+                </div>
+                <div class="bg-white rounded-3xl p-7 border border-warmSand shadow-sm text-center">
+                    <span class="text-xs font-bold uppercase tracking-wider text-terracotta block mb-1">Aide Alimentaire & Urgence</span>
+                    <span id="counter-parcels" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">4 890</span>
+                    <span class="text-sm font-medium text-slate-600 mt-2 block">Colis alimentaires & kits distribués</span>
+                </div>
+                <div class="bg-deepTeal rounded-3xl p-7 border border-deepTeal shadow-md text-center text-white">
+                    <span class="text-xs font-bold uppercase tracking-wider text-subtleGold block mb-1">Engagement Chari'ah</span>
+                    <span class="text-4xl sm:text-5xl font-extrabold text-white block">100 %</span>
+                    <span class="text-sm font-medium text-tealSoft mt-2 block">De la Zakat reversée aux ayants droit</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 2. DISTINCTION CLAIRE : ZAKAT VS SADAQA ==================== -->
+    <section id="distinction" class="py-16 sm:py-20 bg-white border-y border-warmSand">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-14">
+                <span class="text-terracotta font-bold tracking-wider uppercase text-xs">Clarté & Conformité</span>
+                <h2 class="text-2xl sm:text-4xl font-extrabold text-charcoal mt-2 mb-4">Deux Fonds Séparés, Deux Vocations Complémentaires</h2>
+                <p class="text-slate-600 text-sm sm:text-base">
+                    Parce que la Zakat obéit à des règles précises d'attribution, notre comptabilité sépare strictement les fonds Zakat des fonds Sadaqa dès l'instant de votre contribution.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Carte Zakat -->
+                <div class="bg-warmWhite rounded-3xl p-8 sm:p-10 border-2 border-deepTeal/20 relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <span class="px-3 py-1 rounded-full bg-deepTeal text-white text-xs font-bold uppercase">Pilier Obligatoire</span>
+                            <h3 class="text-2xl sm:text-3xl font-extrabold text-deepTeal mt-3">La Zakat (Zakat al-Mal & al-Fitr)</h3>
+                        </div>
+                        <span class="arabic-text text-4xl text-deepTeal font-bold">الزَّكَاة</span>
+                    </div>
+
+                    <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
+                        Droit des pauvres sur les biens des plus aisés (2,5 % de l'épargne détenue sur un an au-delà du <em>Nissab</em>). Elle est distribuée exclusivement aux <strong>8 catégories d'ayants droit</strong> mentionnées dans le Coran (Sourate At-Tawbah, v. 60).
+                    </p>
+
+                    <ul class="space-y-3 text-sm text-charcoal mb-8">
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-deepTeal text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span><strong>100 % reversée directement</strong> aux pauvres et nécessiteux</span>
+                        </li>
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-deepTeal text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span>Aucun frais administratif prélevé sur le fonds Zakat</span>
+                        </li>
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-deepTeal text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span>Transfert direct (vivres, aide au loyer, dettes urgentes)</span>
+                        </li>
+                    </ul>
+
+                    <a href="#calculateur-zakat" class="inline-flex items-center space-x-2 text-sm font-bold text-deepTeal hover:text-terracotta transition-colors">
+                        <span>Calculer et verser ma Zakat</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                <!-- Carte Sadaqa -->
+                <div class="bg-warmWhite rounded-3xl p-8 sm:p-10 border-2 border-terracotta/25 relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <span class="px-3 py-1 rounded-full bg-terracotta text-white text-xs font-bold uppercase">Don Volontaire & Continu</span>
+                            <h3 class="text-2xl sm:text-3xl font-extrabold text-charcoal mt-3">La Sadaqa & Sadaqa Jariya</h3>
+                        </div>
+                        <span class="arabic-text text-4xl text-terracotta font-bold">الصَّدَقَة</span>
+                    </div>
+
+                    <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
+                        Aumône libre, sans montant minimum ni condition de seuil, offerte à tout moment pour soulager une détresse immédiate ou financer des projets durables qui profitent continuellement à la communauté.
+                    </p>
+
+                    <ul class="space-y-3 text-sm text-charcoal mb-8">
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-terracotta text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span><strong>Urgences vitales :</strong> colis alimentaires, soins médicaux, médicaments</span>
+                        </li>
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-terracotta text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span><strong>Éducation :</strong> kits scolaires et soutien aux orphelins</span>
+                        </li>
+                        <li class="flex items-center space-x-3">
+                            <span class="w-6 h-6 rounded-full bg-terracotta text-white text-xs font-bold flex items-center justify-center flex-shrink-0">✓</span>
+                            <span><strong>Sadaqa Jariya :</strong> accès à l'eau potable et micro-activités génératrices de revenus</span>
+                        </li>
+                    </ul>
+
+                    <a href="#packs-solidaires" class="inline-flex items-center space-x-2 text-sm font-bold text-terracotta hover:text-deepTeal transition-colors">
+                        <span>Découvrir les actions Sadaqa</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 3. CALCULATEUR DE ZAKAT AL-MAL INTERACTIF ==================== -->
+    <section id="calculateur-zakat" class="py-16 sm:py-24 bg-warmWhite">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-12">
+                <span class="text-deepTeal font-bold tracking-wider uppercase text-xs">Outil de Calcul Précis</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal mt-2 mb-3">Calculateur de Zakat al-Mal (2,5 %)</h2>
+                <p class="text-slate-600 text-sm sm:text-base">
+                    Renseignez la valeur de vos biens conservés durant une année lunaire complète (<em>Hawl</em>). Si votre patrimoine net atteint le seuil du <strong>Nissab</strong>, votre Zakat s'affiche automatiquement.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-warmSand overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+                
+                <!-- Champs de saisie (7 colonnes) -->
+                <div class="lg:col-span-7 p-6 sm:p-10 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-warmSand">
+                        <span class="text-sm font-bold text-deepTeal">1. Patrimoine & Seuil de référence</span>
+                        <div class="flex items-center space-x-2">
+                            <label for="zakat-nissab" class="text-xs font-semibold text-slate-500">Seuil Nissab ($) :</label>
+                            <input type="number" id="zakat-nissab" value="5800" min="0" oninput="calculateZakatMal()" class="w-28 px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-charcoal focus:border-deepTeal outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label for="zakat-cash" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Épargne, liquidités & comptes ($)</label>
+                            <input type="number" id="zakat-cash" placeholder="0" min="0" oninput="calculateZakatMal()" class="w-full px-4 py-3 rounded-xl bg-warmWhite border border-slate-200 text-sm font-semibold focus:border-deepTeal focus:bg-white outline-none transition-all">
+                        </div>
+                        <div>
+                            <label for="zakat-gold" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Valeur Or & Argent détenus ($)</label>
+                            <input type="number" id="zakat-gold" placeholder="0" min="0" oninput="calculateZakatMal()" class="w-full px-4 py-3 rounded-xl bg-warmWhite border border-slate-200 text-sm font-semibold focus:border-deepTeal focus:bg-white outline-none transition-all">
+                        </div>
+                        <div>
+                            <label for="zakat-business" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Marchandises & placements ($)</label>
+                            <input type="number" id="zakat-business" placeholder="0" min="0" oninput="calculateZakatMal()" class="w-full px-4 py-3 rounded-xl bg-warmWhite border border-slate-200 text-sm font-semibold focus:border-deepTeal focus:bg-white outline-none transition-all">
+                        </div>
+                        <div>
+                            <label for="zakat-debts" class="block text-xs font-bold text-terracotta uppercase mb-1.5">Dettes exigibles à déduire ($)</label>
+                            <input type="number" id="zakat-debts" placeholder="0" min="0" oninput="calculateZakatMal()" class="w-full px-4 py-3 rounded-xl bg-terracottaSoft/50 border border-terracotta/30 text-sm font-semibold focus:border-terracotta focus:bg-white outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-500 pt-2">
+                        * Le Nissab correspond à la valeur de 85 grammes d'or pur. Vous pouvez ajuster ce montant selon le cours actuel dans votre devise.
+                    </p>
+                </div>
+
+                <!-- Résultat & Ajout direct au panier (5 colonnes) -->
+                <div class="lg:col-span-5 bg-deepTeal text-white p-6 sm:p-10 flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-subtleGold">Synthèse de votre calcul</span>
+                        
+                        <div class="mt-6 space-y-3 text-sm border-b border-tealMid pb-5">
+                            <div class="flex justify-between">
+                                <span class="text-tealSoft">Patrimoine brut :</span>
+                                <span id="zakat-gross-display" class="font-bold">0.00 $</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-tealSoft">Dettes déduites :</span>
+                                <span id="zakat-debt-display" class="font-bold">- 0.00 $</span>
+                            </div>
+                            <div class="flex justify-between text-base pt-1">
+                                <span class="font-semibold text-white">Assiette nette taxable :</span>
+                                <span id="zakat-net-display" class="font-extrabold text-subtleGold">0.00 $</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <span id="zakat-status-badge" class="inline-block px-3 py-1 rounded-full bg-white/10 text-tealSoft text-xs font-semibold mb-3">
+                                En attente de saisie...
+                            </span>
+                            <div class="flex items-baseline justify-between">
+                                <span class="text-sm font-semibold text-tealSoft">Zakat due (2,5 %) :</span>
+                                <span id="zakat-due-display" class="text-3xl sm:text-4xl font-extrabold text-white">0.00 $</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8">
+                        <button id="btn-add-calculated-zakat" onclick="addCalculatedZakatToCart()" class="w-full py-4 px-5 rounded-2xl bg-terracotta hover:bg-amber-600 text-white font-bold text-sm shadow-lg transition-all cursor-pointer flex items-center justify-center space-x-2">
+                            <span>Ajouter ma Zakat calculée au panier</span>
+                            <span>+</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 4. CATALOGUE DE PACKS SOLIDAIRES & DON LIBRE ==================== -->
+    <section id="packs-solidaires" class="py-16 sm:py-24 bg-white border-y border-warmSand">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+                <div>
+                    <span class="text-terracotta font-bold tracking-wider uppercase text-xs">Agir Concrètement</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal mt-2">Packs Solidaires & Campagnes Actives</h2>
+                    <p class="text-slate-600 text-sm sm:text-base mt-2 max-w-2xl">
+                        Composez votre panier solidaire en combinant Zakat et Sadaqa. Chaque pack finance une aide réelle et mesurable sur le terrain.
+                    </p>
+                </div>
+
+                <!-- Filtres par catégorie -->
+                <div class="flex flex-wrap gap-2" id="pack-filters">
+                    <button onclick="filterPacks('Tous')" data-cat="Tous" class="pack-filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-deepTeal text-white transition-all cursor-pointer">
+                        Tous les packs
+                    </button>
+                    <button onclick="filterPacks('Zakat')" data-cat="Zakat" class="pack-filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-warmWhite text-charcoal hover:bg-warmSand transition-all cursor-pointer">
+                        Fonds Zakat
+                    </button>
+                    <button onclick="filterPacks('Sadaqa Urgence')" data-cat="Sadaqa Urgence" class="pack-filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-warmWhite text-charcoal hover:bg-warmSand transition-all cursor-pointer">
+                        Sadaqa Urgence
+                    </button>
+                    <button onclick="filterPacks('Sadaqa Jariya')" data-cat="Sadaqa Jariya" class="pack-filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-warmWhite text-charcoal hover:bg-warmSand transition-all cursor-pointer">
+                        Sadaqa Jariya
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grille des Packs Solidaires (Injectée par JS) -->
+            <div id="packs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 mb-12">
+                <!-- Cartes générées dynamiquement -->
+            </div>
+
+            <!-- Module Don Libre (Zakat ou Sadaqa) -->
+            <div class="bg-warmWhite rounded-3xl p-6 sm:p-8 border border-warmSand flex flex-col lg:flex-row items-center justify-between gap-6">
+                <div class="max-w-xl">
+                    <span class="text-xs font-bold uppercase text-deepTeal">Contribution Libre</span>
+                    <h3 class="text-xl font-extrabold text-charcoal mt-1">Vous souhaitez verser un montant personnalisé ?</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1">Choisissez l'affectation exacte de votre don libre afin qu'il soit enregistré dans le fonds correspondant.</p>
+                </div>
+
+                <div class="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <select id="free-donation-fund" class="px-4 py-3.5 rounded-xl bg-white border border-slate-200 text-sm font-bold text-charcoal focus:border-deepTeal outline-none">
+                        <option value="Zakat">Affecter au Fonds Zakat</option>
+                        <option value="Sadaqa">Affecter au Fonds Sadaqa</option>
+                    </select>
+                    <div class="relative">
+                        <input type="number" id="free-donation-amount" min="1" placeholder="Montant ($)" class="w-full sm:w-36 px-4 py-3.5 rounded-xl bg-white border border-slate-200 text-sm font-bold focus:border-deepTeal outline-none">
+                    </div>
+                    <button onclick="addFreeDonationToCart()" class="px-6 py-3.5 rounded-xl bg-deepTeal hover:bg-tealMid text-white font-bold text-sm transition-colors cursor-pointer whitespace-nowrap">
+                        Ajouter au panier +
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 5. REGISTRE DE TRANSPARENCE & DISTRIBUTIONS TERRAIN ==================== -->
+    <section id="transparence" class="py-16 sm:py-24 bg-warmWhite">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-14">
+                <span class="text-deepTeal font-bold tracking-wider uppercase text-xs">Redevabilité & Preuves d'Action</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal mt-2 mb-4">Registre des Distributions sur le Terrain</h2>
+                <p class="text-slate-600 text-sm sm:text-base">
+                    Chaque opération de distribution est documentée (date, zone géographique, nombre de foyers bénéficiaires et nature des lots remis) dans le strict respect de l'anonymat des familles.
+                </p>
+            </div>
+
+            <!-- Barre de Répartition Éthique des Fonds -->
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-warmSand shadow-sm mb-10">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <h3 class="font-bold text-lg text-charcoal">Allocation Globale des Ressources Collectées</h3>
+                    <span class="text-xs font-bold px-3 py-1 rounded-full bg-tealSoft text-deepTeal">Audit Interne Vérifié • 2026</span>
+                </div>
+
+                <!-- Barre segmentée visuelle -->
+                <div class="w-full h-5 rounded-full overflow-hidden flex bg-warmSand mb-4">
+                    <div class="bg-deepTeal h-full" style="width: 62%" title="Aide directe Zakat & Urgence Alimentaire (62%)"></div>
+                    <div class="bg-terracotta h-full" style="width: 24%" title="Santé, Scolarité & Logement (24%)"></div>
+                    <div class="bg-subtleGold h-full" style="width: 11%" title="Projets durables Sadaqa Jariya (11%)"></div>
+                    <div class="bg-slate-400 h-full" style="width: 3%" title="Logistique terrain financée uniquement par Sadaqa dédiée (3%)"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-deepTeal flex-shrink-0"></span>
+                        <span><strong>62 %</strong> — Zakat & Colis alimentaires</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-terracotta flex-shrink-0"></span>
+                        <span><strong>24 %</strong> — Soins médicaux & Scolarité</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-subtleGold flex-shrink-0"></span>
+                        <span><strong>11 %</strong> — Eau & Autonomisation (Jariya)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-slate-400 flex-shrink-0"></span>
+                        <span><strong>3 %</strong> — Logistique (0% pris sur la Zakat)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tableau / Cartes du Journal des Distributions -->
+            <div class="bg-white rounded-3xl border border-warmSand shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-warmSand/60 text-charcoal text-xs uppercase tracking-wider border-b border-warmSand">
+                                <th class="py-4 px-6 font-bold">Date & Réf.</th>
+                                <th class="py-4 px-6 font-bold">Zone / Quartier</th>
+                                <th class="py-4 px-6 font-bold">Foyers Aidés</th>
+                                <th class="py-4 px-6 font-bold">Nature de la Distribution</th>
+                                <th class="py-4 px-6 font-bold">Fonds Utilisé</th>
+                                <th class="py-4 px-6 font-bold">Statut</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-warmSand text-sm">
+                            <tr class="hover:bg-warmWhite/70 transition-colors">
+                                <td class="py-4 px-6 font-semibold whitespace-nowrap">22 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-89</span></td>
+                                <td class="py-4 px-6 font-medium">Commune de Masina & Ndjili</td>
+                                <td class="py-4 px-6 font-extrabold text-deepTeal">145 foyers</td>
+                                <td class="py-4 px-6 text-slate-600">Colis alimentaires complets (riz, huile, farine, légumineuses) + enveloppes Zakat</td>
+                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-tealSoft text-deepTeal text-xs font-bold">Fonds Zakat</span></td>
+                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
+                            </tr>
+                            <tr class="hover:bg-warmWhite/70 transition-colors">
+                                <td class="py-4 px-6 font-semibold whitespace-nowrap">14 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-88</span></td>
+                                <td class="py-4 px-6 font-medium">Quartier Matonge & Kalamu</td>
+                                <td class="py-4 px-6 font-extrabold text-deepTeal">64 patients</td>
+                                <td class="py-4 px-6 text-slate-600">Prise en charge d'ordonnances médicales urgentes et soins maternels</td>
+                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-terracottaSoft text-terracotta text-xs font-bold">Sadaqa Urgence</span></td>
+                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
+                            </tr>
+                            <tr class="hover:bg-warmWhite/70 transition-colors">
+                                <td class="py-4 px-6 font-semibold whitespace-nowrap">03 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-87</span></td>
+                                <td class="py-4 px-6 font-medium">Zone Périphérique Mont-Ngafula</td>
+                                <td class="py-4 px-6 font-extrabold text-deepTeal">210 enfants</td>
+                                <td class="py-4 px-6 text-slate-600">Distribution de kits scolaires complets et frais de scolarité pour orphelins</td>
+                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-terracottaSoft text-terracotta text-xs font-bold">Sadaqa Éducation</span></td>
+                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
+                            </tr>
+                            <tr class="hover:bg-warmWhite/70 transition-colors">
+                                <td class="py-4 px-6 font-semibold whitespace-nowrap">25 Oct. 2026<br><span class="text-xs text-slate-400">#DIST-2026-86</span></td>
+                                <td class="py-4 px-6 font-medium">Commune de Kisenso</td>
+                                <td class="py-4 px-6 font-extrabold text-deepTeal">~320 habitants</td>
+                                <td class="py-4 px-6 text-slate-600">Réhabilitation d'un point d'eau potable communautaire et formation maintenance</td>
+                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">Sadaqa Jariya</span></td>
+                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 6. ESPACE CONFIDENTIEL "DEMANDER DE L'AIDE" ==================== -->
+    <section id="demander-aide" class="py-16 sm:py-24 bg-white border-t border-warmSand">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+                
+                <!-- Message bienveillant & Garanties (5 colonnes) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <span class="px-3 py-1 rounded-full bg-terracottaSoft text-terracotta text-xs font-bold uppercase">Espace Confidentiel</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal leading-tight">Traverser une épreuve n'est pas une honte</h2>
+                    <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                        Si vous ou une famille de votre entourage êtes en situation de précarité (alimentaire, médicale, loyer ou scolarité), notre commission sociale étudie chaque demande avec <strong>bienveillance, discrétion et respect</strong>.
+                    </p>
+
+                    <div class="bg-warmWhite rounded-2xl p-6 border border-warmSand space-y-4">
+                        <h3 class="font-bold text-sm text-deepTeal uppercase tracking-wide">Comment fonctionne l'attribution ?</h3>
+                        <ol class="space-y-3 text-xs sm:text-sm text-slate-700">
+                            <li class="flex items-start space-x-2.5">
+                                <span class="font-extrabold text-terracotta">1.</span>
+                                <span>Vous remplissez le formulaire ci-contre et recevez un <strong>numéro de dossier unique</strong>.</span>
+                            </li>
+                            <li class="flex items-start space-x-2.5">
+                                <span class="font-extrabold text-terracotta">2.</span>
+                                <span>Un référent social vous contacte sous 48h à 72h pour une évaluation confidentielle.</span>
+                            </li>
+                            <li class="flex items-start space-x-2.5">
+                                <span class="font-extrabold text-terracotta">3.</span>
+                                <span>L'aide (Zakat ou Sadaqa) est remise discrètement selon l'urgence validée.</span>
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- Formulaire de demande d'aide (7 colonnes) -->
+                <div class="lg:col-span-7">
+                    <form id="aid-request-form" onsubmit="submitAidRequest(event)" class="bg-warmWhite rounded-3xl p-6 sm:p-10 border border-warmSand shadow-lg space-y-5">
+                        <h3 class="text-xl font-extrabold text-deepTeal">Soumettre une demande d'accompagnement</h3>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Nom & Prénom (ou initiales) *</label>
+                                <input type="text" id="aid-name" required placeholder="Ex: Mariam K." class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm focus:border-deepTeal outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Téléphone de contact *</label>
+                                <input type="tel" id="aid-phone" required placeholder="Ex: +243 82 000 0000" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm focus:border-deepTeal outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Nature du besoin *</label>
+                                <select id="aid-type" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm font-medium focus:border-deepTeal outline-none">
+                                    <option value="Aide Alimentaire">Aide Alimentaire</option>
+                                    <option value="Urgence Médicale">Urgence Médicale</option>
+                                    <option value="Loyer / Logement">Loyer / Logement</option>
+                                    <option value="Scolarité Enfants">Scolarité Enfants</option>
+                                    <option value="Dette Urgente">Dette Urgente</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Taille du foyer *</label>
+                                <input type="number" id="aid-family-size" min="1" max="30" value="4" required class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm font-medium focus:border-deepTeal outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Commune / Zone *</label>
+                                <input type="text" id="aid-zone" required placeholder="Ex: Bandalungwa" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm focus:border-deepTeal outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Explication brève de votre situation *</label>
+                            <textarea id="aid-description" rows="3" required placeholder="Décrivez votre besoin actuel afin que notre équipe puisse orienter l'aide adaptée..." class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm focus:border-deepTeal outline-none"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-4 rounded-2xl bg-deepTeal hover:bg-tealMid text-white font-bold text-sm shadow-md transition-all cursor-pointer">
+                            Envoyer ma demande confidentielle
+                        </button>
+
+                        <!-- Confirmation avec numéro de dossier généré -->
+                        <div id="aid-confirmation-box" class="hidden p-5 rounded-2xl bg-tealSoft border border-deepTeal/30 text-deepTeal space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase">Demande enregistrée avec succès</span>
+                                <span id="aid-ticket-id" class="px-3 py-1 rounded-lg bg-deepTeal text-white font-mono text-xs font-bold"></span>
+                            </div>
+                            <p class="text-xs leading-relaxed">
+                                Conservez précieusement ce numéro de dossier confidentiel. Notre cellule sociale vous contactera très prochainement.
+                            </p>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== PANIER SOLIDAIRE LATÉRAL (DRAWER) ==================== -->
+    <div id="cart-overlay" onclick="toggleCartDrawer()" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs transition-opacity"></div>
+    
+    <aside id="cart-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-warmWhite shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <!-- En-tête Panier -->
+        <div class="p-6 bg-deepTeal text-white flex justify-between items-center">
+            <div>
+                <h3 class="text-lg font-extrabold">Votre Panier Solidaire</h3>
+                <p class="text-xs text-tealSoft">Séparation stricte Fonds Zakat & Fonds Sadaqa</p>
+            </div>
+            <button onclick="toggleCartDrawer()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold cursor-pointer">
+                ✕
+            </button>
+        </div>
+
+        <!-- Contenu du Panier -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6" id="cart-items-container">
+            <!-- Injecté dynamiquement par JS -->
+        </div>
+
+        <!-- Pied du Panier : Mode de paiement & Validation -->
+        <div class="p-6 bg-white border-t border-warmSand space-y-4">
+            <div class="space-y-1.5 text-sm">
+                <div class="flex justify-between text-deepTeal font-semibold">
+                    <span>Sous-total Fonds Zakat :</span>
+                    <span id="cart-zakat-subtotal">0.00 $</span>
+                </div>
+                <div class="flex justify-between text-terracotta font-semibold">
+                    <span>Sous-total Fonds Sadaqa :</span>
+                    <span id="cart-sadaqa-subtotal">0.00 $</span>
+                </div>
+                <div class="flex justify-between text-lg font-extrabold text-charcoal pt-2 border-t border-warmSand">
+                    <span>Total de votre don :</span>
+                    <span id="cart-grand-total">0.00 $</span>
+                </div>
+            </div>
+
+            <!-- Choix du mode de paiement -->
+            <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Mode de règlement :</label>
+                <select id="payment-method" class="w-full px-3.5 py-2.5 rounded-xl bg-warmWhite border border-slate-200 text-sm font-semibold text-charcoal focus:border-deepTeal outline-none">
+                    <option value="Mobile Money (M-Pesa)">Mobile Money — M-Pesa</option>
+                    <option value="Mobile Money (Airtel Money)">Mobile Money — Airtel Money</option>
+                    <option value="Mobile Money (Orange Money)">Mobile Money — Orange Money</option>
+                    <option value="Carte Bancaire (Visa / Mastercard)">Carte Bancaire (Visa / Mastercard)</option>
+                    <option value="Virement Bancaire">Virement Bancaire</option>
+                </select>
+            </div>
+
+            <div>
+                <input type="text" id="cart-donor-name" placeholder="Votre nom (ou laisser vide pour Anonyme)" class="w-full px-3.5 py-2.5 rounded-xl bg-warmWhite border border-slate-200 text-sm focus:border-deepTeal outline-none">
+            </div>
+
+            <button onclick="processDonationCheckout()" class="w-full py-4 rounded-2xl bg-terracotta hover:bg-amber-600 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">
+                Confirmer mon don & Générer mon reçu
+            </button>
+        </div>
+    </aside>
+
+    <!-- ==================== MODAL REÇU RÉCAPITULATIF IMPRIMABLE ==================== -->
+    <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-charcoal/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-warmSand overflow-hidden">
+            <div id="receipt-printable" class="p-6 sm:p-8 space-y-5">
+                <div class="flex justify-between items-start border-b border-warmSand pb-4">
+                    <div>
+                        <span class="font-extrabold text-xl text-deepTeal block">Al-Ihsân</span>
+                        <span class="text-xs text-slate-500">Reçu Officiel de Contribution Solidaire</span>
+                    </div>
+                    <div class="text-right">
+                        <span id="receipt-ref" class="font-mono text-xs font-bold px-2.5 py-1 rounded bg-tealSoft text-deepTeal block"></span>
+                        <span id="receipt-date" class="text-[11px] text-slate-400 mt-1 block"></span>
+                    </div>
+                </div>
+
+                <div class="text-xs sm:text-sm space-y-1 text-slate-600">
+                    <p><strong>Donateur :</strong> <span id="receipt-donor" class="text-charcoal font-semibold"></span></p>
+                    <p><strong>Mode de paiement :</strong> <span id="receipt-payment" class="text-charcoal font-semibold"></span></p>
+                </div>
+
+                <div class="bg-warmWhite rounded-2xl p-4 border border-warmSand space-y-2" id="receipt-lines">
+                    <!-- Lignes détaillées Zakat / Sadaqa -->
+                </div>
+
+                <div class="flex justify-between items-center pt-2 border-t border-warmSand">
+                    <span class="font-bold text-sm text-charcoal">Montant Total Versé :</span>
+                    <span id="receipt-total" class="text-2xl font-extrabold text-deepTeal"></span>
+                </div>
+
+                <p class="text-[11px] text-slate-500 text-center italic pt-2">
+                    « Qu'Allah accepte votre œuvre, bénisse vos biens et récompense votre générosité. »
+                </p>
+            </div>
+
+            <div class="px-6 py-4 bg-warmWhite border-t border-warmSand flex gap-3">
+                <button onclick="window.print()" class="flex-1 py-3 rounded-xl bg-deepTeal hover:bg-tealMid text-white font-bold text-xs sm:text-sm cursor-pointer">
+                    🖨️ Imprimer / Sauvegarder PDF
+                </button>
+                <button onclick="closeReceiptModal()" class="py-3 px-5 rounded-xl bg-white border border-slate-200 text-charcoal font-bold text-xs sm:text-sm cursor-pointer">
+                    Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== NOTIFICATION TOAST ==================== -->
+    <div id="toast-notification" class="fixed bottom-6 left-6 z-50 hidden max-w-sm bg-deepTeal text-white px-5 py-3.5 rounded-2xl shadow-xl border border-subtleGold flex items-center space-x-3">
+        <span class="w-6 h-6 rounded-full bg-terracotta text-white flex items-center justify-center text-xs font-bold flex-shrink-0">✓</span>
+        <p id="toast-text" class="text-xs sm:text-sm font-medium"></p>
+    </div>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="bg-charcoal text-slate-400 py-12 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div>
+                <span class="font-extrabold text-lg text-white block">Al-Ihsân — Œuvres de Charité</span>
+                <p class="text-xs mt-1">Collecte et distribution transparente de la Zakat et des Sadaqa aux nécessiteux.</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-6 text-xs">
+                <a href="#distinction" class="hover:text-subtleGold transition-colors">Zakat vs Sadaqa</a>
+                <a href="#calculateur-zakat" class="hover:text-subtleGold transition-colors">Calculateur Zakat</a>
+                <a href="#packs-solidaires" class="hover:text-subtleGold transition-colors">Packs Solidaires</a>
+                <a href="#transparence" class="hover:text-subtleGold transition-colors">Distributions</a>
+                <a href="#demander-aide" class="hover:text-subtleGold transition-colors">Demander de l'aide</a>
+            </div>
+            <p class="text-xs text-slate-500">© 2026 Fondation Al-Ihsân.</p>
+        </div>
+    </footer>
+
+    <!-- ==================== JAVASCRIPT COMPLET ==================== -->
+    <script>
+        // 1. Catalogue des Packs Solidaires
+        const packsCatalog = [
+            {
+                id: "pack-zakat-fitr",
+                fundType: "Zakat",
+                category: "Zakat",
+                title: "Zakat al-Fitr & Aide Directe Ayants Droit",
+                price: 10,
+                description: "Versement direct en denrées essentielles ou soutien financier aux familles en grande précarité éligibles à la Zakat.",
+                collected: 4250,
+                goal: 5000
+            },
+            {
+                id: "pack-food-month",
+                fundType: "Sadaqa",
+                category: "Sadaqa Urgence",
+                title: "Pack Alimentaire Famille (1 Mois)",
+                price: 35,
+                description: "Colis complet de première nécessité (riz, farine, huile, légumineuses, sucre) nourrissant un foyer de 5 personnes.",
+                collected: 6300,
+                goal: 8000
+            },
+            {
+                id: "pack-medical",
+                fundType: "Sadaqa",
+                category: "Sadaqa Urgence",
+                title: "Aide Médicale & Soins d'Urgence",
+                price: 50,
+                description: "Prise en charge d'ordonnances, consultations pédiatriques et soins maternels pour patients sans ressources.",
+                collected: 3800,
+                goal: 6000
+            },
+            {
+                id: "pack-school",
+                fundType: "Sadaqa",
+                category: "Sadaqa Urgence",
+                title: "Kit Scolaire & Soutien Orphelin",
+                price: 25,
+                description: "Cartable, cahiers, fournitures complètes et participation aux frais scolaires d'un enfant orphelin ou démuni.",
+                collected: 2900,
+                goal: 4000
+            },
+            {
+                id: "pack-water-jariya",
+                fundType: "Sadaqa",
+                category: "Sadaqa Jariya",
+                title: "Fonds Eau Potable & Autonomisation",
+                price: 40,
+                description: "Contribution durable au forage de puits communautaires et au financement de micro-activités pour veuves.",
+                collected: 7100,
+                goal: 10000
+            },
+            {
+                id: "pack-zakat-rent",
+                fundType: "Zakat",
+                category: "Zakat",
+                title: "Soutien Loyer & Prévention Expulsion (Zakat)",
+                price: 75,
+                description: "Aide urgente destinée aux foyers endettés ou menacés d'expulsion, strictement affectée sur le fonds Zakat.",
+                collected: 5400,
+                goal: 7500
+            }
+        ];
+
+        // État global de l'application
+        let cart = []; // { id, title, fundType ('Zakat'|'Sadaqa'), unitPrice, qty, packId (optional) }
+        let currentPackFilter = "Tous";
+        let calculatedZakatDue = 0;
+        let totalFamiliesHelped = 1420;
+        let totalParcelsDistributed = 4890;
+
+        // Initialisation au chargement de la page
+        window.onload = function() {
+            renderPacks();
+            renderCart();
+        };
+
+        // Menu mobile
+        function toggleMobileMenu() {
+            document.getElementById("mobile-menu").classList.toggle("hidden");
+        }
+
+        // Panier latéral (Drawer)
+        function toggleCartDrawer() {
+            const drawer = document.getElementById("cart-drawer");
+            const overlay = document.getElementById("cart-overlay");
+            const isClosed = drawer.classList.contains("translate-x-full");
+
+            if (isClosed) {
+                drawer.classList.remove("translate-x-full");
+                overlay.classList.remove("hidden");
+            } else {
+                drawer.classList.add("translate-x-full");
+                overlay.classList.add("hidden");
+            }
+        }
+
+        // Notification Toast
+        function showToast(message) {
+            const toast = document.getElementById("toast-notification");
+            document.getElementById("toast-text").textContent = message;
+            toast.classList.remove("hidden");
+            setTimeout(() => {
+                toast.classList.add("hidden");
+            }, 3800);
+        }
+
+        // ==================== CALCULATEUR DE ZAKAT AL-MAL ====================
+        function calculateZakatMal() {
+            const nissab = parseFloat(document.getElementById("zakat-nissab").value) || 0;
+            const cash = parseFloat(document.getElementById("zakat-cash").value) || 0;
+            const gold = parseFloat(document.getElementById("zakat-gold").value) || 0;
+            const business = parseFloat(document.getElementById("zakat-business").value) || 0;
+            const debts = parseFloat(document.getElementById("zakat-debts").value) || 0;
+
+            const grossWealth = cash + gold + business;
+            const netWealth = Math.max(0, grossWealth - debts);
+
+            document.getElementById("zakat-gross-display").textContent = `${grossWealth.toFixed(2)} $`;
+            document.getElementById("zakat-debt-display").textContent = `- ${debts.toFixed(2)} $`;
+            document.getElementById("zakat-net-display").textContent = `${netWealth.toFixed(2)} $`;
+
+            const badge = document.getElementById("zakat-status-badge");
+
+            if (netWealth === 0) {
+                calculatedZakatDue = 0;
+                badge.textContent = "En attente de saisie...";
+                badge.className = "inline-block px-3 py-1 rounded-full bg-white/10 text-tealSoft text-xs font-semibold mb-3";
+            } else if (netWealth < nissab) {
+                calculatedZakatDue = 0;
+                badge.textContent = `Sous le seuil du Nissab (${nissab} $) — Zakat non obligatoire`;
+                badge.className = "inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 text-xs font-semibold mb-3";
+            } else {
+                calculatedZakatDue = parseFloat((netWealth * 0.025).toFixed(2));
+                badge.textContent = "Seuil Nissab atteint — Zakat obligatoire (2,5 %)";
+                badge.className = "inline-block px-3 py-1 rounded-full bg-subtleGold text-charcoal text-xs font-extrabold mb-3";
+            }
+
+            document.getElementById("zakat-due-display").textContent = `${calculatedZakatDue.toFixed(2)} $`;
+        }
+
+        function addCalculatedZakatToCart() {
+            if (calculatedZakatDue <= 0) {
+                showToast("Votre Zakat due est actuellement de 0 $. Saisissez un patrimoine supérieur au Nissab.");
+                return;
+            }
+
+            addItemToCart({
+                id: "zakat-mal-calculated",
+                title: "Zakat al-Mal (Calculée à 2,5%)",
+                fundType: "Zakat",
+                unitPrice: calculatedZakatDue,
+                qty: 1,
+                packId: "pack-zakat-rent" // Affecte visuellement la campagne Zakat directe
+            });
+
+            showToast(`Votre Zakat de ${calculatedZakatDue.toFixed(2)} $ a été ajoutée au panier.`);
+            toggleCartDrawer();
+        }
+
+        // ==================== CATALOGUE DES PACKS SOLIDAIRES ====================
+        function filterPacks(category) {
+            currentPackFilter = category;
+            document.querySelectorAll(".pack-filter-btn").forEach(btn => {
+                if (btn.dataset.cat === category) {
+                    btn.classList.remove("bg-warmWhite", "text-charcoal");
+                    btn.classList.add("bg-deepTeal", "text-white");
+                } else {
+                    btn.classList.add("bg-warmWhite", "text-charcoal");
+                    btn.classList.remove("bg-deepTeal", "text-white");
+                }
+            });
+            renderPacks();
+        }
+
+        function renderPacks() {
+            const grid = document.getElementById("packs-grid");
+            const filtered = currentPackFilter === "Tous" 
+                ? packsCatalog 
+                : packsCatalog.filter(p => p.category === currentPackFilter);
+
+            grid.innerHTML = filtered.map(pack => {
+                const percent = Math.min(100, Math.round((pack.collected / pack.goal) * 100));
+                const isZakat = pack.fundType === "Zakat";
+                const badgeClass = isZakat 
+                    ? "bg-tealSoft text-deepTeal border border-deepTeal/20" 
+                    : "bg-terracottaSoft text-terracotta border border-terracotta/20";
+
+                return `
+                    <div class="bg-warmWhite rounded-3xl p-6 sm:p-7 border border-warmSand hover:border-deepTeal/30 transition-all flex flex-col justify-between shadow-sm">
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="px-3 py-1 rounded-full text-xs font-extrabold uppercase ${badgeClass}">
+                                    Fonds ${pack.fundType}
+                                </span>
+                                <span class="text-xl font-extrabold text-charcoal">${pack.price} $</span>
+                            </div>
+
+                            <h3 class="text-lg sm:text-xl font-extrabold text-charcoal mb-2">${pack.title}</h3>
+                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">${pack.description}</p>
+                        </div>
+
+                        <div>
+                            <!-- Jauge de progression de la campagne -->
+                            <div class="bg-white rounded-2xl p-4 border border-warmSand mb-4">
+                                <div class="flex justify-between text-xs font-bold mb-1.5">
+                                    <span class="text-deepTeal">${pack.collected.toLocaleString('fr-FR')} $ collectés</span>
+                                    <span class="text-terracotta">${percent}%</span>
+                                </div>
+                                <div class="w-full h-2 bg-warmSand rounded-full overflow-hidden">
+                                    <div class="h-full ${isZakat ? 'bg-deepTeal' : 'bg-terracotta'} rounded-full progress-bar-fill" style="width: ${percent}%"></div>
+                                </div>
+                                <span class="text-[11px] text-slate-400 mt-1.5 block">Objectif campagne : ${pack.goal.toLocaleString('fr-FR')} $</span>
+                            </div>
+
+                            <button onclick="addPackToCart('${pack.id}')" class="w-full py-3.5 px-4 rounded-xl ${isZakat ? 'bg-deepTeal hover:bg-tealMid' : 'bg-terracotta hover:bg-amber-600'} text-white font-bold text-xs sm:text-sm transition-colors cursor-pointer">
+                                Offrir ce pack (${pack.price} $) +
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function addPackToCart(packId) {
+            const pack = packsCatalog.find(p => p.id === packId);
+            if (!pack) return;
+
+            addItemToCart({
+                id: pack.id,
+                title: pack.title,
+                fundType: pack.fundType,
+                unitPrice: pack.price,
+                qty: 1,
+                packId: pack.id
+            });
+
+            showToast(`"${pack.title}" ajouté à votre panier solidaire.`);
+        }
+
+        function addFreeDonationToCart() {
+            const fundType = document.getElementById("free-donation-fund").value;
+            const amount = parseFloat(document.getElementById("free-donation-amount").value);
+
+            if (isNaN(amount) || amount <= 0) {
+                showToast("Veuillez saisir un montant valide supérieur à 0 $.");
+                return;
+            }
+
+            addItemToCart({
+                id: `free-${fundType}-${Date.now()}`,
+                title: `Contribution Libre (${fundType})`,
+                fundType: fundType,
+                unitPrice: amount,
+                qty: 1,
+                packId: fundType === "Zakat" ? "pack-zakat-fitr" : "pack-food-month"
+            });
+
+            document.getElementById("free-donation-amount").value = "";
+            showToast(`Don libre de ${amount.toFixed(2)} $ (${fundType}) ajouté au panier.`);
+        }
+
+        // ==================== GESTION DU PANIER MULTI-AFFECTATIONS ====================
+        function addItemToCart(newItem) {
+            const existing = cart.find(item => item.id === newItem.id);
+            if (existing && !newItem.id.startsWith("zakat-mal-")) {
+                existing.qty += 1;
+            } else if (existing && newItem.id.startsWith("zakat-mal-")) {
+                existing.unitPrice = newItem.unitPrice;
+            } else {
+                cart.push(newItem);
+            }
+            renderCart();
+        }
+
+        function updateCartItemQty(index, delta) {
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById("cart-items-container");
+            const badge = document.getElementById("cart-badge-count");
+
+            const totalItemsCount = cart.reduce((acc, item) => acc + item.qty, 0);
+            badge.textContent = totalItemsCount;
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 space-y-3">
+                        <div class="w-14 h-14 rounded-2xl bg-warmSand text-slate-400 flex items-center justify-center mx-auto">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                            </svg>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-600">Votre panier solidaire est vide</p>
+                        <p class="text-xs text-slate-400">Ajoutez un pack solidaire ou calculez votre Zakat pour commencer.</p>
+                    </div>
+                `;
+                document.getElementById("cart-zakat-subtotal").textContent = "0.00 $";
+                document.getElementById("cart-sadaqa-subtotal").textContent = "0.00 $";
+                document.getElementById("cart-grand-total").textContent = "0.00 $";
+                return;
+            }
+
+            let zakatTotal = 0;
+            let sadaqaTotal = 0;
+
+            container.innerHTML = cart.map((item, idx) => {
+                const lineTotal = item.unitPrice * item.qty;
+                if (item.fundType === "Zakat") zakatTotal += lineTotal;
+                else sadaqaTotal += lineTotal;
+
+                const isZakat = item.fundType === "Zakat";
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 border border-warmSand shadow-xs">
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <span class="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${isZakat ? 'bg-tealSoft text-deepTeal' : 'bg-terracottaSoft text-terracotta'}">
+                                Fonds ${item.fundType}
+                            </span>
+                            <span class="font-extrabold text-sm text-charcoal">${lineTotal.toFixed(2)} $</span>
+                        </div>
+                        <h4 class="text-sm font-bold text-charcoal mb-3">${item.title}</h4>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-500">${item.unitPrice.toFixed(2)} $ / unité</span>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="updateCartItemQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-warmSand hover:bg-slate-200 font-bold text-charcoal cursor-pointer">-</button>
+                                <span class="font-bold w-5 text-center">${item.qty}</span>
+                                <button onclick="updateCartItemQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-deepTeal text-white font-bold cursor-pointer">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const grandTotal = zakatTotal + sadaqaTotal;
+            document.getElementById("cart-zakat-subtotal").textContent = `${zakatTotal.toFixed(2)} $`;
+            document.getElementById("cart-sadaqa-subtotal").textContent = `${sadaqaTotal.toFixed(2)} $`;
+            document.getElementById("cart-grand-total").textContent = `${grandTotal.toFixed(2)} $`;
+        }
+
+        // Validation du don & Génération du reçu
+        function processDonationCheckout() {
+            if (cart.length === 0) {
+                showToast("Votre panier est vide. Ajoutez une contribution avant de valider.");
+                return;
+            }
+
+            const paymentMethod = document.getElementById("payment-method").value;
+            const donorName = document.getElementById("cart-donor-name").value.trim() || "Donateur Anonyme";
+            const refNumber = `IHS-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+            const dateStr = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+            let grandTotal = 0;
+            let addedParcels = 0;
+
+            // Mise à jour des jauges de campagnes et construction des lignes du reçu
+            const receiptLinesHtml = cart.map(item => {
+                const sub = item.unitPrice * item.qty;
+                grandTotal += sub;
+                addedParcels += item.qty;
+
+                // Mettre à jour la campagne correspondante
+                if (item.packId) {
+                    const targetPack = packsCatalog.find(p => p.id === item.packId);
+                    if (targetPack) {
+                        targetPack.collected += sub;
+                    }
+                }
+
+                return `
+                    <div class="flex justify-between items-center text-xs sm:text-sm py-1 border-b border-warmSand/70 last:border-none">
+                        <div>
+                            <span class="font-bold text-charcoal">${item.qty} × ${item.title}</span>
+                            <span class="block text-[11px] ${item.fundType === 'Zakat' ? 'text-deepTeal' : 'text-terracotta'} font-semibold">Affectation : Fonds ${item.fundType}</span>
+                        </div>
+                        <span class="font-extrabold text-charcoal">${sub.toFixed(2)} $</span>
+                    </div>
+                `;
+            }).join("");
+
+            // Mise à jour des compteurs d'impact globaux
+            totalParcelsDistributed += addedParcels;
+            totalFamiliesHelped += Math.max(1, Math.floor(addedParcels / 2));
+            document.getElementById("counter-parcels").textContent = totalParcelsDistributed.toLocaleString('fr-FR');
+            document.getElementById("counter-families").textContent = totalFamiliesHelped.toLocaleString('fr-FR');
+
+            // Remplir le modal Reçu
+            document.getElementById("receipt-ref").textContent = refNumber;
+            document.getElementById("receipt-date").textContent = dateStr;
+            document.getElementById("receipt-donor").textContent = donorName;
+            document.getElementById("receipt-payment").textContent = paymentMethod;
+            document.getElementById("receipt-lines").innerHTML = receiptLinesHtml;
+            document.getElementById("receipt-total").textContent = `${grandTotal.toFixed(2)} $`;
+
+            // Vider le panier et rafraîchir l'affichage
+            cart = [];
+            document.getElementById("cart-donor-name").value = "";
+            renderCart();
+            renderPacks();
+            toggleCartDrawer();
+
+            // Ouvrir le reçu
+            document.getElementById("receipt-modal").classList.remove("hidden");
+        }
+
+        function closeReceiptModal() {
+            document.getElementById("receipt-modal").classList.add("hidden");
+        }
+
+        // ==================== FORMULAIRE CONFIDENTIEL "DEMANDER DE L'AIDE" ====================
+        function submitAidRequest(event) {
+            event.preventDefault();
+            const ticketCode = `AIDE-${Math.floor(10000 + Math.random() * 90000)}`;
+            
+            document.getElementById("aid-ticket-id").textContent = ticketCode;
+            document.getElementById("aid-confirmation-box").classList.remove("hidden");
+            document.getElementById("aid-request-form").reset();
+
+            showToast(`Votre demande confidentielle (${ticketCode}) a bien été enregistrée.`);
+        }
+    </script>
+</body>
+                              </html>
