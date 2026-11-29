@@ -860,46 +860,62 @@
         <script src="lib/waypoints/waypoints.min.js"></script>
         <script src="lib/owlcarousel/owl.carousel.min.js"></script>
 
-        <!-- Firebase SDK (Compat + Modular Auth pour signInAnonymously si requis) -->
+        <!-- Firebase SDK (Compat) -->
         <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
         <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
         <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-        <script type="module">
-            import { initializeApp as initModApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-            import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-            window.__COMICO_ENSURE_AUTH__ = async function (cfg) {
-                try {
-                    if (!cfg || !cfg.projectId || cfg.projectId === "VOTRE_PROJET_ID") return;
-                    var authApp = initModApp(cfg, "comico_auth_helper");
-                    var auth = getAuth(authApp);
-                    if (!auth.currentUser) {
-                        await signInAnonymously(auth);
-                    }
-                } catch (_) {}
-            };
-        </script>
 
         <!-- Template Javascript -->
         <script src="js/main.js"></script>
 
         <!-- Moteur Analytique & Statistiques Firebase Start -->
         <script>
-            window.COMICO_FIREBASE_CONFIG = window.COMICO_FIREBASE_CONFIG || {
+            window.COMICO_FIREBASE_CONFIG = {
                 apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
                 authDomain: "comico-rdc-cce29.firebaseapp.com",
                 projectId: "comico-rdc-cce29",
                 storageBucket: "comico-rdc-cce29.firebasestorage.app",
                 messagingSenderId: "59405008311",
                 appId: "1:59405008311:web:0eda5469402a2586e6fc32",
+                storageRoot: "comico",
                 collections: {
-                    edu: ["edu_comico", "comico_schools", "madras", "madras_comico"],
-                    gestion: ["gestion", "comico_platform", "gestion_communaute", "communautes"]
+                    platform: "comico_platform",
+                    schools: "comico_schools",
+                    platformDocs: [
+                        "organs",
+                        "mosques",
+                        "members",
+                        "leaders",
+                        "finance",
+                        "events",
+                        "certificates",
+                        "waqf",
+                        "hajj",
+                        "admin_settings",
+                        "main_state"
+                    ]
                 }
             };
         </script>
         <script>
             (function () {
                 var currentFocus = "synthese";
+                var eduState = { primary: 0, secondary: 0, hasData: false };
+                var gestionState = { primary: 0, secondary: 0, hasData: false };
+
+                var platformStore = {
+                    organs: [],
+                    mosques: [],
+                    members: [],
+                    leaders: [],
+                    waqf: [],
+                    hajj: [],
+                    certificates: [],
+                    mainState: null
+                };
+                var schoolsStore = [];
+
                 var currentSnapshot = {
                     madras: 0,
                     apprenants: 0,
@@ -931,160 +947,131 @@
                     return (safeNumber(num) / den).toFixed(2).replace(".", ",");
                 }
 
-                function unwrapDocPayload(raw) {
-                    if (!raw || typeof raw !== "object") return raw;
+                function unwrapDocData(raw) {
+                    if (!raw || typeof raw !== "object") return null;
                     if (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)) {
-                        return Object.assign({}, raw.data, { _id: raw._id });
-                    }
-                    if (typeof raw.payload === "string") {
-                        try {
-                            var parsed = JSON.parse(raw.payload);
-                            if (parsed && typeof parsed === "object") {
-                                return Object.assign({}, parsed, { _id: raw._id });
-                            }
-                        } catch (_) {}
+                        return raw.data;
                     }
                     return raw;
                 }
 
-                function extractFromRecords(records, primaryFields, secondaryFields) {
-                    var primary = 0;
-                    var secondary = 0;
-
-                    if (Array.isArray(records)) {
-                        primary = records.length;
-                        secondary = records.reduce(function (sum, item) {
-                            if (!item || typeof item !== "object") return sum;
-                            var norm = unwrapDocPayload(item);
-                            var subVal = 0;
-                            for (var i = 0; i < secondaryFields.length; i++) {
-                                var field = secondaryFields[i];
-                                if (Array.isArray(norm[field])) {
-                                    subVal = norm[field].length;
-                                    break;
-                                } else if (norm[field] !== undefined && norm[field] !== null && norm[field] !== "") {
-                                    subVal = safeNumber(norm[field]);
-                                    break;
-                                }
-                            }
-                            if (subVal === 0) {
-                                var nestedArrays = ["students", "learners", "pupils", "eleves", "apprenants", "classes", "members", "membres", "leaders", "items"];
-                                for (var n = 0; n < nestedArrays.length; n++) {
-                                    if (Array.isArray(norm[nestedArrays[n]])) {
-                                        subVal += norm[nestedArrays[n]].length;
-                                    }
-                                }
-                            }
-                            return sum + subVal;
-                        }, 0);
-                    } else if (records && typeof records === "object") {
-                        var normObj = unwrapDocPayload(records);
-                        var keys = Object.keys(normObj);
-                        var hasExplicitCount = false;
-
-                        for (var p = 0; p < primaryFields.length; p++) {
-                            var pKey = primaryFields[p];
-                            if (Array.isArray(normObj[pKey])) {
-                                primary = normObj[pKey].length;
-                                hasExplicitCount = true;
-                                break;
-                            } else if (normObj[pKey] !== undefined && normObj[pKey] !== null && normObj[pKey] !== "") {
-                                primary = safeNumber(normObj[pKey]);
-                                hasExplicitCount = true;
-                                break;
-                            }
-                        }
-
-                        for (var s = 0; s < secondaryFields.length; s++) {
-                            var sField = secondaryFields[s];
-                            if (Array.isArray(normObj[sField])) {
-                                secondary = normObj[sField].length;
-                                break;
-                            } else if (normObj[sField] !== undefined && normObj[sField] !== null && normObj[sField] !== "") {
-                                secondary = safeNumber(normObj[sField]);
-                                break;
-                            }
-                        }
-
-                        if (!hasExplicitCount && keys.length > 0) {
-                            var childList = [];
-                            for (var k = 0; k < keys.length; k++) {
-                                var val = normObj[keys[k]];
-                                if (val && typeof val === "object" && !Array.isArray(val)) {
-                                    childList.push(val);
-                                }
-                            }
-                            if (childList.length > 0) {
-                                var childAgg = extractFromRecords(childList, primaryFields, secondaryFields);
-                                primary = childAgg.primary;
-                                secondary = secondary || childAgg.secondary;
-                            }
-                        }
-                    }
-
-                    return { primary: primary, secondary: secondary };
+                function extractItemsArray(raw) {
+                    var unwrapped = unwrapDocData(raw);
+                    if (!unwrapped) return [];
+                    if (Array.isArray(unwrapped.items)) return unwrapped.items;
+                    if (Array.isArray(unwrapped)) return unwrapped;
+                    return [];
                 }
 
-                function parseComicoPlatformDocs(docMap) {
-                    var structures = 0;
-                    var membres = 0;
-                    var madras = 0;
-                    var apprenants = 0;
+                function parseMainStatePayload(raw) {
+                    var unwrapped = unwrapDocData(raw);
+                    if (!unwrapped) return null;
+                    if (typeof unwrapped.payload === "string") {
+                        try {
+                            return JSON.parse(unwrapped.payload);
+                        } catch (_) {
+                            return null;
+                        }
+                    }
+                    if (unwrapped.payload && typeof unwrapped.payload === "object") {
+                        return unwrapped.payload;
+                    }
+                    return unwrapped;
+                }
 
-                    if (docMap.organs) {
-                        var org = extractFromRecords(docMap.organs, ["items"], []);
-                        structures += org.primary;
-                    }
-                    if (docMap.mosques) {
-                        var mosq = extractFromRecords(docMap.mosques, ["items"], []);
-                        structures += mosq.primary;
-                    }
-                    if (docMap.members) {
-                        var mem = extractFromRecords(docMap.members, ["items"], []);
-                        membres += mem.primary;
-                    }
-                    if (docMap.leaders) {
-                        var lead = extractFromRecords(docMap.leaders, ["items"], []);
-                        membres += lead.primary;
-                    }
-                    if (docMap.main_state) {
-                        var mainNorm = unwrapDocPayload(docMap.main_state);
-                        if (Array.isArray(mainNorm.schools) && mainNorm.schools.length > 0) {
-                            var schAgg = extractFromRecords(
-                                mainNorm.schools,
-                                [],
-                                ["apprenants", "eleves", "etudiants", "students", "learners", "pupils", "effectif"]
-                            );
-                            madras = Math.max(madras, schAgg.primary);
-                            apprenants = Math.max(apprenants, schAgg.secondary);
+                function recomputeFromStores(statusText) {
+                    var parsedEdu = parseMainStatePayload(platformStore.mainState);
+                    var mainSchools = (parsedEdu && Array.isArray(parsedEdu.schools)) ? parsedEdu.schools : [];
+                    var combinedSchools = schoolsStore.length > 0 ? schoolsStore : mainSchools;
+
+                    var madrasCount = combinedSchools.length;
+                    var apprenantsCount = 0;
+
+                    if (combinedSchools.length > 0) {
+                        for (var i = 0; i < combinedSchools.length; i++) {
+                            var sc = combinedSchools[i] || {};
+                            if (Array.isArray(sc.students)) {
+                                apprenantsCount += sc.students.length;
+                            } else if (sc.studentsCount !== undefined) {
+                                apprenantsCount += safeNumber(sc.studentsCount);
+                            } else if (sc.apprenants !== undefined) {
+                                apprenantsCount += safeNumber(sc.apprenants);
+                            }
                         }
                     }
 
-                    return {
-                        structures: structures,
-                        membres: membres,
-                        madras: madras,
-                        apprenants: apprenants
+                    if (apprenantsCount === 0 && parsedEdu) {
+                        if (Array.isArray(parsedEdu.students)) {
+                            apprenantsCount = parsedEdu.students.length;
+                        } else if (parsedEdu.studentsCount !== undefined) {
+                            apprenantsCount = safeNumber(parsedEdu.studentsCount);
+                        }
+                    }
+
+                    var structuresCount = platformStore.mosques.length + platformStore.organs.length;
+                    var membresCount =
+                        platformStore.members.length +
+                        platformStore.leaders.length +
+                        platformStore.waqf.length +
+                        platformStore.hajj.length +
+                        platformStore.certificates.length;
+
+                    if (parsedEdu && structuresCount === 0 && Array.isArray(parsedEdu.mosques)) {
+                        structuresCount = parsedEdu.mosques.length;
+                    }
+                    if (parsedEdu && membresCount === 0 && Array.isArray(parsedEdu.members)) {
+                        membresCount = parsedEdu.members.length;
+                    }
+
+                    eduState = {
+                        primary: madrasCount,
+                        secondary: apprenantsCount,
+                        hasData: combinedSchools.length > 0 || apprenantsCount > 0
                     };
-                }
 
-                function updateSnapshot(eduAgg, gestionAgg, statusText) {
-                    var totalUnits = safeNumber(eduAgg.primary) + safeNumber(gestionAgg.primary);
-                    var totalPeople = safeNumber(eduAgg.secondary) + safeNumber(gestionAgg.secondary);
+                    gestionState = {
+                        primary: structuresCount,
+                        secondary: membresCount,
+                        hasData:
+                            platformStore.mosques.length > 0 ||
+                            platformStore.organs.length > 0 ||
+                            platformStore.members.length > 0 ||
+                            platformStore.leaders.length > 0 ||
+                            platformStore.waqf.length > 0 ||
+                            platformStore.hajj.length > 0 ||
+                            platformStore.certificates.length > 0
+                    };
+
+                    var totalUnits = safeNumber(eduState.primary) + safeNumber(gestionState.primary);
+                    var totalPeople = safeNumber(eduState.secondary) + safeNumber(gestionState.secondary);
                     var totalVolume = totalUnits + totalPeople;
 
                     currentSnapshot = {
-                        madras: safeNumber(eduAgg.primary),
-                        apprenants: safeNumber(eduAgg.secondary),
-                        structures: safeNumber(gestionAgg.primary),
-                        membres: safeNumber(gestionAgg.secondary),
+                        madras: safeNumber(eduState.primary),
+                        apprenants: safeNumber(eduState.secondary),
+                        structures: safeNumber(gestionState.primary),
+                        membres: safeNumber(gestionState.secondary),
                         totalUnits: totalUnits,
                         totalPeople: totalPeople,
                         totalVolume: totalVolume,
-                        sourceStatus: statusText || "Synchronisé avec Firebase"
+                        sourceStatus: statusText || "Synchronisé avec Firebase (comico-rdc-cce29)"
                     };
 
                     renderAnalytics(currentFocus);
+                }
+
+                function applyPlatformDocument(docId, rawData) {
+                    if (!rawData) return;
+                    if (docId === "organs") platformStore.organs = extractItemsArray(rawData);
+                    else if (docId === "mosques") platformStore.mosques = extractItemsArray(rawData);
+                    else if (docId === "members") platformStore.members = extractItemsArray(rawData);
+                    else if (docId === "leaders") platformStore.leaders = extractItemsArray(rawData);
+                    else if (docId === "waqf") platformStore.waqf = extractItemsArray(rawData);
+                    else if (docId === "hajj") platformStore.hajj = extractItemsArray(rawData);
+                    else if (docId === "certificates") platformStore.certificates = extractItemsArray(rawData);
+                    else if (docId === "main_state") platformStore.mainState = rawData;
+
+                    recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_platform)");
                 }
 
                 function renderAnalytics(focusKey) {
@@ -1094,4 +1081,235 @@
                     var elMadras = document.getElementById("kpi-madras");
                     var elApprenants = document.getElementById("kpi-apprenants");
                     var elStructures = document.getElementById("kpi-structures");
-                    
+                    var elMembres = document.getElementById("kpi-membres");
+
+                    if (elMadras) elMadras.textContent = formatFrNumber(snap.madras);
+                    if (elApprenants) elApprenants.textContent = formatFrNumber(snap.apprenants);
+                    if (elStructures) elStructures.textContent = formatFrNumber(snap.structures);
+                    if (elMembres) elMembres.textContent = formatFrNumber(snap.membres);
+
+                    var elMadrasRatio = document.getElementById("kpi-madras-ratio");
+                    var elApprenantsRatio = document.getElementById("kpi-apprenants-ratio");
+                    var elStructuresRatio = document.getElementById("kpi-structures-ratio");
+                    var elMembresRatio = document.getElementById("kpi-membres-ratio");
+
+                    if (elMadrasRatio) {
+                        elMadrasRatio.textContent =
+                            "Part unités : " + formatFrPercent(snap.madras, snap.totalUnits) +
+                            " | Moy. : " + formatFrRatio(snap.apprenants, snap.madras) + " / unité";
+                    }
+                    if (elApprenantsRatio) {
+                        elApprenantsRatio.textContent =
+                            "Part effectif : " + formatFrPercent(snap.apprenants, snap.totalPeople);
+                    }
+                    if (elStructuresRatio) {
+                        elStructuresRatio.textContent =
+                            "Part unités : " + formatFrPercent(snap.structures, snap.totalUnits);
+                    }
+                    if (elMembresRatio) {
+                        elMembresRatio.textContent =
+                            "Part effectif : " + formatFrPercent(snap.membres, snap.totalPeople) +
+                            " | Moy. : " + formatFrRatio(snap.membres, snap.structures) + " / entité";
+                    }
+
+                    var eduScore = snap.totalVolume > 0 ? Math.min(100, ((snap.madras + snap.apprenants) / snap.totalVolume) * 100) : 0;
+                    var gestionScore = snap.totalVolume > 0 ? Math.min(100, ((snap.structures + snap.membres) / snap.totalVolume) * 100) : 0;
+
+                    var barEduLabel = document.getElementById("bar-edu-label");
+                    var barEduProg = document.getElementById("bar-edu-progress");
+                    var barGestionLabel = document.getElementById("bar-gestion-label");
+                    var barGestionProg = document.getElementById("bar-gestion-progress");
+
+                    if (barEduLabel) barEduLabel.textContent = eduScore.toFixed(1).replace(".", ",") + " %";
+                    if (barEduProg) barEduProg.style.width = eduScore.toFixed(1) + "%";
+                    if (barGestionLabel) barGestionLabel.textContent = gestionScore.toFixed(1).replace(".", ",") + " %";
+                    if (barGestionProg) barGestionProg.style.width = gestionScore.toFixed(1) + "%";
+
+                    var elTotalVol = document.getElementById("metric-total-volume");
+                    var elRatioEdu = document.getElementById("metric-ratio-edu");
+                    var elRatioGestion = document.getElementById("metric-ratio-gestion");
+
+                    if (elTotalVol) elTotalVol.textContent = formatFrNumber(snap.totalVolume);
+                    if (elRatioEdu) elRatioEdu.textContent = formatFrRatio(snap.apprenants, snap.madras);
+                    if (elRatioGestion) elRatioGestion.textContent = formatFrRatio(snap.membres, snap.structures);
+
+                    var eduVolume = snap.madras + snap.apprenants;
+                    var gestionVolume = snap.structures + snap.membres;
+                    var actifsVolume = snap.apprenants + snap.membres;
+
+                    var rowEduVal = document.getElementById("row-edu-val");
+                    var rowEduPct = document.getElementById("row-edu-pct");
+                    var rowGestionVal = document.getElementById("row-gestion-val");
+                    var rowGestionPct = document.getElementById("row-gestion-pct");
+                    var rowActifsVal = document.getElementById("row-actifs-val");
+                    var rowActifsPct = document.getElementById("row-actifs-pct");
+
+                    if (rowEduVal) rowEduVal.textContent = formatFrNumber(eduVolume);
+                    if (rowEduPct) rowEduPct.textContent = formatFrPercent(eduVolume, snap.totalVolume);
+                    if (rowGestionVal) rowGestionVal.textContent = formatFrNumber(gestionVolume);
+                    if (rowGestionPct) rowGestionPct.textContent = formatFrPercent(gestionVolume, snap.totalVolume);
+                    if (rowActifsVal) rowActifsVal.textContent = formatFrNumber(actifsVolume);
+                    if (rowActifsPct) rowActifsPct.textContent = formatFrPercent(actifsVolume, snap.totalVolume);
+
+                    var badge = document.getElementById("analyse-focus-badge");
+                    var desc = document.getElementById("analyse-focus-description");
+                    var note = document.getElementById("analyse-detail-note");
+
+                    var focusLabels = {
+                        madras: {
+                            title: "Axe Madras",
+                            text: "Analyse du réseau éducatif : " + formatFrNumber(snap.madras) + " Madras pour " + formatFrNumber(snap.apprenants) + " apprenants (moyenne : " + formatFrRatio(snap.apprenants, snap.madras) + " par Madras)."
+                        },
+                        apprenants: {
+                            title: "Axe Apprenants",
+                            text: "Suivi des effectifs en formation : " + formatFrNumber(snap.apprenants) + " apprenants, représentant " + formatFrPercent(snap.apprenants, snap.totalPeople) + " de l'effectif global."
+                        },
+                        structures: {
+                            title: "Axe Structures",
+                            text: "Maillage organisationnel : " + formatFrNumber(snap.structures) + " structures et mosquées répertoriées sur un total de " + formatFrNumber(snap.totalUnits) + " unités."
+                        },
+                        membres: {
+                            title: "Axe Membres & Dossiers",
+                            text: "Dynamique communautaire : " + formatFrNumber(snap.membres) + " membres et dossiers actifs (moyenne : " + formatFrRatio(snap.membres, snap.structures) + " par structure)."
+                        },
+                        repartition: {
+                            title: "Répartition analytique",
+                            text: "Comparaison pondérée des pôles : Éducation (" + formatFrPercent(eduVolume, snap.totalVolume) + "), Structures & Communauté (" + formatFrPercent(gestionVolume, snap.totalVolume) + ")."
+                        },
+                        synthese: {
+                            title: "Vue globale",
+                            text: "Consolidation analytique : " + formatFrNumber(snap.totalUnits) + " unités recensées et " + formatFrNumber(snap.totalPeople) + " personnes encadrées."
+                        }
+                    };
+
+                    var active = focusLabels[currentFocus] || focusLabels.synthese;
+                    if (badge) badge.textContent = active.title;
+                    if (desc) desc.textContent = active.text;
+                    if (note) {
+                        note.textContent = snap.sourceStatus + " — Volume total consolidé : " + formatFrNumber(snap.totalVolume) + ".";
+                    }
+                }
+
+                function bindFirestoreListeners(db) {
+                    var cfg = window.COMICO_FIREBASE_CONFIG || {};
+                    var cols = cfg.collections || {};
+                    var platformCol = cols.platform || "comico_platform";
+                    var schoolsCol = cols.schools || "comico_schools";
+                    var docIds = cols.platformDocs || [
+                        "organs",
+                        "mosques",
+                        "members",
+                        "leaders",
+                        "finance",
+                        "events",
+                        "certificates",
+                        "waqf",
+                        "hajj",
+                        "admin_settings",
+                        "main_state"
+                    ];
+
+                    docIds.forEach(function (docId) {
+                        var docRef = db.collection(platformCol).doc(docId);
+
+                        docRef.get().then(function (snap) {
+                            if (snap && snap.exists) {
+                                applyPlatformDocument(docId, snap.data());
+                            }
+                        }).catch(function () {});
+
+                        docRef.onSnapshot(function (snap) {
+                            if (snap && snap.exists) {
+                                applyPlatformDocument(docId, snap.data());
+                            }
+                        }, function () {});
+                    });
+
+                    var schoolsRef = db.collection(schoolsCol);
+
+                    schoolsRef.get().then(function (snap) {
+                        var list = [];
+                        snap.forEach(function (docSnap) {
+                            var d = docSnap.data() || {};
+                            d._id = docSnap.id;
+                            list.push(d);
+                        });
+                        schoolsStore = list;
+                        recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_schools)");
+                    }).catch(function () {});
+
+                    schoolsRef.onSnapshot(function (snap) {
+                        var list = [];
+                        snap.forEach(function (docSnap) {
+                            var d = docSnap.data() || {};
+                            d._id = docSnap.id;
+                            list.push(d);
+                        });
+                        schoolsStore = list;
+                        recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_schools)");
+                    }, function () {});
+                }
+
+                function connectFirebase() {
+                    var cfg = window.COMICO_FIREBASE_CONFIG || {};
+                    if (!window.firebase || !cfg.projectId) {
+                        recomputeFromStores("Configuration Firebase requise");
+                        return;
+                    }
+
+                    try {
+                        var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                        if (typeof app.firestore !== "function") {
+                            recomputeFromStores("Firestore non disponible");
+                            return;
+                        }
+
+                        var db = firebase.firestore(app);
+
+                        if (typeof app.auth === "function") {
+                            var auth = firebase.auth(app);
+                            auth.onAuthStateChanged(function (user) {
+                                if (user) {
+                                    bindFirestoreListeners(db);
+                                }
+                            });
+                            auth.signInAnonymously().catch(function () {
+                                bindFirestoreListeners(db);
+                            });
+                        } else {
+                            bindFirestoreListeners(db);
+                        }
+                    } catch (err) {
+                        recomputeFromStores("Connexion Firebase en attente");
+                    }
+                }
+
+                document.addEventListener("click", function (event) {
+                    var panel = event.target.closest ? event.target.closest(".comico-stat-panel") : null;
+                    if (panel) {
+                        var key = panel.getAttribute("data-panel") || "synthese";
+                        renderAnalytics(key);
+                    }
+                });
+
+                document.addEventListener("keydown", function (event) {
+                    if (event.key === "Enter" || event.key === " ") {
+                        var panel = event.target.closest ? event.target.closest(".comico-stat-panel") : null;
+                        if (panel) {
+                            event.preventDefault();
+                            var key = panel.getAttribute("data-panel") || "synthese";
+                            renderAnalytics(key);
+                        }
+                    }
+                });
+
+                document.addEventListener("DOMContentLoaded", function () {
+                    renderAnalytics("synthese");
+                    connectFirebase();
+                });
+            })();
+        </script>
+        <!-- Moteur Analytique & Statistiques Firebase End -->
+    </body>
+
+</html>
