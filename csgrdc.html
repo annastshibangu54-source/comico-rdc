@@ -3,27 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>C.S.G.RDC — Plateforme Nationale Scouts &amp; Guides Musulmans de la RDC</title>
+  <title>C.S.G.RDC — Gestion Officielle des Effectifs &amp; Unités</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f3f6f4;
+      --bg: #f1f5f3;
       --surface: #ffffff;
-      --surface-alt: #e8efeb;
-      --text: #15211b;
-      --text-muted: #51635a;
-      --primary: #115742;
-      --primary-hover: #0b3f30;
-      --primary-soft: #dff0ea;
-      --accent: #b87024;
-      --accent-soft: #fceedd;
-      --danger: #a82c2c;
-      --danger-soft: #fde8e8;
-      --border: #d5e0da;
-      --radius: 14px;
-      --shadow: 0 6px 22px rgba(21, 33, 27, 0.06);
+      --surface-alt: #e6eee9;
+      --text: #132019;
+      --text-muted: #4f6158;
+      --primary: #0f513d;
+      --primary-hover: #0a3b2c;
+      --primary-soft: #dcf0e8;
+      --accent: #b4691e;
+      --accent-soft: #fcecd9;
+      --danger: #9e2727;
+      --danger-soft: #fbe6e6;
+      --border: #d0ddd6;
+      --radius: 12px;
+      --shadow: 0 4px 18px rgba(19, 32, 25, 0.05);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,22 +32,22 @@
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.55;
+      line-height: 1.5;
     }
 
-    h1, h2, h3, .brand-name { font-family: 'Fraunces', Georgia, serif; }
-    button, input, select, textarea { font-family: inherit; font-size: 0.92rem; }
+    h1, h2, h3, .org-title { font-family: 'Fraunces', Georgia, serif; }
+    button, input, select { font-family: inherit; font-size: 0.9rem; }
 
-    .topbar {
+    .header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 20;
     }
 
-    .topbar-inner {
-      max-width: 1320px;
+    .header-inner {
+      max-width: 1280px;
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
@@ -57,118 +57,59 @@
       flex-wrap: wrap;
     }
 
-    .brand-name { font-size: 1.2rem; font-weight: 700; color: var(--primary); display: block; }
-    .brand-sub { font-size: 0.8rem; color: var(--text-muted); }
+    .org-title { font-size: 1.2rem; font-weight: 700; color: var(--primary); display: block; }
+    .org-sub { font-size: 0.8rem; color: var(--text-muted); }
 
-    .topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-    .status-pill {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--primary-soft);
-      color: var(--primary);
-    }
-
-    .status-pill.offline { background: var(--accent-soft); color: var(--accent); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .btn {
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       padding: 8px 13px;
-      border-radius: 999px;
+      border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
-      transition: all 0.18s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .btn:hover { border-color: var(--primary); background: var(--primary-soft); }
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
-    .btn-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-    .btn-accent:hover { background: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
     .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
 
-    .shell {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 20px;
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
+
+    .stats {
       display: grid;
-      grid-template-columns: 245px 1fr;
-      gap: 20px;
-      align-items: start;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
     }
 
-    @media (max-width: 920px) { .shell { grid-template-columns: 1fr; } }
-
-    .sidebar {
+    .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px;
+      padding: 14px 16px;
       box-shadow: var(--shadow);
-      position: sticky;
-      top: 78px;
     }
 
-    @media (max-width: 920px) { .sidebar { position: static; } }
+    .stat-label { font-size: 0.78rem; color: var(--text-muted); display: block; }
+    .stat-value { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 700; color: var(--primary); }
 
-    .nav-group-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      padding: 8px 10px 4px;
-    }
-
-    .nav-list { list-style: none; display: grid; gap: 4px; }
-
-    .nav-btn {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--text);
-      padding: 8px 11px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.88rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .nav-btn:hover { background: var(--surface-alt); }
-    .nav-btn.active { background: var(--primary-soft); color: var(--primary); border-color: rgba(17, 87, 66, 0.2); }
-
-    .badge-num {
-      font-size: 0.74rem;
-      background: var(--surface-alt);
-      color: var(--text-muted);
-      padding: 2px 7px;
-      border-radius: 999px;
-    }
-
-    .view-section { display: none; }
-    .view-section.active { display: block; }
-
-    .card {
+    .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: 18px 20px;
       box-shadow: var(--shadow);
       margin-bottom: 18px;
     }
 
-    .card-head {
+    .panel-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -177,61 +118,45 @@
       margin-bottom: 14px;
     }
 
-    .card-head h2 { font-size: 1.25rem; }
-    .card-head p { font-size: 0.86rem; color: var(--text-muted); }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .kpi {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px;
-      box-shadow: var(--shadow);
-    }
-
-    .kpi-label { font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
-    .kpi-val { font-family: 'Fraunces', serif; font-size: 1.45rem; font-weight: 700; color: var(--primary); }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
-    }
+    .panel-head h2 { font-size: 1.2rem; }
+    .panel-head p { font-size: 0.84rem; color: var(--text-muted); }
 
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 12px;
-      margin-bottom: 12px;
+      align-items: end;
     }
 
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
 
-    .input, .select, .textarea {
+    .input, .select {
       width: 100%;
-      padding: 9px 12px;
-      border-radius: 10px;
+      padding: 8px 11px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      outline: none;
     }
 
-    .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+    .input:focus, .select:focus { outline: none; border-color: var(--primary); }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 760px) { .toolbar { grid-template-columns: 1fr; } }
 
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
-    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     th {
       background: var(--surface-alt);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
@@ -239,839 +164,358 @@
 
     .badge {
       display: inline-block;
-      padding: 3px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
       font-size: 0.74rem;
       font-weight: 700;
-      background: var(--surface-alt);
-      color: var(--text);
     }
-
     .badge.ok { background: var(--primary-soft); color: var(--primary); }
-    .badge.warn { background: var(--accent-soft); color: var(--accent); }
-    .badge.err { background: var(--danger-soft); color: var(--danger); }
+    .badge.wait { background: var(--accent-soft); color: var(--accent); }
 
-    .info-box {
-      background: var(--surface-alt);
-      border-left: 3px solid var(--primary);
-      padding: 12px 14px;
-      border-radius: 0 10px 10px 0;
-      font-size: 0.88rem;
-      margin-bottom: 12px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--primary);
-      color: #fff;
-      padding: 11px 16px;
-      border-radius: 12px;
-      font-size: 0.86rem;
+    .msg-bar {
+      margin-top: 10px;
+      font-size: 0.84rem;
       font-weight: 600;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
-      display: none;
-      z-index: 60;
-    }
-
-    @media print {
-      .topbar, .sidebar, .no-print, .toast { display: none !important; }
-      .shell { grid-template-columns: 1fr; padding: 0; }
-      .view-section { display: block !important; }
+      color: var(--primary);
+      min-height: 1.2em;
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
+  <header class="header">
+    <div class="header-inner">
       <div>
-        <span class="brand-name">C.S.G.RDC — Plateforme Nationale</span>
-        <span class="brand-sub">Coordination des Scouts et Guides Musulmans en République Démocratique du Congo (26 Provinces)</span>
+        <span class="org-title">C.S.G.RDC</span>
+        <span class="org-sub">Coordination des Scouts et Guides Musulmans en République Démocratique du Congo</span>
       </div>
-      <div class="topbar-controls">
-        <select id="scopeSelect" class="select" style="width:auto;" aria-label="Périmètre territorial"></select>
-        <span class="status-pill" id="netPill">Connecté</span>
-        <button type="button" class="btn btn-sm" id="toggleNetBtn">Simuler hors-ligne</button>
-        <button type="button" class="btn btn-sm btn-accent" id="syncBtn">Synchroniser (<span id="outboxCount">0</span>)</button>
-        <button type="button" class="btn btn-sm" onclick="window.print()">Imprimer / PDF</button>
-        <button type="button" class="btn btn-sm" id="resetBtn">Réinitialiser</button>
+      <div class="header-actions">
+        <button type="button" class="btn btn-sm" id="exportCsvBtn">Exporter CSV</button>
+        <button type="button" class="btn btn-sm btn-danger" id="resetStoreBtn">Réinitialiser</button>
       </div>
     </div>
   </header>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="nav-group-label">Portail &amp; Pédagogie</div>
-      <ul class="nav-list" id="navList">
-        <li><button type="button" class="nav-btn active" data-view="portal">Portail Public &amp; Axes</button></li>
-        <li><button type="button" class="nav-btn" data-view="member">Membre, Progression &amp; Santé <span class="badge-num" id="cntProg">0</span></button></li>
+  <main class="container">
+    <section class="stats" id="statsBar"></section>
 
-        <div class="nav-group-label">Consoles Opérationnelles</div>
-        <li><button type="button" class="nav-btn" data-view="unit">Console Unité &amp; Camps <span class="badge-num" id="cntMembers">0</span></button></li>
-        <li><button type="button" class="nav-btn" data-view="provincial">Console Provinciale &amp; Circulaires <span class="badge-num" id="cntUnits">0</span></button></li>
-        <li><button type="button" class="nav-btn" data-view="national">Console Nationale, Finances &amp; Audit <span class="badge-num" id="cntTx">0</span></button></li>
-      </ul>
-    </aside>
-
-    <main>
-      <!-- 1. PORTAIL PUBLIC -->
-      <section class="view-section active" id="view-portal">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Coordination des Scouts et Guides Musulmans en République Démocratique du Congo (C.S.G.RDC)</h2>
-              <p>Gouvernance, formation, protection des mineurs, logistique et service communautaire à Kinshasa et dans les 26 provinces</p>
-            </div>
-          </div>
-          <div class="info-box">
-            <strong>Hiérarchie &amp; Résilience :</strong> Coordination nationale $\rightarrow$ Commissariats provinciaux (26 provinces) $\rightarrow$ Territoires/Communes $\rightarrow$ Unités (Louveteaux/Jeannettes, Éclaireurs/Guides, Routiers/Aînés) $\rightarrow$ Patrouilles/Sizaines/Équipes, avec mode hors-ligne et traçabilité.
-          </div>
-          <div class="grid-2" id="branchesGrid"></div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Enregistrement &amp; Matriculation — C.S.G.RDC</h2>
+          <p>Création d’un dossier membre ou encadreur avec génération de matricule officiel et cotisation initiale</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Adhésion rapide, bénévolat ou soutien</h2>
-              <p>Crée un dossier en statut « En attente » avec matricule provisoire jusqu’à validation d’unité</p>
-            </div>
-          </div>
-          <form id="publicJoinForm" class="form-grid">
-            <div class="field">
-              <label for="pjFirst">Prénom</label>
-              <input type="text" id="pjFirst" class="input" required placeholder="Ex. Salimata" />
-            </div>
-            <div class="field">
-              <label for="pjLast">Nom / Postnom</label>
-              <input type="text" id="pjLast" class="input" required placeholder="Ex. Kabila" />
-            </div>
-            <div class="field">
-              <label for="pjRole">Profil</label>
-              <select id="pjRole" class="select">
-                <option value="Scout / Guide">Scout / Guide</option>
-                <option value="Chef / Encadreur">Chef / Encadreur</option>
-                <option value="Volontaire / Appui">Volontaire / Appui</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="pjProv">Province / Ville</label>
-              <select id="pjProv" class="select prov-select"></select>
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Soumettre la pré-inscription</button>
-            </div>
-          </form>
+      <form id="memberForm" class="form-grid" novalidate>
+        <div class="field">
+          <label for="fullName">Nom complet *</label>
+          <input type="text" id="fullName" class="input" required placeholder="Ex. Amina Kalala" />
         </div>
-      </section>
-
-      <!-- 2. ESPACE MEMBRE / PARENT & SAFE SCOUTING -->
-      <section class="view-section" id="view-member">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Fiche membre, progression &amp; sécurité (Safe Scouting)</h2>
-              <p>Consultation du matricule, validation d’étape/badge et mise à jour de la fiche santé / autorisation parentale</p>
-            </div>
-          </div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="selMemberId">Sélectionner un membre</label>
-              <select id="selMemberId" class="select"></select>
-            </div>
-          </div>
-          <div id="memberCardBox" class="info-box"></div>
-
-          <form id="healthForm" class="form-grid">
-            <div class="field">
-              <label for="hBlood">Groupe sanguin</label>
-              <input type="text" id="hBlood" class="input" placeholder="Ex. O+" />
-            </div>
-            <div class="field">
-              <label for="hEmergency">Contact d’urgence (Parent / Tuteur)</label>
-              <input type="text" id="hEmergency" class="input" required placeholder="Nom &amp; téléphone" />
-            </div>
-            <div class="field">
-              <label for="hConsent">Autorisation parentale &amp; décharge</label>
-              <select id="hConsent" class="select">
-                <option value="true">Signée / Validée</option>
-                <option value="false">En attente de signature</option>
-              </select>
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Mettre à jour fiche sécurité</button>
-            </div>
-          </form>
+        <div class="field">
+          <label for="roleType">Fonction / Catégorie *</label>
+          <select id="roleType" class="select">
+            <option value="Scout / Guide">Scout / Guide</option>
+            <option value="Chef d’unité">Chef d’unité</option>
+            <option value="Commissaire / Cadre">Commissaire / Cadre</option>
+            <option value="Bénévole / Partenaire">Bénévole / Partenaire</option>
+          </select>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Progression &amp; brevets / badges</h2>
-            </div>
-          </div>
-          <form id="progForm" class="form-grid">
-            <div class="field">
-              <label for="pBadge">Étape ou badge demandé</label>
-              <input type="text" id="pBadge" class="input" required placeholder="Ex. Badge Secourisme &amp; Campisme" />
-            </div>
-            <div class="field">
-              <label for="pDomain">Domaine</label>
-              <select id="pDomain" class="select">
-                <option value="Techniques scoutes">Techniques scoutes</option>
-                <option value="Secourisme & sécurité">Secourisme &amp; sécurité</option>
-                <option value="Civisme & service">Civisme &amp; service</option>
-              </select>
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-accent">Soumettre une étape</button>
-            </div>
-          </form>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Matricule</th><th>Étape / Badge</th><th>Domaine</th><th>Statut</th><th>Validation</th></tr>
-              </thead>
-              <tbody id="progTableBody"></tbody>
-            </table>
-          </div>
+        <div class="field">
+          <label for="province">Province (26 Provinces) *</label>
+          <select id="province" class="select"></select>
         </div>
-      </section>
-
-      <!-- 3. CONSOLE UNITÉ & CAMPS -->
-      <section class="view-section" id="view-unit">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Effectifs, validation &amp; matériel d’unité</h2>
-              <p>Gestion des membres et équipements rattachés au périmètre actif</p>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Matricule</th><th>Nom</th><th>Catégorie</th><th>Province</th><th>Unité</th><th>Sécurité</th><th>Statut</th><th>Action</th></tr>
-              </thead>
-              <tbody id="unitMembersBody"></tbody>
-            </table>
-          </div>
+        <div class="field">
+          <label for="unitName">Unité / Antenne *</label>
+          <input type="text" id="unitName" class="input" required placeholder="Ex. Troupe Al-Fajr" />
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Camps, activités &amp; présences</h2>
-            </div>
-          </div>
-          <form id="campAttForm" class="form-grid">
-            <div class="field">
-              <label for="cEvent">Activité / Camp</label>
-              <select id="cEvent" class="select"></select>
-            </div>
-            <div class="field">
-              <label for="cMember">Membre</label>
-              <select id="cMember" class="select"></select>
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Enregistrer présence</button>
-            </div>
-          </form>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Activité</th><th>Type</th><th>Province</th><th>Date</th><th>Présents</th></tr></thead>
-              <tbody id="campsBody"></tbody>
-            </table>
-          </div>
+        <div class="field">
+          <label for="duesUsd">Cotisation réglée (USD)</label>
+          <input type="number" id="duesUsd" class="input" min="0" step="0.01" value="0" />
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Inventaire matériel (tentes, secourisme, kits)</h2>
-            </div>
-          </div>
-          <form id="addEquipForm" class="form-grid">
-            <div class="field">
-              <label for="eqName">Équipement</label>
-              <input type="text" id="eqName" class="input" required placeholder="Ex. Tente patrouille" />
-            </div>
-            <div class="field">
-              <label for="eqProv">Province</label>
-              <select id="eqProv" class="select prov-select"></select>
-            </div>
-            <div class="field">
-              <label for="eqQty">Quantité</label>
-              <input type="number" id="eqQty" class="input" min="1" value="1" required />
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Ajouter matériel</button>
-            </div>
-          </form>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Code</th><th>Équipement</th><th>Province</th><th>Qté</th><th>État</th></tr></thead>
-              <tbody id="equipBody"></tbody>
-            </table>
-          </div>
+        <div class="field">
+          <button type="submit" class="btn btn-primary">Enregistrer dans C.S.G.RDC</button>
         </div>
-      </section>
+      </form>
+      <div class="msg-bar" id="formMsg" role="status"></div>
+    </section>
 
-      <!-- 4. CONSOLE PROVINCIALE & CIRCULAIRES -->
-      <section class="view-section" id="view-provincial">
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Unités &amp; antennes (Kinshasa et les 26 Provinces)</h2>
-              <p>Validation et création des unités locales</p>
-            </div>
-          </div>
-          <form id="addUnitForm" class="form-grid">
-            <div class="field">
-              <label for="unName">Nom de l’unité</label>
-              <input type="text" id="unName" class="input" required placeholder="Ex. Troupe Al-Hikma" />
-            </div>
-            <div class="field">
-              <label for="unBranch">Branche</label>
-              <select id="unBranch" class="select">
-                <option value="Louveteaux / Jeannettes">Louveteaux / Jeannettes</option>
-                <option value="Éclaireurs / Guides">Éclaireurs / Guides</option>
-                <option value="Routiers / Aînés">Routiers / Aînés</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="unProv">Province</label>
-              <select id="unProv" class="select prov-select"></select>
-            </div>
-            <div class="field">
-              <label for="unZone">Commune / Territoire</label>
-              <input type="text" id="unZone" class="input" required placeholder="Ex. Kalamu / Goma" />
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Créer unité</button>
-            </div>
-          </form>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Code</th><th>Unité</th><th>Branche</th><th>Province / Zone</th><th>Statut</th><th>Action</th></tr></thead>
-              <tbody id="provUnitsBody"></tbody>
-            </table>
-          </div>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Registre National C.S.G.RDC</h2>
+          <p>Recherche, filtrage, validation de statut et suivi des cotisations</p>
         </div>
+      </div>
 
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Circulaires officielles &amp; notes de coordination</h2>
-            </div>
-          </div>
-          <form id="circForm" class="form-grid">
-            <div class="field">
-              <label for="circTitle">Objet de la circulaire</label>
-              <input type="text" id="circTitle" class="input" required placeholder="Ex. Consignes camp de fin d'année" />
-            </div>
-            <div class="field">
-              <label for="circProv">Portée</label>
-              <select id="circProv" class="select circ-scope-select"></select>
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-accent">Publier circulaire</button>
-            </div>
-          </form>
-          <div id="circList" style="display:grid;gap:10px;"></div>
-        </div>
-      </section>
+      <div class="toolbar">
+        <input type="search" id="searchInput" class="input" placeholder="Rechercher par matricule, nom, unité ou province..." />
+        <select id="filterProvince" class="select"></select>
+        <select id="filterStatus" class="select">
+          <option value="all">Tous les statuts</option>
+          <option value="Actif">Actif</option>
+          <option value="En attente">En attente</option>
+        </select>
+        <button type="button" class="btn" id="clearFiltersBtn">Effacer</button>
+      </div>
 
-      <!-- 5. CONSOLE NATIONALE, FINANCES & AUDIT -->
-      <section class="view-section" id="view-national">
-        <div class="kpi-grid" id="natKpis"></div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Finances : cotisations, dons/soutiens et dépenses</h2>
-            </div>
-          </div>
-          <form id="addTxForm" class="form-grid">
-            <div class="field">
-              <label for="txType">Type</label>
-              <select id="txType" class="select">
-                <option value="Cotisation">Cotisation</option>
-                <option value="Don / Soutien">Don / Soutien</option>
-                <option value="Dépense">Dépense</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="txProv">Province</label>
-              <select id="txProv" class="select prov-select"></select>
-            </div>
-            <div class="field">
-              <label for="txAmt">Montant (USD)</label>
-              <input type="number" id="txAmt" class="input" min="1" step="0.01" required placeholder="100" />
-            </div>
-            <div class="field">
-              <label for="txDesc">Libellé</label>
-              <input type="text" id="txDesc" class="input" required placeholder="Ex. Subvention formation" />
-            </div>
-            <div class="field" style="justify-content:flex-end;">
-              <button type="submit" class="btn btn-primary">Enregistrer</button>
-            </div>
-          </form>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Réf.</th><th>Type</th><th>Province</th><th>Libellé</th><th>Montant</th></tr></thead>
-              <tbody id="natTxBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2>Journal d’audit &amp; traçabilité</h2>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Heure</th><th>Périmètre</th><th>Action</th></tr></thead>
-              <tbody id="natAuditBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <div class="toast" id="toast"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Matricule C.S.G.RDC</th>
+              <th>Nom complet</th>
+              <th>Fonction</th>
+              <th>Province</th>
+              <th>Unité / Antenne</th>
+              <th>Cotisation</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="registryBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
   <script>
-    const PROVINCES_RDC = [
-      "Kinshasa",
-      "Bas-Uele",
-      "Équateur",
-      "Haut-Katanga",
-      "Haut-Lomami",
-      "Haut-Uele",
-      "Ituri",
-      "Kasaï",
-      "Kasaï-Central",
-      "Kasaï-Oriental",
-      "Kongo-Central",
-      "Kwango",
-      "Kwilu",
-      "Lomami",
-      "Lualaba",
-      "Mai-Ndombe",
-      "Maniema",
-      "Mongala",
-      "Nord-Kivu",
-      "Nord-Ubangi",
-      "Sankuru",
-      "Sud-Kivu",
-      "Sud-Ubangi",
-      "Tanganyika",
-      "Tshopo",
-      "Tshuapa"
+    const PROVINCES_26 = [
+      "Kinshasa", "Bas-Uele", "Équateur", "Haut-Katanga", "Haut-Lomami", "Haut-Uele",
+      "Ituri", "Kasaï", "Kasaï-Central", "Kasaï-Oriental", "Kongo-Central", "Kwango",
+      "Kwilu", "Lomami", "Lualaba", "Mai-Ndombe", "Maniema", "Mongala", "Nord-Kivu",
+      "Nord-Ubangi", "Sankuru", "Sud-Kivu", "Sud-Ubangi", "Tanganyika", "Tshopo", "Tshuapa"
     ];
 
-    function provCode(name) {
-      const map = {
-        "Kinshasa": "KIN",
-        "Bas-Uele": "BUÉ",
-        "Équateur": "ÉQU",
-        "Haut-Katanga": "KAT",
-        "Haut-Lomami": "HLA",
-        "Haut-Uele": "HUÉ",
-        "Ituri": "ITU",
-        "Kasaï": "KSA",
-        "Kasaï-Central": "KAC",
-        "Kasaï-Oriental": "KAO",
-        "Kongo-Central": "KOC",
-        "Kwango": "KWG",
-        "Kwilu": "KWL",
-        "Lomami": "LOM",
-        "Lualaba": "LUA",
-        "Mai-Ndombe": "MND",
-        "Maniema": "MAN",
-        "Mongala": "MGL",
-        "Nord-Kivu": "NKV",
-        "Nord-Ubangi": "NUB",
-        "Sankuru": "SNK",
-        "Sud-Kivu": "SKV",
-        "Sud-Ubangi": "SUB",
-        "Tanganyika": "TNG",
-        "Tshopo": "TSH",
-        "Tshuapa": "TUP"
-      };
-      if (map[name]) return map[name];
-      const clean = String(name || "RDC").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z]/g, "").toUpperCase();
-      return (clean.slice(0, 3) || "RDC").padEnd(3, "X");
+    const PROV_CODES = {
+      "Kinshasa": "KIN", "Bas-Uele": "BUÉ", "Équateur": "ÉQU", "Haut-Katanga": "KAT",
+      "Haut-Lomami": "HLA", "Haut-Uele": "HUÉ", "Ituri": "ITU", "Kasaï": "KSA",
+      "Kasaï-Central": "KAC", "Kasaï-Oriental": "KAO", "Kongo-Central": "KOC", "Kwango": "KWG",
+      "Kwilu": "KWL", "Lomami": "LOM", "Lualaba": "LUA", "Mai-Ndombe": "MND",
+      "Maniema": "MAN", "Mongala": "MGL", "Nord-Kivu": "NKV", "Nord-Ubangi": "NUB",
+      "Sankuru": "SNK", "Sud-Kivu": "SKV", "Sud-Ubangi": "SUB", "Tanganyika": "TNG",
+      "Tshopo": "TSH", "Tshuapa": "TUP"
+    };
+
+    const STORAGE_KEY = "csgrdc_registre_officiel_v1";
+
+    const defaultRecords = () => [
+      { matricule: "CSG-RDC-KIN-001", name: "Moussa Kabongo", role: "Commissaire / Cadre", province: "Kinshasa", unit: "Coordination Kinshasa", dues: 25, status: "Actif" },
+      { matricule: "CSG-RDC-KIN-002", name: "Amina Kalala", role: "Scout / Guide", province: "Kinshasa", unit: "Compagnie Al-Nour", dues: 10, status: "Actif" },
+      { matricule: "CSG-RDC-KAT-003", name: "Salim Mwamba", role: "Chef d’unité", province: "Haut-Katanga", unit: "Troupe Espérance Sud", dues: 0, status: "En attente" }
+    ];
+
+    const store = {
+      records: loadRecords(),
+      filters: { search: "", province: "all", status: "all" }
+    };
+
+    function loadRecords() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        return Array.isArray(saved) && saved.length ? saved : defaultRecords();
+      } catch {
+        return defaultRecords();
+      }
     }
 
-    function populateProvinceSelects() {
-      const scopeSel = document.getElementById("scopeSelect");
-      const prevScope = scopeSel.value;
-      scopeSel.innerHTML =
-        `<option value="NATIONAL">Périmètre : National (26 Provinces)</option>` +
-        PROVINCES_RDC.map(p => `<option value="${esc(p)}">Province : ${esc(p)}</option>`).join("");
-      if (prevScope && Array.from(scopeSel.options).some(o => o.value === prevScope)) {
-        scopeSel.value = prevScope;
+    function persistRecords() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store.records));
+    }
+
+    function esc(val) {
+      return String(val ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function buildMatricule(province) {
+      const code = PROV_CODES[province] || "RDC";
+      const seq = String(store.records.length + 1).padStart(3, "0");
+      return `CSG-RDC-${code}-${seq}`;
+    }
+
+    function initSelects() {
+      const provSelect = document.getElementById("province");
+      const filterProv = document.getElementById("filterProvince");
+
+      provSelect.innerHTML = PROVINCES_26.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+      filterProv.innerHTML =
+        `<option value="all">Toutes les provinces (26)</option>` +
+        PROVINCES_26.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+    }
+
+    function getFilteredRecords() {
+      const q = store.filters.search.trim().toLowerCase();
+      return store.records.filter(r => {
+        if (store.filters.province !== "all" && r.province !== store.filters.province) return false;
+        if (store.filters.status !== "all" && r.status !== store.filters.status) return false;
+        if (!q) return true;
+        return [r.matricule, r.name, r.role, r.province, r.unit, r.status].join(" ").toLowerCase().includes(q);
+      });
+    }
+
+    function renderStats() {
+      const total = store.records.length;
+      const active = store.records.filter(r => r.status === "Actif").length;
+      const duesSum = store.records.reduce((acc, r) => acc + Number(r.dues || 0), 0);
+      const provincesCovered = new Set(store.records.map(r => r.province)).size;
+
+      document.getElementById("statsBar").innerHTML = `
+        <div class="stat-card"><span class="stat-label">Effectif C.S.G.RDC</span><span class="stat-value">${total}</span></div>
+        <div class="stat-card"><span class="stat-label">Membres actifs</span><span class="stat-value">${active}</span></div>
+        <div class="stat-card"><span class="stat-label">Provinces représentées</span><span class="stat-value">${provincesCovered} / 26</span></div>
+        <div class="stat-card"><span class="stat-label">Cotisations enregistrées</span><span class="stat-value">${duesSum.toFixed(2)} $</span></div>
+      `;
+    }
+
+    function renderTable() {
+      const rows = getFilteredRecords();
+      const tbody = document.getElementById("registryBody");
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:18px;">Aucun dossier trouvé pour ce filtre.</td></tr>`;
+        return;
       }
 
-      document.querySelectorAll(".prov-select").forEach(sel => {
-        const prev = sel.value;
-        sel.innerHTML = PROVINCES_RDC.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
-        if (prev && Array.from(sel.options).some(o => o.value === prev)) {
-          sel.value = prev;
-        }
-      });
-
-      document.querySelectorAll(".circ-scope-select").forEach(sel => {
-        const prev = sel.value;
-        sel.innerHTML =
-          `<option value="National">National (26 Provinces)</option>` +
-          PROVINCES_RDC.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
-        if (prev && Array.from(sel.options).some(o => o.value === prev)) {
-          sel.value = prev;
-        }
-      });
-    }
-
-    const KEY = "csgrdc_full_26prov_v1";
-
-    const seed = () => ({
-      scope: "NATIONAL",
-      online: true,
-      outbox: [],
-      branches: [
-        { name: "Louveteaux / Jeannettes", ages: "7–11 ans", focus: "Éveil, fraternité, premiers repères et vie en sizaine." },
-        { name: "Éclaireurs / Guides", ages: "12–16 ans", focus: "Vie en patrouille/équipe, campisme, secourisme et entraide." },
-        { name: "Routiers / Aînés", ages: "17–25 ans", focus: "Leadership, service communautaire et encadrement des jeunes." }
-      ],
-      members: [
-        { matricule: "CSG-KIN-2026-001", name: "Amina Kalala", category: "Scout / Guide", province: "Kinshasa", unit: "Compagnie Al-Nour", status: "Actif", blood: "O+", emergency: "Maman Kalala — +243 81 000 0101", consent: true },
-        { matricule: "CSG-KIN-2026-002", name: "Bilal Mukendi", category: "Chef / Encadreur", province: "Kinshasa", unit: "Troupe Al-Fajr", status: "Actif", blood: "A+", emergency: "Papa Mukendi — +243 82 000 0102", consent: true },
-        { matricule: "CSG-KAT-2026-003", name: "Salim Mwamba", category: "Scout / Guide", province: "Haut-Katanga", unit: "Troupe Espérance Sud", status: "En attente", blood: "B+", emergency: "Tuteur Mwamba — +243 97 000 0103", consent: false },
-        { matricule: "CSG-NKV-2026-004", name: "Khadija Bahati", category: "Chef / Encadreur", province: "Nord-Kivu", unit: "Compagnie Paix & Service", status: "Actif", blood: "AB+", emergency: "Famille Bahati — +243 99 000 0104", consent: true }
-      ],
-      progressions: [
-        { matricule: "CSG-KIN-2026-001", badge: "Premiers secours de base", domain: "Secourisme & sécurité", status: "Validé" },
-        { matricule: "CSG-KAT-2026-003", badge: "Promesse & loi scoute", domain: "Civisme & service", status: "En attente" }
-      ],
-      units: [
-        { code: "UN-KIN-01", name: "Troupe Al-Fajr", branch: "Éclaireurs / Guides", province: "Kinshasa", zone: "Ngaliema", status: "Active" },
-        { code: "UN-KIN-02", name: "Compagnie Al-Nour", branch: "Éclaireurs / Guides", province: "Kinshasa", zone: "Masina", status: "Active" },
-        { code: "UN-KAT-01", name: "Troupe Espérance Sud", branch: "Routiers / Aînés", province: "Haut-Katanga", zone: "Lubumbashi", status: "Active" },
-        { code: "UN-NKV-01", name: "Compagnie Paix & Service", branch: "Louveteaux / Jeannettes", province: "Nord-Kivu", zone: "Goma", status: "En attente" }
-      ],
-      events: [
-        { id: 1, title: "Camp de formation des chefs C.S.G.RDC", type: "Formation", province: "Kinshasa", date: "2026-12-18", attendees: ["CSG-KIN-2026-002"] },
-        { id: 2, title: "Opération salubrité & solidarité locale", type: "Action communautaire", province: "Haut-Katanga", date: "2026-12-22", attendees: [] }
-      ],
-      transactions: [
-        { ref: "FIN-01", type: "Cotisation", province: "Kinshasa", desc: "Cotisations unités Kinshasa", amount: 300 },
-        { ref: "FIN-02", type: "Don / Soutien", province: "Haut-Katanga", desc: "Soutien activités provinciales", amount: 450 },
-        { ref: "FIN-03", type: "Dépense", province: "Kinshasa", desc: "Supports pédagogiques & secourisme", amount: 120 }
-      ],
-      equipment: [
-        { code: "MAT-01", name: "Tente d’équipe 6 places", province: "Kinshasa", qty: 6, condition: "Bon état" },
-        { code: "MAT-02", name: "Trousse de secourisme", province: "Haut-Katanga", qty: 4, condition: "Bon état" }
-      ],
-      circulars: [
-        { ref: "CIRC-2026-01", title: "Mise à jour des fiches sanitaires & autorisations parentales avant camp", scope: "National" }
-      ],
-      audit: [
-        { time: "Démarrage", scope: "NATIONAL", detail: "Initialisation de la plateforme C.S.G.RDC (26 provinces)" }
-      ]
-    });
-
-    let db = load();
-    function load() {
-      try { return { ...seed(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
-      catch { return seed(); }
-    }
-    function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
-    function esc(v) { return String(v ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
-    function inScope(prov) { return db.scope === "NATIONAL" || db.scope === prov; }
-
-    function toast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.style.display = "block";
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.style.display = "none"; }, 2500);
-    }
-
-    function writeOp(label, fn) {
-      fn();
-      const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      if (!db.online) {
-        db.outbox.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), label, recorded_at: new Date().toISOString() });
-        db.audit.unshift({ time: now, scope: db.scope, detail: `[HORS-LIGNE] ${label}` });
-        toast("Enregistré hors-ligne (file de synchronisation)");
-      } else {
-        db.audit.unshift({ time: now, scope: db.scope, detail: label });
-        toast("Enregistré");
-      }
-      db.audit = db.audit.slice(0, 25);
-      save();
-      render();
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${esc(r.matricule)}</strong></td>
+          <td>${esc(r.name)}</td>
+          <td>${esc(r.role)}</td>
+          <td>${esc(r.province)}</td>
+          <td>${esc(r.unit)}</td>
+          <td><strong>${Number(r.dues || 0).toFixed(2)} $</strong></td>
+          <td><span class="badge ${r.status === "Actif" ? "ok" : "wait"}">${esc(r.status)}</span></td>
+          <td style="white-space:nowrap;">
+            ${r.status !== "Actif"
+              ? `<button type="button" class="btn btn-sm btn-primary" data-action="activate" data-mat="${esc(r.matricule)}">Valider</button>`
+              : `<button type="button" class="btn btn-sm" data-action="pay" data-mat="${esc(r.matricule)}">+10 $ cotis.</button>`}
+            <button type="button" class="btn btn-sm btn-danger" data-action="delete" data-mat="${esc(r.matricule)}">Suppr.</button>
+          </td>
+        </tr>
+      `).join("");
     }
 
     function render() {
-      populateProvinceSelects();
-      document.getElementById("scopeSelect").value = db.scope;
-      const pill = document.getElementById("netPill");
-      const btn = document.getElementById("toggleNetBtn");
-      pill.textContent = db.online ? "Connecté" : "Hors-ligne";
-      pill.classList.toggle("offline", !db.online);
-      btn.textContent = db.online ? "Simuler hors-ligne" : "Repasser en ligne";
-      document.getElementById("outboxCount").textContent = db.outbox.length;
-
-      const sMembers = db.members.filter(m => inScope(m.province));
-      const sUnits = db.units.filter(u => inScope(u.province));
-      const sTx = db.transactions.filter(t => inScope(t.province));
-      const sEvents = db.events.filter(e => inScope(e.province));
-      const sEquip = db.equipment.filter(q => inScope(q.province));
-
-      document.getElementById("cntProg").textContent = db.progressions.length;
-      document.getElementById("cntMembers").textContent = sMembers.length;
-      document.getElementById("cntUnits").textContent = sUnits.length;
-      document.getElementById("cntTx").textContent = sTx.length;
-
-      document.getElementById("branchesGrid").innerHTML = db.branches.map(b => `
-        <div class="info-box" style="margin:0;">
-          <strong>${esc(b.name)}</strong> <span class="badge ok">${esc(b.ages)}</span>
-          <p style="margin-top:6px;color:var(--text-muted);">${esc(b.focus)}</p>
-        </div>
-      `).join("");
-
-      const selM = document.getElementById("selMemberId");
-      const curM = selM.value || db.members[0]?.matricule;
-      selM.innerHTML = db.members.map(m => `<option value="${esc(m.matricule)}">${esc(m.matricule)} — ${esc(m.name)}</option>`).join("");
-      if (curM) selM.value = curM;
-      const activeM = db.members.find(m => m.matricule === selM.value) || db.members[0];
-      if (activeM) {
-        document.getElementById("memberCardBox").innerHTML = `
-          <strong>${esc(activeM.name)}</strong> — Matricule : <strong>${esc(activeM.matricule)}</strong> • ${esc(activeM.category)} (${esc(activeM.province)} / ${esc(activeM.unit)})<br/>
-          Groupe sanguin : <strong>${esc(activeM.blood || "Non précisé")}</strong> • Contact urgence : <strong>${esc(activeM.emergency)}</strong> • Autorisation parentale : <span class="badge ${activeM.consent ? "ok" : "warn"}">${activeM.consent ? "Validée" : "En attente"}</span>
-        `;
-      }
-
-      document.getElementById("progTableBody").innerHTML = db.progressions.map((p, idx) => `
-        <tr>
-          <td><strong>${esc(p.matricule)}</strong></td>
-          <td>${esc(p.badge)}</td>
-          <td>${esc(p.domain)}</td>
-          <td><span class="badge ${p.status === "Validé" ? "ok" : "warn"}">${esc(p.status)}</span></td>
-          <td>${p.status !== "Validé" ? `<button type="button" class="btn btn-sm btn-primary" onclick="validateProg(${idx})">Valider</button>` : "—"}</td>
-        </tr>
-      `).join("");
-
-      document.getElementById("unitMembersBody").innerHTML = sMembers.map(m => `
-        <tr>
-          <td><strong>${esc(m.matricule)}</strong></td>
-          <td>${esc(m.name)}</td>
-          <td>${esc(m.category)}</td>
-          <td>${esc(m.province)}</td>
-          <td>${esc(m.unit)}</td>
-          <td><span class="badge ${m.consent ? "ok" : "warn"}">${m.consent ? "OK" : "Autorisation requise"}</span></td>
-          <td><span class="badge ${m.status === "Actif" ? "ok" : "warn"}">${esc(m.status)}</span></td>
-          <td>${m.status !== "Actif" ? `<button type="button" class="btn btn-sm btn-primary" onclick="activateM('${esc(m.matricule)}')">Valider</button>` : "Actif"}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="8">Aucun membre</td></tr>`;
-
-      document.getElementById("cEvent").innerHTML = sEvents.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join("");
-      document.getElementById("cMember").innerHTML = sMembers.map(m => `<option value="${esc(m.matricule)}">${esc(m.matricule)} — ${esc(m.name)}</option>`).join("");
-      document.getElementById("campsBody").innerHTML = sEvents.map(e => `
-        <tr>
-          <td><strong>${esc(e.title)}</strong></td>
-          <td>${esc(e.type)}</td>
-          <td>${esc(e.province)}</td>
-          <td>${esc(e.date)}</td>
-          <td><span class="badge ok">${e.attendees.length}</span></td>
-        </tr>
-      `).join("") || `<tr><td colspan="5">Aucune activité</td></tr>`;
-
-      document.getElementById("equipBody").innerHTML = sEquip.map(q => `
-        <tr><td><strong>${esc(q.code)}</strong></td><td>${esc(q.name)}</td><td>${esc(q.province)}</td><td><strong>${q.qty}</strong></td><td><span class="badge ok">${esc(q.condition)}</span></td></tr>
-      `).join("") || `<tr><td colspan="5">Aucun matériel</td></tr>`;
-
-      document.getElementById("provUnitsBody").innerHTML = sUnits.map(u => `
-        <tr>
-          <td><strong>${esc(u.code)}</strong></td>
-          <td>${esc(u.name)}</td>
-          <td>${esc(u.branch)}</td>
-          <td>${esc(u.province)} — ${esc(u.zone)}</td>
-          <td><span class="badge ${u.status === "Active" ? "ok" : "warn"}">${esc(u.status)}</span></td>
-          <td>${u.status !== "Active" ? `<button type="button" class="btn btn-sm btn-primary" onclick="activateU('${esc(u.code)}')">Activer</button>` : "Active"}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="6">Aucune unité</td></tr>`;
-
-      document.getElementById("circList").innerHTML = db.circulars.map(c => `
-        <div class="info-box" style="margin:0;">
-          <strong>${esc(c.ref)}</strong> — ${esc(c.title)} <span class="badge ok">${esc(c.scope)}</span>
-        </div>
-      `).join("");
-
-      const balance = sTx.reduce((sum, t) => sum + (t.type === "Dépense" ? -Number(t.amount) : Number(t.amount)), 0);
-      document.getElementById("natKpis").innerHTML = `
-        <div class="kpi"><span class="kpi-label">Membres (périmètre)</span><span class="kpi-val">${sMembers.length}</span></div>
-        <div class="kpi"><span class="kpi-label">Unités (périmètre)</span><span class="kpi-val">${sUnits.length}</span></div>
-        <div class="kpi"><span class="kpi-label">Solde net (USD)</span><span class="kpi-val">${balance.toFixed(2)} $</span></div>
-        <div class="kpi"><span class="kpi-label">File hors-ligne</span><span class="kpi-val">${db.outbox.length}</span></div>
-      `;
-
-      document.getElementById("natTxBody").innerHTML = sTx.map(t => `
-        <tr>
-          <td><strong>${esc(t.ref)}</strong></td>
-          <td>${esc(t.type)}</td>
-          <td>${esc(t.province)}</td>
-          <td>${esc(t.desc)}</td>
-          <td><span class="badge ${t.type === "Dépense" ? "err" : "ok"}">${t.type === "Dépense" ? "-" : "+"}${Number(t.amount).toFixed(2)} $</span></td>
-        </tr>
-      `).join("") || `<tr><td colspan="5">Aucune opération</td></tr>`;
-
-      document.getElementById("natAuditBody").innerHTML = db.audit.map(a => `
-        <tr><td>${esc(a.time)}</td><td>${esc(a.scope)}</td><td>${esc(a.detail)}</td></tr>
-      `).join("");
+      renderStats();
+      renderTable();
     }
 
-    window.activateM = mat => writeOp(`Activation membre ${mat}`, () => {
-      const m = db.members.find(x => x.matricule === mat);
-      if (m) m.status = "Actif";
-    });
-    window.activateU = code => writeOp(`Activation unité ${code}`, () => {
-      const u = db.units.find(x => x.code === code);
-      if (u) u.status = "Active";
-    });
-    window.validateProg = idx => writeOp(`Validation progression #${idx + 1}`, () => {
-      if (db.progressions[idx]) db.progressions[idx].status = "Validé";
+    function setMsg(text) {
+      document.getElementById("formMsg").textContent = text;
+    }
+
+    document.getElementById("memberForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("fullName").value.trim();
+      const role = document.getElementById("roleType").value;
+      const province = document.getElementById("province").value;
+      const unit = document.getElementById("unitName").value.trim();
+      const dues = Math.max(0, Number(document.getElementById("duesUsd").value) || 0);
+
+      if (!name || !unit) {
+        setMsg("Veuillez renseigner le nom complet et l’unité.");
+        return;
+      }
+
+      const matricule = buildMatricule(province);
+      store.records.unshift({
+        matricule,
+        name,
+        role,
+        province,
+        unit,
+        dues,
+        status: dues > 0 ? "Actif" : "En attente"
+      });
+      persistRecords();
+      render();
+      e.target.reset();
+      document.getElementById("duesUsd").value = "0";
+      setMsg(`Dossier enregistré sous le matricule ${matricule} (${name}).`);
     });
 
-    document.getElementById("navList").addEventListener("click", e => {
-      const btn = e.target.closest(".nav-btn");
+    document.getElementById("registryBody").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-action]");
       if (!btn) return;
-      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
-      document.getElementById(`view-${btn.dataset.view}`).classList.add("active");
+      const action = btn.dataset.action;
+      const mat = btn.dataset.mat;
+      const idx = store.records.findIndex(r => r.matricule === mat);
+      if (idx === -1) return;
+
+      if (action === "activate") {
+        store.records[idx].status = "Actif";
+        setMsg(`Matricule ${mat} validé comme Actif.`);
+      } else if (action === "pay") {
+        store.records[idx].dues = Number(store.records[idx].dues || 0) + 10;
+        store.records[idx].status = "Actif";
+        setMsg(`Cotisation de 10 $ ajoutée au matricule ${mat}.`);
+      } else if (action === "delete") {
+        store.records.splice(idx, 1);
+        setMsg(`Dossier ${mat} supprimé.`);
+      }
+
+      persistRecords();
+      render();
     });
 
-    document.getElementById("scopeSelect").addEventListener("change", e => { db.scope = e.target.value; save(); render(); });
-    document.getElementById("toggleNetBtn").addEventListener("click", () => {
-      db.online = !db.online;
-      db.audit.unshift({ time: new Date().toLocaleTimeString("fr-FR"), scope: db.scope, detail: db.online ? "Connexion rétablie" : "Mode hors-ligne activé" });
-      save(); render();
-    });
-    document.getElementById("syncBtn").addEventListener("click", () => {
-      if (!db.online) return toast("Repassez en ligne d’abord");
-      if (!db.outbox.length) return toast("Rien à synchroniser");
-      const n = db.outbox.length;
-      db.outbox = [];
-      db.audit.unshift({ time: new Date().toLocaleTimeString("fr-FR"), scope: db.scope, detail: `Synchronisation de ${n} opération(s)` });
-      save(); render(); toast(`${n} opération(s) synchronisée(s)`);
-    });
-    document.getElementById("resetBtn").addEventListener("click", () => { db = seed(); save(); render(); toast("Réinitialisé"); });
-    document.getElementById("selMemberId").addEventListener("change", render);
-
-    document.getElementById("publicJoinForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const first = document.getElementById("pjFirst").value.trim();
-      const last = document.getElementById("pjLast").value.trim();
-      const role = document.getElementById("pjRole").value;
-      const prov = document.getElementById("pjProv").value;
-      const codeProv = provCode(prov);
-      const mat = `CSG-${codeProv}-2026-${String(db.members.length + 1).padStart(3, "0")}`;
-      writeOp(`Pré-inscription ${mat} (${first} ${last})`, () => {
-        db.members.unshift({ matricule: mat, name: `${first} ${last}`, category: role, province: prov, unit: "À affecter", status: "En attente", blood: "", emergency: "À compléter", consent: false });
-      });
-      e.target.reset();
+    document.getElementById("searchInput").addEventListener("input", e => {
+      store.filters.search = e.target.value;
+      renderTable();
     });
 
-    document.getElementById("healthForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const mat = document.getElementById("selMemberId").value;
-      const m = db.members.find(x => x.matricule === mat);
-      if (!m) return;
-      writeOp(`Mise à jour sécurité ${mat}`, () => {
-        m.blood = document.getElementById("hBlood").value.trim() || m.blood;
-        m.emergency = document.getElementById("hEmergency").value.trim();
-        m.consent = document.getElementById("hConsent").value === "true";
-      });
+    document.getElementById("filterProvince").addEventListener("change", e => {
+      store.filters.province = e.target.value;
+      renderTable();
     });
 
-    document.getElementById("progForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const mat = document.getElementById("selMemberId").value;
-      const badge = document.getElementById("pBadge").value.trim();
-      const domain = document.getElementById("pDomain").value;
-      writeOp(`Demande badge "${badge}" (${mat})`, () => {
-        db.progressions.unshift({ matricule: mat, badge, domain, status: "En attente" });
-      });
-      e.target.reset();
+    document.getElementById("filterStatus").addEventListener("change", e => {
+      store.filters.status = e.target.value;
+      renderTable();
     });
 
-    document.getElementById("campAttForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const evId = Number(document.getElementById("cEvent").value);
-      const mat = document.getElementById("cMember").value;
-      const ev = db.events.find(x => x.id === evId);
-      if (!ev) return;
-      writeOp(`Présence ${mat} sur "${ev.title}"`, () => {
-        if (!ev.attendees.includes(mat)) ev.attendees.push(mat);
-      });
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      store.filters = { search: "", province: "all", status: "all" };
+      document.getElementById("searchInput").value = "";
+      document.getElementById("filterProvince").value = "all";
+      document.getElementById("filterStatus").value = "all";
+      renderTable();
     });
 
-    document.getElementById("addEquipForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const name = document.getElementById("eqName").value.trim();
-      const prov = document.getElementById("eqProv").value;
-      const qty = Number(document.getElementById("eqQty").value);
-      const code = `MAT-0${db.equipment.length + 1}`;
-      writeOp(`Ajout matériel ${code} (${name} x${qty})`, () => {
-        db.equipment.unshift({ code, name, province: prov, qty, condition: "Bon état" });
-      });
-      e.target.reset(); document.getElementById("eqQty").value = 1;
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["Matricule", "Nom complet", "Fonction", "Province", "Unite", "Cotisation_USD", "Statut"];
+      const lines = [headers.join(";")];
+      for (const r of store.records) {
+        lines.push([
+          r.matricule,
+          r.name,
+          r.role,
+          r.province,
+          r.unit,
+          Number(r.dues || 0).toFixed(2),
+          r.status
+        ].map(v => `"${String(v ?? "").replaceAll('"', '""')}"`).join(";"));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "csgrdc-registre-officiel.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg("Export CSV généré : csgrdc-registre-officiel.csv");
     });
 
-    document.getElementById("addUnitForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const name = document.getElementById("unName").value.trim();
-      const branch = document.getElementById("unBranch").value;
-      const prov = document.getElementById("unProv").value;
-      const zone = document.getElementById("unZone").value.trim();
-      const pCode = provCode(prov);
-      const code = `UN-${pCode}-0${db.units.length + 1}`;
-      writeOp(`Création unité ${code} (${name})`, () => {
-        db.units.unshift({ code, name, branch, province: prov, zone, status: "En attente" });
-      });
-      e.target.reset();
+    document.getElementById("resetStoreBtn").addEventListener("click", () => {
+      store.records = defaultRecords();
+      persistRecords();
+      render();
+      setMsg("Registre réinitialisé aux données de base C.S.G.RDC.");
     });
 
-    document.getElementById("circForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const title = document.getElementById("circTitle").value.trim();
-      const scope = document.getElementById("circProv").value;
-      const ref = `CIRC-2026-0${db.circulars.length + 1}`;
-      writeOp(`Publication circulaire ${ref}`, () => {
-        db.circulars.unshift({ ref, title, scope });
-      });
-      e.target.reset();
-    });
-
-    document.getElementById("addTxForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const type = document.getElementById("txType").value;
-      const prov = document.getElementById("txProv").value;
-      const amount = Number(document.getElementById("txAmt").value);
-      const desc = document.getElementById("txDesc").value.trim();
-      const ref = `FIN-0${db.transactions.length + 1}`;
-      writeOp(`${type} ${ref} (${amount.toFixed(2)} $ — ${prov})`, () => {
-        db.transactions.unshift({ ref, type, province: prov, desc, amount });
-      });
-      e.target.reset();
-    });
-
+    initSelects();
     render();
   </script>
 </body>
