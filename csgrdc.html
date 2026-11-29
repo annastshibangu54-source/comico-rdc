@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C.S.G.RDC — Système de Gestion &amp; Coordination Nationale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --surface: #ffffff;
+      --surface-alt: #e8efeb;
+      --text: #15211b;
+      --text-muted: #52645b;
+      --primary: #115742;
+      --primary-hover: #0b3f30;
+      --primary-soft: #dff0ea;
+      --accent: #b87024;
+      --accent-soft: #fceedd;
+      --danger: #a82c2c;
+      --danger-soft: #fde8e8;
+      --border: #d5e0da;
+      --radius: 14px;
+      --shadow: 0 6px 22px rgba(21, 33, 27, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    h1, h2, h3, .brand-name {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    /* Layout */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--primary);
+      display: block;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid transparent;
+    }
+
+    .status-pill.offline {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .btn-accent:hover { background: var(--accent); color: #fff; }
+    .btn-sm { padding: 5px 11px; font-size: 0.82rem; }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 20px 52px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 84px;
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { position: static; }
+    }
+
+    .nav-list {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .nav-btn:hover { background: var(--surface-alt); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); border-color: rgba(17, 87, 66, 0.2); }
+
+    .count-badge {
+      font-size: 0.75rem;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .sync-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Main Content */
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .card-header h2 { font-size: 1.3rem; }
+    .card-header p { color: var(--text-muted); font-size: 0.88rem; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label { font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
+    .kpi-val { font-family: 'Fraunces', serif; font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+
+    .filters-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-alt);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .badge.ok { background: var(--primary-soft); color: var(--primary); }
+    .badge.warn { background: var(--accent-soft); color: var(--accent); }
+    .badge.err { background: var(--danger-soft); color: var(--danger); }
+
+    .audit-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 0.86rem;
+    }
+
+    .audit-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <span class="brand-name">C.S.G.RDC — Console de Gestion</span>
+        <span class="brand-sub">Coordination des Scouts et Guides Musulmans en République Démocratique du Congo</span>
+      </div>
+      <div class="topbar-controls">
+        <select id="scopeSelect" class="select" style="width:auto;" aria-label="Périmètre actif">
+          <option value="NATIONAL">Périmètre : National (Kinshasa &amp; Provinces)</option>
+          <option value="Kinshasa">Périmètre : Kinshasa</option>
+          <option value="Haut-Katanga">Périmètre : Haut-Katanga (Province)</option>
+          <option value="Nord-Kivu">Périmètre : Nord-Kivu (Province)</option>
+        </select>
+        <span class="status-pill" id="netStatusPill">Connecté</span>
+        <button type="button" class="btn btn-sm" id="toggleNetBtn">Simuler hors-ligne</button>
+        <button type="button" class="btn btn-sm btn-accent" id="syncOutboxBtn">Synchroniser (<span id="outboxCount">0</span>)</button>
+        <button type="button" class="btn btn-sm" id="resetDemoBtn">Réinitialiser démo</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <ul class="nav-list" id="navList">
+        <li><button type="button" class="nav-btn active" data-view="dashboard">Tableau de bord</button></li>
+        <li><button type="button" class="nav-btn" data-view="members">Membres &amp; Matricules <span class="count-badge" id="badgeMembers">0</span></button></li>
+        <li><button type="button" class="nav-btn" data-view="units">Unités &amp; Antennes <span class="count-badge" id="badgeUnits">0</span></button></li>
+        <li><button type="button" class="nav-btn" data-view="events">Camps &amp; Présences <span class="count-badge" id="badgeEvents">0</span></button></li>
+        <li><button type="button" class="nav-btn" data-view="finances">Finances &amp; Cotisations <span class="count-badge" id="badgeTx">0</span></button></li>
+        <li><button type="button" class="nav-btn" data-view="equipment">Inventaire Matériel <span class="count-badge" id="badgeEquip">0</span></button></li>
+      </ul>
+      <div class="sync-box">
+        <strong>Mode résilient PWA :</strong> les écritures effectuées hors-ligne sont mises en file d’attente puis synchronisées avec journalisation d’audit.
+      </div>
+    </aside>
+
+    <main>
+      <!-- 1. DASHBOARD -->
+      <section class="view-section active" id="view-dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Répartition par ressort territorial</h2>
+              <p>Vue consolidée Kinshasa et provinces selon le périmètre sélectionné</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ressort</th>
+                  <th>Type</th>
+                  <th>Unités actives</th>
+                  <th>Membres enregistrés</th>
+                  <th>Solde net (USD)</th>
+                </tr>
+              </thead>
+              <tbody id="territorySummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Journal d’audit récent</h2>
+              <p>Traçabilité des créations, validations, opérations financières et synchronisations</p>
+            </div>
+          </div>
+          <ul class="audit-list" id="auditList"></ul>
+        </div>
+      </section>
+
+      <!-- 2. MEMBRES -->
+      <section class="view-section" id="view-members">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Nouveau membre / Accréditation</h2>
+              <p>Attribution automatique d’un matricule unique C.S.G.RDC</p>
+            </div>
+          </div>
+          <form id="memberForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="mFirstName">Prénom</label>
+                <input type="text" id="mFirstName" class="input" required placeholder="Ex. Moussa" />
+              </div>
+              <div class="field">
+                <label for="mLastName">Nom / Postnom</label>
+                <input type="text" id="mLastName" class="input" required placeholder="Ex. Kabongo" />
+              </div>
+              <div class="field">
+                <label for="mCategory">Catégorie</label>
+                <select id="mCategory" class="select">
+                  <option value="Scout / Guide">Scout / Guide</option>
+                  <option value="Chef / Encadreur">Chef / Encadreur</option>
+                  <option value="Volontaire / Appui">Volontaire / Appui</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mProvince">Province / Ville</label>
+                <select id="mProvince" class="select">
+                  <option value="Kinshasa">Kinshasa</option>
+                  <option value="Haut-Katanga">Haut-Katanga</option>
+                  <option value="Nord-Kivu">Nord-Kivu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mUnit">Unité</label>
+                <select id="mUnit" class="select"></select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Enregistrer &amp; générer matricule</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Registre des membres</h2>
+              <p>Filtrage et validation des dossiers</p>
+            </div>
+          </div>
+          <div class="filters-row">
+            <input type="search" id="mSearch" class="input" placeholder="Rechercher matricule, nom, unité..." />
+            <select id="mStatusFilter" class="select">
+              <option value="all">Tous statuts</option>
+              <option value="Actif">Actif</option>
+              <option value="En attente">En attente</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Matricule</th>
+                  <th>Nom complet</th>
+                  <th>Catégorie</th>
+                  <th>Province</th>
+                  <th>Unité</th>
+                  <th>Statut</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="membersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. UNITÉS -->
+      <section class="view-section" id="view-units">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Créer une unité scoute ou guide</h2>
+              <p>Rattachement à une province et une branche pédagogique</p>
+            </div>
+          </div>
+          <form id="unitForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="uName">Nom de l’unité</label>
+                <input type="text" id="uName" class="input" required placeholder="Ex. Troupe Al-Fajr" />
+              </div>
+              <div class="field">
+                <label for="uBranch">Branche</label>
+                <select id="uBranch" class="select">
+                  <option value="Louveteaux / Jeannettes">Louveteaux / Jeannettes</option>
+                  <option value="Éclaireurs / Guides">Éclaireurs / Guides</option>
+                  <option value="Routiers / Aînés">Routiers / Aînés</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="uProvince">Province / Ville</label>
+                <select id="uProvince" class="select">
+                  <option value="Kinshasa">Kinshasa</option>
+                  <option value="Haut-Katanga">Haut-Katanga</option>
+                  <option value="Nord-Kivu">Nord-Kivu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="uZone">Commune / Territoire</label>
+                <input type="text" id="uZone" class="input" required placeholder="Ex. Ngaliema / Lubumbashi" />
+              </div>
+              <div class="field">
+                <label for="uLeader">Chef responsable</label>
+                <input type="text" id="uLeader" class="input" required placeholder="Nom du chef d’unité" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Ajouter l’unité</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Unités et antennes C.S.G.RDC</h2>
+              <p>Suivi des effectifs et des responsables d’unité</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Unité</th>
+                  <th>Branche</th>
+                  <th>Province / Zone</th>
+                  <th>Chef</th>
+                  <th>Effectif</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody id="unitsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ÉVÉNEMENTS & PRÉSENCES -->
+      <section class="view-section" id="view-events">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Planifier un camp, stage ou activité communautaire</h2>
+              <p>Suivi des inscriptions et des présences sur le terrain</p>
+            </div>
+          </div>
+          <form id="eventForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="eTitle">Intitulé de l’activité</label>
+                <input type="text" id="eTitle" class="input" required placeholder="Ex. Camp de formation des chefs" />
+              </div>
+              <div class="field">
+                <label for="eType">Type</label>
+                <select id="eType" class="select">
+                  <option value="Camp">Camp</option>
+                  <option value="Formation">Formation</option>
+                  <option value="Action communautaire">Action communautaire</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eProvince">Province / Ville</label>
+                <select id="eProvince" class="select">
+                  <option value="Kinshasa">Kinshasa</option>
+                  <option value="Haut-Katanga">Haut-Katanga</option>
+                  <option value="Nord-Kivu">Nord-Kivu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eDate">Date</label>
+                <input type="date" id="eDate" class="input" required value="2026-12-18" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Créer l’activité</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Émargement / Présence rapide à une activité</h2>
+              <p>Sélectionnez une activité et un membre pour enregistrer sa présence</p>
+            </div>
+          </div>
+          <form id="attendanceForm" class="form-grid">
+            <div class="field">
+              <label for="attEvent">Activité / Camp</label>
+              <select id="attEvent" class="select"></select>
+            </div>
+            <div class="field">
+              <label for="attMember">Membre</label>
+              <select id="attMember" class="select"></select>
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-accent">Marquer présent</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Calendrier et participations enregistrées</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Activité</th>
+                  <th>Type</th>
+                  <th>Province</th>
+                  <th>Date</th>
+                  <th>Présents enregistrés</th>
+                </tr>
+              </thead>
+              <tbody id="eventsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. FINANCES -->
+      <section class="view-section" id="view-finances">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Enregistrer une cotisation, un soutien ou une dépense</h2>
+              <p>Les opérations en USD sont reflétées dans le solde du ressort</p>
+            </div>
+          </div>
+          <form id="txForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="tType">Nature</label>
+                <select id="tType" class="select">
+                  <option value="Cotisation">Cotisation</option>
+                  <option value="Don / Soutien">Don / Soutien</option>
+                  <option value="Dépense">Dépense</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tProvince">Province / Ville</label>
+                <select id="tProvince" class="select">
+                  <option value="Kinshasa">Kinshasa</option>
+                  <option value="Haut-Katanga">Haut-Katanga</option>
+                  <option value="Nord-Kivu">Nord-Kivu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tAmount">Montant (USD)</label>
+                <input type="number" id="tAmount" class="input" min="1" step="0.01" required placeholder="Ex. 50" />
+              </div>
+              <div class="field">
+                <label for="tDesc">Libellé / Justification</label>
+                <input type="text" id="tDesc" class="input" required placeholder="Ex. Cotisations mensuelles unité" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Enregistrer l’écriture</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Journal financier</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Référence</th>
+                  <th>Nature</th>
+                  <th>Province</th>
+                  <th>Libellé</th>
+                  <th>Montant (USD)</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. INVENTAIRE -->
+      <section class="view-section" id="view-equipment">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ajouter un équipement au stock / inventaire</h2>
+              <p>Tentes, trousses de secours, supports pédagogiques, outils communautaires</p>
+            </div>
+          </div>
+          <form id="equipForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="eqName">Désignation</label>
+                <input type="text" id="eqName" class="input" required placeholder="Ex. Tente d’équipe 6 places" />
+              </div>
+              <div class="field">
+                <label for="eqProvince">Province / Antenne</label>
+                <select id="eqProvince" class="select">
+                  <option value="Kinshasa">Kinshasa</option>
+                  <option value="Haut-Katanga">Haut-Katanga</option>
+                  <option value="Nord-Kivu">Nord-Kivu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="eqQty">Quantité</label>
+                <input type="number" id="eqQty" class="input" min="1" required value="1" />
+              </div>
+              <div class="field">
+                <label for="eqCond">État</label>
+                <select id="eqCond" class="select">
+                  <option value="Bon état">Bon état</option>
+                  <option value="À réparer">À réparer</option>
+                  <option value="Hors service">Hors service</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Ajouter à l’inventaire</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Inventaire du matériel C.S.G.RDC</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Désignation</th>
+                  <th>Province</th>
+                  <th>Quantité</th>
+                  <th>État</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="equipTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "csgrdc_console_v1";
+
+    const initialData = () => ({
+      scope: "NATIONAL",
+      online: true,
+      outbox: [],
+      members: [
+        { matricule: "CSG-KIN-2026-001", name: "Amina Kalala", category: "Scout / Guide", province: "Kinshasa", unit: "Compagnie Al-Nour", status: "Actif" },
+        { matricule: "CSG-KIN-2026-002", name: "Bilal Mukendi", category: "Chef / Encadreur", province: "Kinshasa", unit: "Troupe Al-Fajr", status: "Actif" },
+        { matricule: "CSG-KAT-2026-003", name: "Salim Mwamba", category: "Scout / Guide", province: "Haut-Katanga", unit: "Troupe Espérance Sud", status: "En attente" },
+        { matricule: "CSG-NKV-2026-004", name: "Khadija Bahati", category: "Chef / Encadreur", province: "Nord-Kivu", unit: "Compagnie Paix & Service", status: "Actif" }
+      ],
+      units: [
+        { code: "UN-KIN-01", name: "Troupe Al-Fajr", branch: "Éclaireurs / Guides", province: "Kinshasa", zone: "Ngaliema", leader: "Bilal Mukendi", status: "Active" },
+        { code: "UN-KIN-02", name: "Compagnie Al-Nour", branch: "Éclaireurs / Guides", province: "Kinshasa", zone: "Masina", leader: "Fatima Tshibangu", status: "Active" },
+        { code: "UN-KAT-01", name: "Troupe Espérance Sud", branch: "Routiers / Aînés", province: "Haut-Katanga", zone: "Lubumbashi", leader: "Youssouf Kasongo", status: "Active" },
+        { code: "UN-NKV-01", name: "Compagnie Paix & Service", branch: "Louveteaux / Jeannettes", province: "Nord-Kivu", zone: "Goma", leader: "Khadija Bahati", status: "Active" }
+      ],
+      events: [
+        { id: 1, title: "Camp national de formation des chefs", type: "Formation", province: "Kinshasa", date: "2026-12-18", attendees: ["CSG-KIN-2026-002"] },
+        { id: 2, title: "Journée communautaire salubrité & entraide", type: "Action communautaire", province: "Haut-Katanga", date: "2026-12-22", attendees: [] }
+      ],
+      transactions: [
+        { ref: "FIN-2026-101", type: "Cotisation", province: "Kinshasa", desc: "Cotisations trimestrielles unités Kinshasa", amount: 240, status: "Validée" },
+        { ref: "FIN-2026-102", type: "Don / Soutien", province: "Haut-Katanga", desc: "Soutien matériel & activités antenne", amount: 350, status: "Validée" },
+        { ref: "FIN-2026-103", type: "Dépense", province: "Kinshasa", desc: "Impression manuels de formation scoute", amount: 95, status: "Validée" }
+      ],
+      equipment: [
+        { code: "MAT-01", name: "Tente d’équipe 6 places", province: "Kinshasa", qty: 6, condition: "Bon état" },
+        { code: "MAT-02", name: "Trousse de secourisme complète", province: "Haut-Katanga", qty: 4, condition: "Bon état" },
+        { code: "MAT-03", name: "Bâche de campement", province: "Nord-Kivu", qty: 3, condition: "À réparer" }
+      ],
+      audit: [
+        { time: "Initialisation", actor: "Système C.S.G.RDC", detail: "Chargement des référentiels Kinshasa & Provinces" }
+      ]
+    });
+
+    let db = loadDb();
+
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...initialData(), ...JSON.parse(raw) } : initialData();
+      } catch {
+        return initialData();
+      }
+    }
+
+    function saveDb() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function logAudit(detail) {
+      const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      db.audit.unshift({ time: now, actor: `Périmètre: ${db.scope}`, detail });
+      db.audit = db.audit.slice(0, 18);
+    }
+
+    function recordWrite(actionLabel, applyFn) {
+      applyFn();
+      if (!db.online) {
+        db.outbox.push({ id: Date.now(), label: actionLabel });
+        logAudit(`[HORS-LIGNE / FILE] ${actionLabel}`);
+        showToast("Enregistré hors-ligne (en attente de synchronisation)");
+      } else {
+        logAudit(actionLabel);
+        showToast("Enregistré avec succès");
+      }
+      saveDb();
+      renderAll();
+    }
+
+    function inScope(province) {
+      return db.scope === "NATIONAL" || db.scope === province;
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function renderTopbar() {
+      document.getElementById("scopeSelect").value = db.scope;
+      const pill = document.getElementById("netStatusPill");
+      const btn = document.getElementById("toggleNetBtn");
+      if (db.online) {
+        pill.textContent = "Connecté";
+        pill.classList.remove("offline");
+        btn.textContent = "Simuler hors-ligne";
+      } else {
+        pill.textContent = "Hors-ligne";
+        pill.classList.add("offline");
+        btn.textContent = "Repasser en ligne";
+      }
+      document.getElementById("outboxCount").textContent = db.outbox.length;
+
+      document.getElementById("badgeMembers").textContent = db.members.filter(m => inScope(m.province)).length;
+      document.getElementById("badgeUnits").textContent = db.units.filter(u => inScope(u.province)).length;
+      document.getElementById("badgeEvents").textContent = db.events.filter(e => inScope(e.province)).length;
+      document.getElementById("badgeTx").textContent = db.transactions.filter(t => inScope(t.province)).length;
+      document.getElementById("badgeEquip").textContent = db.equipment.filter(q => inScope(q.province)).length;
+    }
+
+    function getProvinceBalance(province) {
+      return db.transactions
+        .filter(t => t.province === province)
+        .reduce((acc, t) => acc + (t.type === "Dépense" ? -Number(t.amount) : Number(t.amount)), 0);
+    }
+
+    function renderDashboard() {
+      const scopedMembers = db.members.filter(m => inScope(m.province));
+      const scopedUnits = db.units.filter(u => inScope(u.province));
+      const scopedTx = db.transactions.filter(t => inScope(t.province));
+      const balance = scopedTx.reduce((acc, t) => acc + (t.type === "Dépense" ? -Number(t.amount) : Number(t.amount)), 0);
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi"><span class="kpi-label">Membres enregistrés</span><span class="kpi-val">${scopedMembers.length}</span></div>
+        <div class="kpi"><span class="kpi-label">Unités scoutes &amp; guides</span><span class="kpi-val">${scopedUnits.length}</span></div>
+        <div class="kpi"><span class="kpi-label">Activités / Camps</span><span class="kpi-val">${db.events.filter(e => inScope(e.province)).length}</span></div>
+        <div class="kpi"><span class="kpi-label">Solde net (USD)</span><span class="kpi-val">${balance.toFixed(2)} $</span></div>
+      `;
+
+      const territories = [
+        { name: "Kinshasa", type: "Ville-Province" },
+        { name: "Haut-Katanga", type: "Province" },
+        { name: "Nord-Kivu", type: "Province" }
+      ].filter(t => inScope(t.name));
+
+      document.getElementById("territorySummaryBody").innerHTML = territories.map(t => {
+        const uCount = db.units.filter(u => u.province === t.name).length;
+        const mCount = db.members.filter(m => m.province === t.name).length;
+        const bal = getProvinceBalance(t.name);
+        return `
+          <tr>
+            <td><strong>${esc(t.name)}</strong></td>
+            <td>${esc(t.type)}</td>
+            <td>${uCount}</td>
+            <td>${mCount}</td>
+            <td><strong>${bal.toFixed(2)} $</strong></td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("auditList").innerHTML = db.audit.map(a => `
+        <li class="audit-item">
+          <span><strong>${esc(a.detail)}</strong> <span style="color:var(--text-muted);">(${esc(a.actor)})</span></span>
+          <span style="color:var(--text-muted);">${esc(a.time)}</span>
+        </li>
+      `).join("");
+    }
+
+    function populateUnitSelect() {
+      const sel = document.getElementById("mUnit");
+      const prev = sel.value;
+      sel.innerHTML = db.units.map(u => `<option value="${esc(u.name)}">${esc(u.name)} (${esc(u.province)})</option>`).join("");
+      if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function renderMembers() {
+      populateUnitSelect();
+      const q = document.getElementById("mSearch").value.trim().toLowerCase();
+      const st = document.getElementById("mStatusFilter").value;
+
+      const rows = db.members.filter(m => {
+        if (!inScope(m.province)) return false;
+        if (st !== "all" && m.status !== st) return false;
+        const hay = `${m.matricule} ${m.name} ${m.category} ${m.province} ${m.unit}`.toLowerCase();
+        return !q || hay.includes(q);
+      });
+
+      document.getElementById("membersTableBody").innerHTML = rows.map(m => `
+        <tr>
+          <td><strong>${esc(m.matricule)}</strong></td>
+          <td>${esc(m.name)}</td>
+          <td>${esc(m.category)}</td>
+          <td>${esc(m.province)}</td>
+          <td>${esc(m.unit)}</td>
+          <td><span class="badge ${m.status === "Actif" ? "ok" : "warn"}">${esc(m.status)}</span></td>
+          <td>
+            ${m.status !== "Actif"
+              ? `<button type="button" class="btn btn-sm btn-primary" onclick="activateMember('${esc(m.matricule)}')">Valider</button>`
+              : `<span style="color:var(--text-muted);font-size:0.8rem;">Accrédité</span>`}
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Aucun membre trouvé</td></tr>`;
+    }
+
+    window.activateMember = function(matricule) {
+      recordWrite(`Activation du membre ${matricule}`, () => {
+        const m = db.members.find(x => x.matricule === matricule);
+        if (m) m.status = "Actif";
+      });
+    };
+
+    function renderUnits() {
+      const rows = db.units.filter(u => inScope(u.province));
+      document.getElementById("unitsTableBody").innerHTML = rows.map(u => {
+        const count = db.members.filter(m => m.unit === u.name).length;
+        return `
+          <tr>
+            <td><strong>${esc(u.code)}</strong></td>
+            <td>${esc(u.name)}</td>
+            <td>${esc(u.branch)}</td>
+            <td>${esc(u.province)} — ${esc(u.zone)}</td>
+            <td>${esc(u.leader)}</td>
+            <td>${count}</td>
+            <td><span class="badge ok">${esc(u.status)}</span></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Aucune unité dans ce périmètre</td></tr>`;
+    }
+
+    function renderEvents() {
+      const scopedEv = db.events.filter(e => inScope(e.province));
+      const evSel = document.getElementById("attEvent");
+      evSel.innerHTML = scopedEv.map(e => `<option value="${e.id}">${esc(e.title)} (${esc(e.province)})</option>`).join("");
+
+      const memSel = document.getElementById("attMember");
+      const scopedMem = db.members.filter(m => inScope(m.province));
+      memSel.innerHTML = scopedMem.map(m => `<option value="${esc(m.matricule)}">${esc(m.matricule)} — ${esc(m.name)}</option>`).join("");
+
+      document.getElementById("eventsTableBody").innerHTML = scopedEv.map(e => `
+        <tr>
+          <td><strong>${esc(e.title)}</strong></td>
+          <td>${esc(e.type)}</td>
+          <td>${esc(e.province)}</td>
+          <td>${esc(e.date)}</td>
+          <td><span class="badge ok">${e.attendees.length} présent(s)</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Aucune activité enregistrée</td></tr>`;
+    }
+
+    function renderFinances() {
+      const rows = db.transactions.filter(t => inScope(t.province));
+      document.getElementById("txTableBody").innerHTML = rows.map(t => {
+        const sign = t.type === "Dépense" ? "-" : "+";
+        const cls = t.type === "Dépense" ? "err" : "ok";
+        return `
+          <tr>
+            <td><strong>${esc(t.ref)}</strong></td>
+            <td>${esc(t.type)}</td>
+            <td>${esc(t.province)}</td>
+            <td>${esc(t.desc)}</td>
+            <td><span class="badge ${cls}">${sign}${Number(t.amount).toFixed(2)} $</span></td>
+            <td>${esc(t.status)}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Aucune écriture financière</td></tr>`;
+    }
+
+    function renderEquipment() {
+      const rows = db.equipment.filter(q => inScope(q.province));
+      document.getElementById("equipTableBody").innerHTML = rows.map(q => {
+        const cls = q.condition === "Bon état" ? "ok" : (q.condition === "À réparer" ? "warn" : "err");
+        return `
+          <tr>
+            <td><strong>${esc(q.code)}</strong></td>
+            <td>${esc(q.name)}</td>
+            <td>${esc(q.province)}</td>
+            <td><strong>${q.qty}</strong></td>
+            <td><span class="badge ${cls}">${esc(q.condition)}</span></td>
+            <td><button type="button" class="btn btn-sm" onclick="cycleEquipCond('${esc(q.code)}')">Changer état</button></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Aucun matériel enregistré</td></tr>`;
+    }
+
+    window.cycleEquipCond = function(code) {
+      const order = ["Bon état", "À réparer", "Hors service"];
+      recordWrite(`Mise à jour état matériel ${code}`, () => {
+        const item = db.equipment.find(x => x.code === code);
+        if (!item) return;
+        const next = order[(order.indexOf(item.condition) + 1) % order.length];
+        item.condition = next;
+      });
+    };
+
+    function renderAll() {
+      renderTopbar();
+      renderDashboard();
+      renderMembers();
+      renderUnits();
+      renderEvents();
+      renderFinances();
+      renderEquipment();
+    }
+
+    // Navigation & Topbar events
+    document.getElementById("navList").addEventListener("click", e => {
+      const btn = e.target.closest(".nav-btn");
+      if (!btn) return;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.view;
+      document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
+      document.getElementById(`view-${target}`).classList.add("active");
+    });
+
+    document.getElementById("scopeSelect").addEventListener("change", e => {
+      db.scope = e.target.value;
+      saveDb();
+      renderAll();
+    });
+
+    document.getElementById("toggleNetBtn").addEventListener("click", () => {
+      db.online = !db.online;
+      logAudit(db.online ? "Connexion réseau rétablie" : "Passage en mode hors-ligne terrain");
+      saveDb();
+      renderAll();
+    });
+
+    document.getElementById("syncOutboxBtn").addEventListener("click", () => {
+      if (!db.online) {
+        showToast("Repassez en ligne pour synchroniser la file");
+        return;
+      }
+      if (db.outbox.length === 0) {
+        showToast("Aucune opération en attente");
+        return;
+      }
+      const n = db.outbox.length;
+      db.outbox = [];
+      logAudit(`Synchronisation réussie de ${n} opération(s) hors-ligne`);
+      saveDb();
+      renderAll();
+      showToast(`${n} opération(s) synchronisée(s)`);
+    });
+
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      db = initialData();
+      saveDb();
+      renderAll();
+      showToast("Données de démonstration réinitialisées");
+    });
+
+    // Forms
+    document.getElementById("memberForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const first = document.getElementById("mFirstName").value.trim();
+      const last = document.getElementById("mLastName").value.trim();
+      const category = document.getElementById("mCategory").value;
+      const province = document.getElementById("mProvince").value;
+      const unit = document.getElementById("mUnit").value;
+      const provCode = province === "Kinshasa" ? "KIN" : (province === "Haut-Katanga" ? "KAT" : "NKV");
+      const num = String(db.members.length + 1).padStart(3, "0");
+      const matricule = `CSG-${provCode}-2026-${num}`;
+
+      recordWrite(`Ajout membre ${matricule} (${first} ${last})`, () => {
+        db.members.unshift({
+          matricule,
+          name: `${first} ${last}`,
+          category,
+          province,
+          unit,
+          status: category === "Chef / Encadreur" ? "En attente" : "Actif"
+        });
+      });
+      e.target.reset();
+    });
+
+    document.getElementById("mSearch").addEventListener("input", renderMembers);
+    document.getElementById("mStatusFilter").addEventListener("change", renderMembers);
+
+    document.getElementById("unitForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("uName").value.trim();
+      const branch = document.getElementById("uBranch").value;
+      const province = document.getElementById("uProvince").value;
+      const zone = document.getElementById("uZone").value.trim();
+      const leader = document.getElementById("uLeader").value.trim();
+      const provCode = province === "Kinshasa" ? "KIN" : (province === "Haut-Katanga" ? "KAT" : "NKV");
+      const code = `UN-${provCode}-0${db.units.length + 1}`;
+
+      recordWrite(`Création unité ${code} (${name})`, () => {
+        db.units.unshift({ code, name, branch, province, zone, leader, status: "Active" });
+      });
+      e.target.reset();
+    });
+
+    document.getElementById("eventForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const title = document.getElementById("eTitle").value.trim();
+      const type = document.getElementById("eType").value;
+      const province = document.getElementById("eProvince").value;
+      const date = document.getElementById("eDate").value;
+
+      recordWrite(`Création activité "${title}" (${province})`, () => {
+        db.events.unshift({ id: Date.now(), title, type, province, date, attendees: [] });
+      });
+      e.target.reset();
+      document.getElementById("eDate").value = "2026-12-18";
+    });
+
+    document.getElementById("attendanceForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const evId = Number(document.getElementById("attEvent").value);
+      const mat = document.getElementById("attMember").value;
+      const ev = db.events.find(x => x.id === evId);
+      if (!ev) return;
+
+      recordWrite(`Présence ${mat} enregistrée sur "${ev.title}"`, () => {
+        if (!ev.attendees.includes(mat)) ev.attendees.push(mat);
+      });
+    });
+
+    document.getElementById("txForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const type = document.getElementById("tType").value;
+      const province = document.getElementById("tProvince").value;
+      const amount = Number(document.getElementById("tAmount").value);
+      const desc = document.getElementById("tDesc").value.trim();
+      const ref = `FIN-2026-${100 + db.transactions.length + 1}`;
+
+      recordWrite(`${type} ${ref} (${amount.toFixed(2)} $ — ${province})`, () => {
+        db.transactions.unshift({ ref, type, province, desc, amount, status: "Validée" });
+      });
+      e.target.reset();
+    });
+
+    document.getElementById("equipForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("eqName").value.trim();
+      const province = document.getElementById("eqProvince").value;
+      const qty = Number(document.getElementById("eqQty").value);
+      const condition = document.getElementById("eqCond").value;
+      const code = `MAT-0${db.equipment.length + 1}`;
+
+      recordWrite(`Ajout matériel ${code} (${name} x${qty})`, () => {
+        db.equipment.unshift({ code, name, province, qty, condition });
+      });
+      e.target.reset();
+      document.getElementById("eqQty").value = 1;
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
