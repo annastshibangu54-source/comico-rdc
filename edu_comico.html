@@ -1394,7 +1394,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
   };
 
   const FIRESTORE_DOC_BYTE_LIMIT = 850000;
-  const NETWORK_TIMEOUT_MS = 3500;
+  const NETWORK_TIMEOUT_MS = 4500;
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -1429,6 +1429,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
   let realtimeSubscribed = false;
   let lastLocalWriteTimestamp = 0;
   const schoolSubListeners = new Set();
+  const yearRubricSubListeners = new Set();
 
   function withTimeout(promise, ms, label) {
     let timerId = null;
@@ -1579,7 +1580,13 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
         const yd = ydoc.data();
         const yr = (yd && yd.year) || ydoc.id;
         if (!yr) continue;
+        subscribeToYearRubrics(school.id, yr);
         let yrObj = Object.assign({}, mergedYears[yr] || {});
+        if (yd && yd.metaJson) {
+          try {
+            yrObj = Object.assign(yrObj, JSON.parse(yd.metaJson));
+          } catch (e) {}
+        }
         if (yd && yd.dataJson) {
           try {
             yrObj = Object.assign(yrObj, JSON.parse(yd.dataJson));
@@ -1671,9 +1678,30 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
       const yearsDataPatch = {};
       yearsDataPatch[year] = yearPatch;
       window.mergeAndApplyRemoteAppData({
-        schools: [{ id: schoolId, activeYear: year, yearsData: yearsDataPatch }]
+        schools: [{ id: schoolId, yearsData: yearsDataPatch }]
       });
     }
+  }
+
+  function subscribeToYearRubrics(schoolId, yr) {
+    if (!schoolId || !yr) return;
+    const yrRubricSubKey = `yrRubrics:${schoolId}:${yr}`;
+    if (yearRubricSubListeners.has(yrRubricSubKey)) return;
+    yearRubricSubListeners.add(yrRubricSubKey);
+    onSnapshot(collection(db, "comico_schools", schoolId, "years", yr, "rubriques"), (rrsnap) => {
+      if (rrsnap.metadata.hasPendingWrites) return;
+      if (Date.now() - lastLocalWriteTimestamp < 350) return;
+      rrsnap.forEach((rrdoc) => {
+        const rd = rrdoc.data();
+        const rKey = (rd && rd.rubricKey) || rrdoc.id;
+        if (!rKey || rd.dataJson === undefined) return;
+        try {
+          applySchoolYearRubricPatch(schoolId, yr, rKey, JSON.parse(rd.dataJson));
+        } catch (e) {}
+      });
+    }, (err) => {
+      console.warn("Listener rubriques année indisponible :", err && err.message ? err.message : err);
+    });
   }
 
   function subscribeToSchoolSubcollections(schoolId) {
@@ -1686,7 +1714,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
       schoolSubListeners.add(metaKey);
       onSnapshot(collection(db, "comico_schools", schoolId, "rubriques"), (snap) => {
         if (snap.metadata.hasPendingWrites) return;
-        if (Date.now() - lastLocalWriteTimestamp < 450) return;
+        if (Date.now() - lastLocalWriteTimestamp < 350) return;
         snap.forEach((rdoc) => {
           const d = rdoc.data();
           const rKey = (d && d.rubricKey) || rdoc.id;
@@ -1705,29 +1733,12 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
       schoolSubListeners.add(yearsKey);
       onSnapshot(collection(db, "comico_schools", schoolId, "years"), (ysnap) => {
         if (ysnap.metadata.hasPendingWrites) return;
-        if (Date.now() - lastLocalWriteTimestamp < 450) return;
+        if (Date.now() - lastLocalWriteTimestamp < 350) return;
         ysnap.forEach((ydoc) => {
           const yd = ydoc.data();
           const yr = (yd && yd.year) || ydoc.id;
           if (!yr) return;
-          const yrRubricSubKey = `yrRubrics:${schoolId}:${yr}`;
-          if (!schoolSubListeners.has(yrRubricSubKey)) {
-            schoolSubListeners.add(yrRubricSubKey);
-            onSnapshot(collection(db, "comico_schools", schoolId, "years", yr, "rubriques"), (rrsnap) => {
-              if (rrsnap.metadata.hasPendingWrites) return;
-              if (Date.now() - lastLocalWriteTimestamp < 450) return;
-              rrsnap.forEach((rrdoc) => {
-                const rd = rrdoc.data();
-                const rKey = (rd && rd.rubricKey) || rrdoc.id;
-                if (!rKey || rd.dataJson === undefined) return;
-                try {
-                  applySchoolYearRubricPatch(schoolId, yr, rKey, JSON.parse(rd.dataJson));
-                } catch (e) {}
-              });
-            }, (err) => {
-              console.warn("Listener rubriques année indisponible :", err && err.message ? err.message : err);
-            });
-          }
+          subscribeToYearRubrics(schoolId, yr);
         });
       }, (err) => {
         console.warn("Listener années Madras indisponible :", err && err.message ? err.message : err);
@@ -1737,7 +1748,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
 
   async function applyRemoteStateSnapshot(rawCloudData) {
     if (!rawCloudData || typeof rawCloudData !== "object") return;
-    if (Date.now() - lastLocalWriteTimestamp < 450) return;
+    if (Date.now() - lastLocalWriteTimestamp < 350) return;
     const withGlobalRubrics = await hydrateGlobalRubricsFromDocs(rawCloudData);
     const schoolsWithYears = await hydrateSchoolsWithYearsFromSubcollections(withGlobalRubrics.schools || []);
     schoolsWithYears.forEach((sc) => {
@@ -1769,7 +1780,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
 
     onSnapshot(PLATFORM_RUBRIQUES_COL, async (snap) => {
       if (snap.metadata.hasPendingWrites) return;
-      if (Date.now() - lastLocalWriteTimestamp < 450) return;
+      if (Date.now() - lastLocalWriteTimestamp < 350) return;
       const patch = {};
       snap.forEach((rdoc) => {
         const d = rdoc.data();
@@ -1787,7 +1798,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
 
     onSnapshot(SCHOOLS_COLLECTION, async (snap) => {
       if (snap.metadata.hasPendingWrites) return;
-      if (Date.now() - lastLocalWriteTimestamp < 450) return;
+      if (Date.now() - lastLocalWriteTimestamp < 350) return;
       const docsSchools = [];
       snap.forEach((docItem) => {
         const val = docItem.data();
@@ -1937,6 +1948,7 @@ body { background:#f3f4f6; font-family: 'Nunito', sans-serif; color:#1f2937; }
 
       if (yearsData && typeof yearsData === "object") {
         for (const [yr, yObj] of Object.entries(yearsData)) {
+          subscribeToYearRubrics(school.id, yr);
           const yearDocRef = doc(db, "comico_schools", school.id, "years", yr);
           const {
             classes, teachers, students, courses, notes, periodicNotes,
@@ -2712,7 +2724,19 @@ function mergeSchoolsArrays(localSchools, remoteSchools, replaceWithRemote) {
         const mergedYears = Object.assign({}, existing.yearsData || {});
         if (rs.yearsData && typeof rs.yearsData === 'object') {
             Object.keys(rs.yearsData).forEach((yr) => {
-                mergedYears[yr] = Object.assign({}, mergedYears[yr] || {}, rs.yearsData[yr] || {});
+                const prevYr = mergedYears[yr] || {};
+                const nextYr = rs.yearsData[yr] || {};
+                const mergedYr = Object.assign({}, prevYr, nextYr);
+                if (prevYr.courses || nextYr.courses) {
+                    mergedYr.courses = Object.assign({}, prevYr.courses || {}, nextYr.courses || {});
+                }
+                if (prevYr.notes || nextYr.notes) {
+                    mergedYr.notes = Object.assign({}, prevYr.notes || {}, nextYr.notes || {});
+                }
+                if (prevYr.periodicNotes || nextYr.periodicNotes) {
+                    mergedYr.periodicNotes = Object.assign({}, prevYr.periodicNotes || {}, nextYr.periodicNotes || {});
+                }
+                mergedYears[yr] = mergedYr;
             });
         }
 
@@ -2934,6 +2958,15 @@ window.initComicoFirebase = async function() {
         }
         return;
     }
+    const localFallback = localStorage.getItem('comico_appData');
+    let localParsed = null;
+    if (localFallback) {
+        try {
+            localParsed = JSON.parse(localFallback);
+            normalizeAndRenderAppData(localParsed);
+        } catch(e) {}
+    }
+
     const cloudData = await window.firebaseLoadState();
     if (cloudData) {
         if (typeof window.mergeAndApplyRemoteAppData === "function") {
@@ -2942,19 +2975,13 @@ window.initComicoFirebase = async function() {
             normalizeAndRenderAppData(cloudData);
         }
         try { localStorage.setItem('comico_appData', JSON.stringify(appData)); } catch(e) {}
-    } else {
-        const localFallback = localStorage.getItem('comico_appData');
-        if (localFallback) {
-            try {
-                const parsed = JSON.parse(localFallback);
-                normalizeAndRenderAppData(parsed);
-                scheduleCloudSync();
-            } catch(e) {
-                normalizeAndRenderAppData({ schools: [], adminRequests: [], jobApplications: [], deletedSchoolIds: [] });
-            }
-        } else {
-            normalizeAndRenderAppData({ schools: [], adminRequests: [], jobApplications: [], deletedSchoolIds: [] });
+        if (localParsed && Array.isArray(localParsed.schools) && localParsed.schools.length > 0) {
+            scheduleCloudSync();
         }
+    } else if (!localParsed) {
+        normalizeAndRenderAppData({ schools: [], adminRequests: [], jobApplications: [], deletedSchoolIds: [] });
+    } else {
+        scheduleCloudSync();
     }
 };
 
@@ -4115,27 +4142,26 @@ function saveStudentCardData() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    const mat = document.getElementById('cardStudentSelect').value;
-    if(!mat) { CommicoAlert("Veuillez sélectionner un élève."); return; }
-
-    const student = (yData.students || []).find(x => x.matricule === mat);
-    if(!student) { CommicoAlert("Élève introuvable."); return; }
-    const cardData = {
-        id: 'CARD-' + Date.now(),
-        matricule: student.matricule,
-        name: student.name,
-        classe: student.classe,
-        sex: student.sex,
-        adresse: s.address,
-        mot: document.getElementById('cardMotInput').value,
-        photo: document.getElementById('cardPhotoPreview').src
-    };
-
+    const mat = document.getElementById('cardMatVal').innerText;
+    const nom = document.getElementById('cardNomVal').innerText;
+    if(!mat || mat === '-') { CommicoAlert("Veuillez d'abord sélectionner un élève."); return; }
     if(!yData.savedCards) yData.savedCards = [];
-    yData.savedCards.push(cardData);
+    const existingIdx = yData.savedCards.findIndex(c => c.matricule === mat);
+    const cardRecord = {
+        matricule: mat,
+        name: nom,
+        sex: document.getElementById('cardSexeVal').innerText,
+        classe: document.getElementById('cardClasseVal').innerText,
+        address: document.getElementById('cardAdresseVal').innerText,
+        mot: document.getElementById('cardMotVal').innerText,
+        photo: document.getElementById('cardPhotoPreview').src || "img/logo1.jpg",
+        schoolName: s.name
+    };
+    if(existingIdx !== -1) yData.savedCards[existingIdx] = cardRecord;
+    else yData.savedCards.push(cardRecord);
     saveData();
     renderSavedCardsTable();
-    CommicoAlert("Carte d'élève enregistrée et stockée avec succès !");
+    CommicoAlert("Carte d'élève enregistrée de manière permanente !");
 }
 
 function renderSavedCardsTable() {
@@ -4143,91 +4169,93 @@ function renderSavedCardsTable() {
     const container = document.getElementById('savedCardsTableContainer');
     if(!container || !s) return;
     const yData = getActiveYearData(s);
+    const cards = yData.savedCards || [];
     container.innerHTML = `
         <table class="table table-bordered table-sm align-middle">
-            <thead><tr><th>Matricule</th><th>Nom</th><th>Classe</th><th>Action de Consultation</th></tr></thead>
+            <thead><tr><th>Photo</th><th>Matricule</th><th>Nom & Prénom</th><th>Classe</th><th class="no-print">Action</th></tr></thead>
             <tbody>
-                ${(yData.savedCards || []).map((c, i) => `
+                ${cards.map((c, idx) => `
                     <tr>
-                        <td>${escapeHtml(c.matricule)}</td>
+                        <td><img src="${c.photo || 'img/logo1.jpg'}" style="width:35px;height:40px;object-fit:cover;border-radius:3px;" onerror="handleLogoFallback(this, 40, 'EL');"></td>
+                        <td><b>${escapeHtml(c.matricule)}</b></td>
                         <td>${escapeHtml(c.name)}</td>
                         <td>${escapeHtml(c.classe)}</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-primary me-1" onclick="consultCard('${escapeJsAttr(c.id)}')"><i class="fa fa-eye"></i> Consulter / Imprimer</button>
-                            <button type="button" class="btn btn-sm btn-danger" onclick="deleteSavedCard(${i})"><i class="fa fa-trash"></i> Supprimer</button>
+                        <td class="no-print">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="loadSavedCard(${idx})"><i class="fa fa-eye"></i> Charger</button>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="deleteSavedCard(${idx})"><i class="fa fa-trash"></i></button>
                         </td>
                     </tr>
-                `).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucune carte enregistrée.</td></tr>'}
+                `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucune carte enregistrée.</td></tr>'}
             </tbody>
         </table>
     `;
 }
 
-function consultCard(id) {
+function loadSavedCard(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    const c = (yData.savedCards || []).find(x => x.id === id);
+    const c = (yData.savedCards || [])[idx];
     if(!c) return;
     document.getElementById('cardMatVal').innerText = c.matricule;
     document.getElementById('cardNomVal').innerText = c.name;
-    document.getElementById('cardSexeVal').innerText = c.sex;
+    document.getElementById('cardSexeVal').innerText = c.sex || '';
     document.getElementById('cardClasseVal').innerText = c.classe;
-    document.getElementById('cardAdresseVal').innerText = c.adresse;
-    document.getElementById('cardMotVal').innerText = c.mot;
+    document.getElementById('cardAdresseVal').innerText = c.address || s.address || '';
+    document.getElementById('cardMotVal').innerText = c.mot || document.getElementById('cardMotInput').value;
     document.getElementById('cardSchoolName').innerText = s.name;
     applyImageSrcSafe(document.getElementById('cardSchoolLogo'), s.logoUrl, 35, 'CR');
     applyImageSrcSafe(document.getElementById('cardBgLogo'), s.logoUrl, 160, 'CR');
     applyImageSrcSafe(document.getElementById('cardPhotoPreview'), c.photo, 65, 'EL');
     document.getElementById('cardVersoMadrasName').innerText = s.name;
-    CommicoAlert("Carte chargée dans l'aperçu.");
+    toggleCardFace('recto');
 }
 
-function deleteSavedCard(index) {
+function deleteSavedCard(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.savedCards) {
-        yData.savedCards.splice(index, 1);
+    if(yData.savedCards && yData.savedCards[idx]) {
+        yData.savedCards.splice(idx, 1);
         saveData();
         renderSavedCardsTable();
-        CommicoAlert("Carte supprimée.");
+        CommicoAlert("Carte enregistrée supprimée.");
     }
 }
 
 function deleteStudentCardData() {
-    CommicoAlert("Action de suppression appliquée à la carte.");
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if(!s) return;
+    const yData = getActiveYearData(s);
+    const mat = document.getElementById('cardMatVal').innerText;
+    if(mat && yData.savedCards) {
+        yData.savedCards = yData.savedCards.filter(c => c.matricule !== mat);
+        saveData();
+        renderSavedCardsTable();
+    }
+    document.getElementById('cardMatVal').innerText = '-';
+    document.getElementById('cardNomVal').innerText = '-';
+    document.getElementById('cardSexeVal').innerText = '-';
+    document.getElementById('cardClasseVal').innerText = '-';
+    CommicoAlert("Données de la carte supprimées.");
 }
 
 function printStudentCard() {
-    const cardEl = document.getElementById('studentCardPrintArea');
-    if(!cardEl) { window.print(); return; }
-    const win = window.open('', '', 'width=550,height=400');
-    if(!win) { window.print(); return; }
-    win.document.write(`
-        <html><head><title>Impression Carte Élève</title>
-        <style>
-            body { font-family: 'Nunito', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 95vh; margin: 0; background: #fff; }
-            .student-card-container { position: relative; width: 380px; min-height: 230px; background: #fff; border: 2px solid #0d6efd; border-radius: 12px; padding: 15px; overflow: hidden; color: #000; }
-            .student-card-bg-logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 160px; height: 160px; opacity: 0.12; object-fit: contain; pointer-events: none; z-index: 0; }
-            .student-card-content { position: relative; z-index: 1; }
-        </style>
-        </head><body>${cardEl.outerHTML}</body></html>
-    `);
-    win.document.close();
-    win.focus();
-    setTimeout(() => { win.print(); win.close(); }, 300);
+    window.print();
 }
 
 function downloadStudentCard() {
-    const cardEl = document.getElementById('studentCardPrintArea');
-    if(!cardEl) return;
-    const htmlContent = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Carte Élève COMICO</title></head><body>${cardEl.outerHTML}</body></html>`;
-    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    const nom = document.getElementById('cardNomVal').innerText || 'Eleve';
+    const mat = document.getElementById('cardMatVal').innerText || 'MAT';
+    const classe = document.getElementById('cardClasseVal').innerText || '';
+    const ecole = s ? s.name : 'COMICO-RDC';
+    const content = `CARTE D'ELEVE - ${ecole}\nNom : ${nom}\nMatricule : ${mat}\nClasse : ${classe}`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Carte_Eleve_${document.getElementById('cardMatVal').innerText || 'COMICO'}.html`;
+    a.download = `Carte_${mat}_${nom.replace(/\s+/g, '_')}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -4242,7 +4270,7 @@ function editStudentCard() {
     CommicoAlert("Mode édition de la carte activé.");
 }
 
-// 7. COURS
+// COURS
 function verifyCourseAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
@@ -4256,89 +4284,92 @@ function verifyCourseAccess() {
         document.getElementById('courseAuthArea').style.display = 'none';
         document.getElementById('courseClassDisplay').value = teacher.classe;
         renderCoursesTable();
-        CommicoAlert("Accès Cours validé pour votre classe : " + teacher.classe);
+        CommicoAlert("Accès accordé pour votre classe : " + teacher.classe);
     } else {
-        CommicoAlert("Accès refusé : Seul un Enseignant authentifié peut ouvrir et gérer les cours de sa classe.");
+        CommicoAlert("Accès refusé : Seul le Code Secret Enseignant est autorisé ici.");
     }
 }
 
 function handleSaveCourse(e) {
     e.preventDefault();
-    if(!authenticatedTeacher) { CommicoAlert("Authentification enseignant requise."); return; }
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
+    if(!s || !authenticatedTeacher) return;
     const yData = getActiveYearData(s);
-    const cls = authenticatedTeacher.classe;
+    const classe = authenticatedTeacher.classe;
     const name = document.getElementById('courseName').value.trim();
     const max = parseInt(document.getElementById('courseMax').value);
-    if(!yData.courses[cls]) yData.courses[cls] = [];
-    yData.courses[cls].push({ name, max });
+
+    if(!yData.courses[classe]) yData.courses[classe] = [];
+    yData.courses[classe].push({ name, max });
     saveData();
     renderCoursesTable();
-    document.getElementById('courseName').value = '';
-    document.getElementById('courseMax').value = '';
+    document.getElementById('formCourse').reset();
+    document.getElementById('courseClassDisplay').value = classe;
     CommicoAlert("Cours ajouté !");
 }
 
 function renderCoursesTable() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const tbody = document.getElementById('coursesTableBody');
-    if(!tbody || !s || !authenticatedTeacher) return;
+    if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    const cls = authenticatedTeacher.classe;
-    const list = yData.courses[cls] || [];
-    tbody.innerHTML = list.map((c, i) => `
-        <tr>
-            <td>${escapeHtml(cls)}</td>
-            <td>${escapeHtml(c.name)}</td>
-            <td>${escapeHtml(c.max)}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCourse('${escapeJsAttr(cls)}', ${i})"><i class="fa fa-trash"></i> Supprimer</button></td>
-        </tr>
-    `).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucun cours.</td></tr>';
+    let rows = [];
+
+    if(authenticatedTeacher) {
+        const cls = authenticatedTeacher.classe;
+        const cList = yData.courses[cls] || [];
+        cList.forEach((c, idx) => {
+            rows.push(`<tr><td>${escapeHtml(cls)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.max)}</td><td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCourse('${escapeJsAttr(cls)}', ${idx})"><i class="fa fa-trash"></i></button></td></tr>`);
+        });
+    } else {
+        Object.keys(yData.courses || {}).forEach(cls => {
+            (yData.courses[cls] || []).forEach((c, idx) => {
+                rows.push(`<tr><td>${escapeHtml(cls)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.max)}</td><td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCourse('${escapeJsAttr(cls)}', ${idx})"><i class="fa fa-trash"></i></button></td></tr>`);
+            });
+        });
+    }
+    tbody.innerHTML = rows.join('') || '<tr><td colspan="4" class="text-center text-muted">Aucun cours enregistré.</td></tr>';
 }
 
-function deleteCourse(cls, index) {
+function deleteCourse(cls, idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    yData.courses[cls].splice(index, 1);
-    saveData();
-    renderCoursesTable();
+    if(yData.courses[cls]) {
+        yData.courses[cls].splice(idx, 1);
+        saveData();
+        renderCoursesTable();
+    }
 }
 
-// 8. NOTES
-let currentNotesViewerIsOwner = false;
-let currentNotesViewerClass = "";
-
+// NOTES
 function verifyTeacherAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
     const code = document.getElementById('teacherAuthCode').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
     const teacher = (yData.teachers || []).find(t => t.secretCode.toUpperCase() === code.toUpperCase());
 
     if(isOwner || teacher) {
-        currentNotesViewerIsOwner = isOwner;
-        currentNotesViewerClass = isOwner ? "" : teacher.classe;
-        authenticatedTeacher = isOwner ? null : teacher;
+        authenticatedTeacher = isOwner ? { name: "Directeur / Propriétaire", classe: "ALL", isOwner: true } : teacher;
         document.getElementById('notesWorkspace').style.display = 'block';
         document.getElementById('teacherAccessCheckArea').style.display = 'none';
 
-        if(isOwner) {
-            document.getElementById('notesRoleNotice').innerHTML = '<i class="fa fa-crown me-1"></i> Mode Propriétaire : Consultation et saisie autorisées sur <b>toutes les classes</b>.';
-            document.getElementById('notesClassSelectorContainer').innerHTML = `<select id="notesClassSelect" class="form-select" onchange="onNotesOwnerClassChange()"><option value="">-- Choisir une Classe --</option>${(yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}</select>`;
-            document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- D\'abord choisir une classe --</option>';
-            document.getElementById('notesSheetContainer').innerHTML = '<p class="text-center text-muted">Choisissez une classe et un élève.</p>';
+        const classSelectorContainer = document.getElementById('notesClassSelectorContainer');
+        if (isOwner) {
+            document.getElementById('notesRoleNotice').innerHTML = '<i class="fa fa-crown me-1"></i> Mode Propriétaire : vous voyez et saisissez les notes de toutes les classes.';
+            const opts = '<option value="">-- Choisir la classe --</option>' + (yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+            classSelectorContainer.innerHTML = `<select id="notesOwnerClassSelect" class="form-select" onchange="onNotesOwnerClassChange()">${opts}</select>`;
+            document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- Choisir un Élève --</option>';
         } else {
-            document.getElementById('notesRoleNotice').innerHTML = `<i class="fa fa-chalkboard-teacher me-1"></i> Mode Enseignant : Gestion de votre classe <b>${escapeHtml(teacher.classe)}</b>.`;
-            document.getElementById('notesClassSelectorContainer').innerHTML = `<input type="text" id="notesClassDisplay" class="form-control bg-light" value="${escapeHtml(teacher.classe)}" readonly>`;
-            const studentsInClass = (yData.students || []).filter(st => st.classe === teacher.classe);
-            document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- Choisir un Élève --</option>' + studentsInClass.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)} (${escapeHtml(st.matricule)})</option>`).join('');
-            renderNotesSheet();
+            document.getElementById('notesRoleNotice').innerHTML = `<i class="fa fa-check-circle me-1"></i> Mode Enseignant : classe assignée <b>${escapeHtml(teacher.classe)}</b>.`;
+            classSelectorContainer.innerHTML = `<input type="text" id="notesClassDisplay" class="form-control bg-light" value="${escapeHtml(teacher.classe)}" readonly>`;
+            const clsStudents = (yData.students || []).filter(st => st.classe === teacher.classe);
+            document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- Choisir un Élève --</option>' + clsStudents.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)}</option>`).join('');
         }
-        CommicoAlert("Authentification validée.");
+        renderNotesSheet();
     } else {
         CommicoAlert("Code secret incorrect.");
     }
@@ -4346,108 +4377,126 @@ function verifyTeacherAccess() {
 
 function onNotesOwnerClassChange() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
+    if (!s) return;
     const yData = getActiveYearData(s);
-    const cls = document.getElementById('notesClassSelect').value;
-    currentNotesViewerClass = cls;
-    const studentsInClass = (yData.students || []).filter(st => st.classe === cls);
-    document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- Choisir un Élève --</option>' + studentsInClass.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)} (${escapeHtml(st.matricule)})</option>`).join('');
-    document.getElementById('notesSheetContainer').innerHTML = '';
+    const cls = document.getElementById('notesOwnerClassSelect').value;
+    const clsStudents = (yData.students || []).filter(st => st.classe === cls);
+    document.getElementById('notesStudentSelect').innerHTML = '<option value="">-- Choisir un Élève --</option>' + clsStudents.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.matricule)} - ${escapeHtml(st.name)}</option>`).join('');
+    renderNotesSheet();
 }
 
 function renderNotesSheet() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
+    if(!s || !authenticatedTeacher) return;
     const yData = getActiveYearData(s);
-    const mat = document.getElementById('notesStudentSelect').value;
-    const container = document.getElementById('notesSheetContainer');
-    if(!mat) { container.innerHTML = ''; return; }
+    const studentMat = document.getElementById('notesStudentSelect').value;
+    const st = (yData.students || []).find(x => x.matricule === studentMat);
+    const cls = authenticatedTeacher.isOwner
+        ? (document.getElementById('notesOwnerClassSelect') ? document.getElementById('notesOwnerClassSelect').value : (st ? st.classe : ''))
+        : authenticatedTeacher.classe;
+    const courses = (yData.courses && yData.courses[cls]) || [];
 
-    const st = (yData.students || []).find(x => x.matricule === mat);
-    if(!st) return;
-    const courses = yData.courses[st.classe] || [];
-    const existingNotes = (yData.notes && yData.notes[mat]) ? yData.notes[mat] : {};
+    if(!st || !courses.length) {
+        document.getElementById('notesSheetContainer').innerHTML = '<p class="text-muted">Sélectionnez un élève (et assurez-vous que des cours sont enregistrés pour la classe).</p>';
+        return;
+    }
 
-    container.innerHTML = `
-        <div class="card p-3 bg-light">
-            <h6>Notes de : <b>${escapeHtml(st.name)}</b> (${escapeHtml(st.classe)})</h6>
-            <table class="table table-bordered table-sm">
-                <thead><tr><th>Cours</th><th>Max</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>Examen</th></tr></thead>
-                <tbody>
-                    ${courses.map(c => {
-                        const n = existingNotes[c.name] || {};
-                        return `
-                            <tr>
-                                <td>${escapeHtml(c.name)}</td>
-                                <td>${escapeHtml(c.max)}</td>
-                                <td><input type="number" class="form-control form-control-sm" id="p1_${escapeHtml(c.name)}" value="${escapeHtml(n.p1 || '')}"></td>
-                                <td><input type="number" class="form-control form-control-sm" id="p2_${escapeHtml(c.name)}" value="${escapeHtml(n.p2 || '')}"></td>
-                                <td><input type="number" class="form-control form-control-sm" id="p3_${escapeHtml(c.name)}" value="${escapeHtml(n.p3 || '')}"></td>
-                                <td><input type="number" class="form-control form-control-sm" id="p4_${escapeHtml(c.name)}" value="${escapeHtml(n.p4 || '')}"></td>
-                                <td><input type="number" class="form-control form-control-sm" id="ex_${escapeHtml(c.name)}" value="${escapeHtml(n.ex || '')}"></td>
-                            </tr>
-                        `;
-                    }).join('') || '<tr><td colspan="7" class="text-center text-muted">Aucun cours défini pour cette classe.</td></tr>'}
-                </tbody>
-            </table>
-            <button type="button" class="btn btn-success btn-sm mt-2" onclick="saveStudentNotes('${escapeJsAttr(mat)}', '${escapeJsAttr(st.classe)}')"><i class="fa fa-save me-1"></i> Enregistrer les Notes</button>
-        </div>
+    const stNotes = (yData.notes && yData.notes[studentMat]) || {};
+    const stPerNotes = (yData.periodicNotes && yData.periodicNotes[studentMat]) || {};
+
+    let html = `
+        <table class="table table-bordered table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Cours / Matière</th>
+                    <th>Max</th>
+                    <th>1ère Pér.</th>
+                    <th>2ème Pér.</th>
+                    <th>3ème Pér.</th>
+                    <th>4ème Pér.</th>
+                    <th>Examen</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${courses.map((c, idx) => {
+                    const nObj = stNotes[idx] || {};
+                    const p1 = (stPerNotes.p1 && stPerNotes.p1[idx]) !== undefined ? stPerNotes.p1[idx] : (nObj.p1 !== undefined ? nObj.p1 : '');
+                    const p2 = (stPerNotes.p2 && stPerNotes.p2[idx]) !== undefined ? stPerNotes.p2[idx] : (nObj.p2 !== undefined ? nObj.p2 : '');
+                    const p3 = (stPerNotes.p3 && stPerNotes.p3[idx]) !== undefined ? stPerNotes.p3[idx] : (nObj.p3 !== undefined ? nObj.p3 : '');
+                    const p4 = (stPerNotes.p4 && stPerNotes.p4[idx]) !== undefined ? stPerNotes.p4[idx] : (nObj.p4 !== undefined ? nObj.p4 : '');
+                    const ex = nObj.exam !== undefined ? nObj.exam : '';
+                    return `
+                        <tr>
+                            <td>${escapeHtml(c.name)}</td>
+                            <td>${escapeHtml(c.max)}</td>
+                            <td><input type="number" class="form-control form-control-sm" id="note_p1_${idx}" value="${escapeHtml(p1)}" max="${escapeHtml(c.max)}"></td>
+                            <td><input type="number" class="form-control form-control-sm" id="note_p2_${idx}" value="${escapeHtml(p2)}" max="${escapeHtml(c.max)}"></td>
+                            <td><input type="number" class="form-control form-control-sm" id="note_p3_${idx}" value="${escapeHtml(p3)}" max="${escapeHtml(c.max)}"></td>
+                            <td><input type="number" class="form-control form-control-sm" id="note_p4_${idx}" value="${escapeHtml(p4)}" max="${escapeHtml(c.max)}"></td>
+                            <td><input type="number" class="form-control form-control-sm" id="note_ex_${idx}" value="${escapeHtml(ex)}" max="${escapeHtml(c.max * 2)}"></td>
+                        </tr>
+                    `;
+                }).join('')}
+            </tbody>
+        </table>
+        <button type="button" class="btn btn-success btn-sm fw-bold no-print" onclick="saveStudentNotes('${escapeJsAttr(studentMat)}', ${courses.length})"><i class="fa fa-save me-1"></i> Enregistrer les Notes</button>
     `;
+    document.getElementById('notesSheetContainer').innerHTML = html;
 }
 
-function saveStudentNotes(mat, cls) {
+function saveStudentNotes(studentMat, courseCount) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    const courses = yData.courses[cls] || [];
     if(!yData.notes) yData.notes = {};
-    if(!yData.notes[mat]) yData.notes[mat] = {};
+    if(!yData.periodicNotes) yData.periodicNotes = {};
+    if(!yData.notes[studentMat]) yData.notes[studentMat] = {};
+    if(!yData.periodicNotes[studentMat]) yData.periodicNotes[studentMat] = { p1: {}, p2: {}, p3: {}, p4: {} };
 
-    courses.forEach(c => {
-        yData.notes[mat][c.name] = {
-            p1: document.getElementById('p1_' + c.name).value,
-            p2: document.getElementById('p2_' + c.name).value,
-            p3: document.getElementById('p3_' + c.name).value,
-            p4: document.getElementById('p4_' + c.name).value,
-            ex: document.getElementById('ex_' + c.name).value
-        };
-    });
+    for(let i = 0; i < courseCount; i++) {
+        const p1Val = document.getElementById(`note_p1_${i}`).value;
+        const p2Val = document.getElementById(`note_p2_${i}`).value;
+        const p3Val = document.getElementById(`note_p3_${i}`).value;
+        const p4Val = document.getElementById(`note_p4_${i}`).value;
+        const exVal = document.getElementById(`note_ex_${i}`).value;
+
+        yData.notes[studentMat][i] = { p1: p1Val, p2: p2Val, p3: p3Val, p4: p4Val, exam: exVal };
+        yData.periodicNotes[studentMat].p1[i] = p1Val;
+        yData.periodicNotes[studentMat].p2[i] = p2Val;
+        yData.periodicNotes[studentMat].p3[i] = p3Val;
+        yData.periodicNotes[studentMat].p4[i] = p4Val;
+    }
+
     saveData();
     CommicoAlert("Notes enregistrées avec succès !");
 }
 
-// 9. BULLETINS
-let currentBulletinViewerIsOwner = false;
-
+// BULLETINS
 function verifyBulletinAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
     const code = document.getElementById('bulletinAuthCode').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
     const teacher = (yData.teachers || []).find(t => t.secretCode.toUpperCase() === code.toUpperCase());
 
     if(isOwner || teacher) {
-        currentBulletinViewerIsOwner = isOwner;
         document.getElementById('bulletinWorkspace').style.display = 'block';
         document.getElementById('bulletinAccessArea').style.display = 'none';
-
-        document.querySelectorAll('#bulletinActionButtonsArea .owner-action-btn').forEach(btn => {
-            btn.style.display = isOwner ? 'inline-block' : 'none';
-        });
-
+        const classSel = document.getElementById('bulletinClassSelect');
         if(isOwner) {
-            document.getElementById('bulletinRoleNotice').innerHTML = '<i class="fa fa-crown me-1"></i> Mode Propriétaire : Accès complet à toutes les classes et à toutes les actions.';
-            document.getElementById('bulletinClassSelect').innerHTML = '<option value="">-- Choisir Classe --</option>' + (yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+            document.getElementById('bulletinRoleNotice').innerText = "Mode Propriétaire : accès complet aux bulletins de toutes les classes.";
+            classSel.innerHTML = '<option value="">-- Choisir Classe --</option>' + (yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+            document.querySelectorAll('#bulletinActionButtonsArea .owner-action-btn').forEach(btn => btn.style.display = 'inline-block');
         } else {
-            document.getElementById('bulletinRoleNotice').innerHTML = `<i class="fa fa-chalkboard-teacher me-1"></i> Mode Enseignant : Accès limité à votre classe <b>${escapeHtml(teacher.classe)}</b> (Consultation et Impression uniquement).`;
-            document.getElementById('bulletinClassSelect').innerHTML = `<option value="${escapeHtml(teacher.classe)}">${escapeHtml(teacher.classe)}</option>`;
-            loadStudentsForBulletin();
+            document.getElementById('bulletinRoleNotice').innerText = "Mode Enseignant : accès limité à votre classe (" + teacher.classe + ") — consultation et impression uniquement.";
+            classSel.innerHTML = `<option value="${escapeHtml(teacher.classe)}">${escapeHtml(teacher.classe)}</option>`;
+            document.querySelectorAll('#bulletinActionButtonsArea .owner-action-btn').forEach(btn => btn.style.display = 'none');
         }
-        CommicoAlert("Authentification validée.");
+        loadStudentsForBulletin();
     } else {
-        CommicoAlert("Code secret incorrect.");
+        CommicoAlert("Code d'accès invalide.");
     }
 }
 
@@ -4456,19 +4505,19 @@ function loadStudentsForBulletin() {
     if(!s) return;
     const yData = getActiveYearData(s);
     const cls = document.getElementById('bulletinClassSelect').value;
-    const students = (yData.students || []).filter(st => st.classe === cls);
-    document.getElementById('bulletinStudentSelect').innerHTML = '<option value="">-- Choisir Élève --</option>' + students.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)}</option>`).join('');
+    const students = (yData.students || []).filter(st => !cls || st.classe === cls);
+    document.getElementById('bulletinStudentSelect').innerHTML = '<option value="">-- Choisir Élève --</option>' + students.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)} (${escapeHtml(st.classe)})</option>`).join('');
 }
 
 function askBulletinType() {
-    const mat = document.getElementById('bulletinStudentSelect').value;
-    if(!mat) return;
-    CommicoPrompt("Entrez 1 pour Bulletin Scolaire ou 2 pour Attestation de Réussite :", function(typeChoice) {
-        renderBulletin(typeChoice === '2' ? 'attestation' : 'bulletin');
+    CommicoPrompt("Type de document : tapez 1 pour Bulletin Scolaire ou 2 pour Attestation de Réussite :", function(choice) {
+        if(!choice) return;
+        if(choice.trim() === "2") renderAttestation();
+        else renderBulletin();
     });
 }
 
-function renderBulletin(docType) {
+function renderBulletin() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
@@ -4476,87 +4525,90 @@ function renderBulletin(docType) {
     const st = (yData.students || []).find(x => x.matricule === mat);
     if(!st) return;
 
-    const courses = yData.courses[st.classe] || [];
-    const notes = (yData.notes && yData.notes[mat]) ? yData.notes[mat] : {};
+    const courses = (yData.courses && yData.courses[st.classe]) || [];
+    const stNotes = (yData.notes && yData.notes[mat]) || {};
 
-    let totalMax = 0, totalPoints = 0;
-    const rowsHtml = courses.map(c => {
-        const n = notes[c.name] || {};
-        const p1 = parseFloat(n.p1 || 0);
-        const p2 = parseFloat(n.p2 || 0);
-        const p3 = parseFloat(n.p3 || 0);
-        const p4 = parseFloat(n.p4 || 0);
-        const ex = parseFloat(n.ex || 0);
-        const total = p1 + p2 + p3 + p4 + ex;
-        const maxPond = c.max * 2;
-        totalMax += maxPond;
-        totalPoints += total;
-        return `<tr><td>${escapeHtml(c.name)}</td><td>${maxPond}</td><td>${p1}</td><td>${p2}</td><td>${p3}</td><td>${p4}</td><td>${ex}</td><td><b>${total}</b></td></tr>`;
-    }).join('');
+    let rowsHtml = '';
+    let totalMax = 0;
+    let totalObt = 0;
 
-    const pct = totalMax > 0 ? ((totalPoints / totalMax) * 100).toFixed(1) : 0;
+    courses.forEach((c, i) => {
+        const nObj = stNotes[i] || {};
+        const p1 = parseFloat(nObj.p1) || 0;
+        const p2 = parseFloat(nObj.p2) || 0;
+        const p3 = parseFloat(nObj.p3) || 0;
+        const p4 = parseFloat(nObj.p4) || 0;
+        const ex = parseFloat(nObj.exam) || 0;
+        const obt = p1 + p2 + p3 + p4 + ex;
+        const max = (c.max * 6) || (c.max * 2);
+        totalMax += max;
+        totalObt += obt;
 
-    if(docType === 'attestation') {
-        document.getElementById('page').innerHTML = `
-            <div class="card p-4 border-primary">
-                <div class="text-center mb-4">
-                    <h4 class="text-primary fw-bold">${escapeHtml(s.name)}</h4>
-                    <h5 class="fw-bold text-decoration-underline mt-3">ATTESTATION DE RÉUSSITE / FRÉQUENTATION</h5>
-                </div>
-                <p>Le Directeur de la Madras <b>${escapeHtml(s.name)}</b> atteste que l'élève <b>${escapeHtml(st.name)}</b> (Matricule : <b>${escapeHtml(st.matricule)}</b>) a suivi régulièrement les cours en classe de <b>${escapeHtml(st.classe)}</b> durant l'année scolaire <b>${escapeHtml(s.activeYear)}</b> avec un pourcentage de <b>${pct}%</b>.</p>
-                <div class="mt-4 text-end small">Fait à ${escapeHtml(s.commune || 'Kinshasa')}, le ${new Date().toLocaleDateString('fr-FR')}<br><b>Le Directeur</b></div>
-            </div>
-        `;
-    } else {
-        document.getElementById('page').innerHTML = `
-            <div class="card p-4 border-primary">
-                <div class="text-center mb-3">
-                    <h4 class="text-primary fw-bold">${escapeHtml(s.name)}</h4>
-                    <h6 class="fw-bold">BULLETIN SCOLAIRE ANNUEL - ANNÉE ${escapeHtml(s.activeYear)}</h6>
-                    <p class="small mb-0">Élève : <b>${escapeHtml(st.name)}</b> | Matricule : <b>${escapeHtml(st.matricule)}</b> | Classe : <b>${escapeHtml(st.classe)}</b></p>
-                </div>
-                <table class="table table-bordered table-sm">
-                    <thead><tr><th>Cours</th><th>Max</th><th>P1</th><th>P2</th><th>P3</th><th>P4</th><th>Examen</th><th>Total</th></tr></thead>
-                    <tbody>${rowsHtml}</tbody>
-                </table>
-                <div class="text-end fw-bold mt-2">Pourcentage Général : <span class="text-primary fs-5">${pct}%</span></div>
-            </div>
-        `;
-    }
+        rowsHtml += `<tr><td>${escapeHtml(c.name)}</td><td>${max}</td><td>${p1}</td><td>${p2}</td><td>${p3}</td><td>${p4}</td><td>${ex}</td><td><b>${obt}</b></td></tr>`;
+    });
+
+    const pct = totalMax > 0 ? ((totalObt / totalMax) * 100).toFixed(2) : 0;
+
+    document.getElementById('page').innerHTML = `
+        <div class="border p-4 rounded bg-white">
+            <h4 class="text-center text-primary fw-bold">${escapeHtml(s.name)}</h4>
+            <p class="text-center small text-muted">Bulletin Scolaire - Année : ${escapeHtml(s.activeYear)}</p>
+            <hr>
+            <p><b>Élève :</b> ${escapeHtml(st.name)} | <b>Matricule :</b> ${escapeHtml(st.matricule)} | <b>Classe :</b> ${escapeHtml(st.classe)}</p>
+            <table class="table table-bordered table-sm">
+                <thead><tr><th>Cours</th><th>Max</th><th>1ère</th><th>2ème</th><th>3ème</th><th>4ème</th><th>Ex.</th><th>Total</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+            <p class="fw-bold">Total Général : ${totalObt} / ${totalMax} (${pct}%)</p>
+        </div>
+    `;
 }
 
-// 10. BULLETINS PÉRIODIQUES
-let currentPeriodicViewerIsOwner = false;
+function renderAttestation() {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if(!s) return;
+    const yData = getActiveYearData(s);
+    const mat = document.getElementById('bulletinStudentSelect').value;
+    const st = (yData.students || []).find(x => x.matricule === mat);
+    if(!st) return;
 
+    document.getElementById('page').innerHTML = `
+        <div class="border p-5 rounded text-center bg-white">
+            <h3 class="text-primary fw-bold mb-2">ATTESTATION DE RÉUSSITE</h3>
+            <p class="small text-muted">Établi par : ${escapeHtml(s.name)} (${escapeHtml(s.province)})</p>
+            <hr>
+            <p class="mt-4 fs-5">La Direction atteste que l'élève <b>${escapeHtml(st.name)}</b> (Matricule : <b>${escapeHtml(st.matricule)}</b>) a suivi avec succès les enseignements de la classe de <b>${escapeHtml(st.classe)}</b> pour l'année scolaire <b>${escapeHtml(s.activeYear)}</b>.</p>
+            <p class="mt-4 small">Fait à ${escapeHtml(s.commune || 'RDC')}, le ${new Date().toLocaleDateString('fr-FR')}</p>
+        </div>
+    `;
+}
+
+// BULLETINS PÉRIODIQUES
 function verifyPeriodicBulletinAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
     const code = document.getElementById('bulletinPerAuthCode').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
     const teacher = (yData.teachers || []).find(t => t.secretCode.toUpperCase() === code.toUpperCase());
 
     if(isOwner || teacher) {
-        currentPeriodicViewerIsOwner = isOwner;
         document.getElementById('bulletinPerWorkspace').style.display = 'block';
         document.getElementById('bulletinPerAccessArea').style.display = 'none';
-
-        document.querySelectorAll('#periodicActionButtonsArea .owner-action-btn').forEach(btn => {
-            btn.style.display = isOwner ? 'inline-block' : 'none';
-        });
-
+        const classSel = document.getElementById('bulletinPerClassSelect');
         if(isOwner) {
-            document.getElementById('bulletinPerRoleNotice').innerHTML = '<i class="fa fa-crown me-1"></i> Mode Propriétaire : Accès complet à toutes les classes et à toutes les actions.';
-            document.getElementById('bulletinPerClassSelect').innerHTML = '<option value="">-- Choisir Classe --</option>' + (yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+            document.getElementById('bulletinPerRoleNotice').innerText = "Mode Propriétaire : accès complet aux bulletins périodiques.";
+            classSel.innerHTML = '<option value="">-- Choisir Classe --</option>' + (yData.classes || []).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+            document.querySelectorAll('#periodicActionButtonsArea .owner-action-btn').forEach(btn => btn.style.display = 'inline-block');
         } else {
-            document.getElementById('bulletinPerRoleNotice').innerHTML = `<i class="fa fa-chalkboard-teacher me-1"></i> Mode Enseignant : Accès limité à votre classe <b>${escapeHtml(teacher.classe)}</b> (Consultation et Impression uniquement).`;
-            document.getElementById('bulletinPerClassSelect').innerHTML = `<option value="${escapeHtml(teacher.classe)}">${escapeHtml(teacher.classe)}</option>`;
-            loadStudentsForPeriodicBulletin();
+            document.getElementById('bulletinPerRoleNotice').innerText = "Mode Enseignant : accès limité à votre classe (" + teacher.classe + ") — consultation et impression uniquement.";
+            classSel.innerHTML = `<option value="${escapeHtml(teacher.classe)}">${escapeHtml(teacher.classe)}</option>`;
+            document.querySelectorAll('#periodicActionButtonsArea .owner-action-btn').forEach(btn => btn.style.display = 'none');
         }
-        CommicoAlert("Authentification validée.");
+        loadStudentsForPeriodicBulletin();
     } else {
-        CommicoAlert("Code secret incorrect.");
+        CommicoAlert("Code d'accès invalide.");
     }
 }
 
@@ -4565,19 +4617,15 @@ function loadStudentsForPeriodicBulletin() {
     if(!s) return;
     const yData = getActiveYearData(s);
     const cls = document.getElementById('bulletinPerClassSelect').value;
-    const students = (yData.students || []).filter(st => st.classe === cls);
+    const students = (yData.students || []).filter(st => !cls || st.classe === cls);
     document.getElementById('bulletinPerStudentSelect').innerHTML = '<option value="">-- Choisir Élève --</option>' + students.map(st => `<option value="${escapeHtml(st.matricule)}">${escapeHtml(st.name)}</option>`).join('');
 }
 
 function askPeriodicBulletinType() {
-    const mat = document.getElementById('bulletinPerStudentSelect').value;
-    if(!mat) return;
-    CommicoPrompt("Entrez 1 pour Bulletin Périodique ou 2 pour Attestation Périodique :", function(typeChoice) {
-        renderPeriodicBulletin(typeChoice === '2' ? 'attestation' : 'bulletin');
-    });
+    renderPeriodicBulletin();
 }
 
-function renderPeriodicBulletin(docType = 'bulletin') {
+function renderPeriodicBulletin() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
@@ -4586,63 +4634,52 @@ function renderPeriodicBulletin(docType = 'bulletin') {
     const st = (yData.students || []).find(x => x.matricule === mat);
     if(!st) return;
 
-    const courses = yData.courses[st.classe] || [];
-    const notes = (yData.notes && yData.notes[mat]) ? yData.notes[mat] : {};
-    let totalMax = 0, totalPoints = 0;
+    const courses = (yData.courses && yData.courses[st.classe]) || [];
+    const stPer = (yData.periodicNotes && yData.periodicNotes[mat] && yData.periodicNotes[mat][period]) || {};
 
-    const rowsHtml = courses.map(c => {
-        const n = notes[c.name] || {};
-        const val = parseFloat(n[period] || 0);
-        totalMax += c.max;
-        totalPoints += val;
-        return `<tr><td>${escapeHtml(c.name)}</td><td>${c.max}</td><td><b>${val}</b></td></tr>`;
-    }).join('');
+    let rowsHtml = '';
+    let totalMax = 0;
+    let totalObt = 0;
 
-    const pct = totalMax > 0 ? ((totalPoints / totalMax) * 100).toFixed(1) : 0;
+    courses.forEach((c, idx) => {
+        const val = parseFloat(stPer[idx]) || 0;
+        const max = c.max || 10;
+        totalMax += max;
+        totalObt += val;
+        rowsHtml += `<tr><td>${escapeHtml(c.name)}</td><td>${max}</td><td><b>${val}</b></td></tr>`;
+    });
 
-    if(docType === 'attestation') {
-        document.getElementById('periodicBulletinPage').innerHTML = `
-            <div class="card p-4 border-info">
-                <div class="text-center mb-3">
-                    <h4 class="text-primary fw-bold">${escapeHtml(s.name)}</h4>
-                    <h5 class="fw-bold text-decoration-underline mt-2">ATTESTATION PÉRIODIQUE (${escapeHtml(period.toUpperCase())})</h5>
-                </div>
-                <p>La Madras <b>${escapeHtml(s.name)}</b> atteste que l'élève <b>${escapeHtml(st.name)}</b> (Matricule : <b>${escapeHtml(st.matricule)}</b>) a obtenu <b>${pct}%</b> à la période <b>${escapeHtml(period.toUpperCase())}</b> en classe de <b>${escapeHtml(st.classe)}</b>.</p>
-            </div>
-        `;
-    } else {
-        document.getElementById('periodicBulletinPage').innerHTML = `
-            <div class="card p-4 border-info">
-                <div class="text-center mb-3">
-                    <h4 class="text-primary fw-bold">${escapeHtml(s.name)}</h4>
-                    <h6 class="fw-bold">BULLETIN PÉRIODIQUE (${escapeHtml(period.toUpperCase())}) - ${escapeHtml(s.activeYear)}</h6>
-                    <p class="small mb-0">Élève : <b>${escapeHtml(st.name)}</b> | Classe : <b>${escapeHtml(st.classe)}</b></p>
-                </div>
-                <table class="table table-bordered table-sm">
-                    <thead><tr><th>Cours</th><th>Max</th><th>Points (${escapeHtml(period.toUpperCase())})</th></tr></thead>
-                    <tbody>${rowsHtml}</tbody>
-                </table>
-                <div class="text-end fw-bold mt-2">Pourcentage Période : <span class="text-primary fs-5">${pct}%</span></div>
-            </div>
-        `;
-    }
+    const pct = totalMax > 0 ? ((totalObt / totalMax) * 100).toFixed(2) : 0;
+
+    document.getElementById('periodicBulletinPage').innerHTML = `
+        <div class="border p-4 rounded bg-white">
+            <h5 class="text-center text-primary fw-bold">${escapeHtml(s.name)} - Bulletin Périodique</h5>
+            <p class="text-center small text-muted">Période : ${escapeHtml(period.toUpperCase())} | Année : ${escapeHtml(s.activeYear)}</p>
+            <hr>
+            <p><b>Élève :</b> ${escapeHtml(st.name)} | <b>Classe :</b> ${escapeHtml(st.classe)}</p>
+            <table class="table table-bordered table-sm">
+                <thead><tr><th>Matière</th><th>Max</th><th>Points</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+            <p class="fw-bold">Total Période : ${totalObt} / ${totalMax} (${pct}%)</p>
+        </div>
+    `;
 }
 
-// 11. TRÉSORERIE
+// TRÉSORERIE
 function verifyTreasurerAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const code = document.getElementById('treasurerSecretInput').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
-    const isTreasurer = (s.direction || []).some(d => d.treasurerCode && d.treasurerCode.toUpperCase() === code.toUpperCase()) || code.toUpperCase().startsWith("TRS-");
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
+    const isTreasurer = (s.direction || []).some(d => d.treasurerCode && d.treasurerCode.toUpperCase() === code.toUpperCase());
 
-    if(isOwner || isTreasurer) {
+    if(isOwner || isTreasurer || code.toUpperCase().startsWith("TRS-")) {
         document.getElementById('treasurerWorkspace').style.display = 'block';
         document.getElementById('treasurerAuthArea').style.display = 'none';
         updateCaissePersonSelect();
         renderCaisseCustomTable();
-        CommicoAlert("Accès Trésorerie validé.");
     } else {
         CommicoAlert("Accès refusé : Code Trésorier ou Code Directeur requis.");
     }
@@ -4651,18 +4688,14 @@ function verifyTreasurerAccess() {
 function updateCaissePersonSelect() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const catEl = document.getElementById('caisseCategorie');
-    const personSelect = document.getElementById('caissePersonSelect');
-    if(!s || !catEl || !personSelect) return;
+    const select = document.getElementById('caissePersonSelect');
+    if(!s || !catEl || !select) return;
     const yData = getActiveYearData(s);
-    const cat = catEl.value;
 
-    if(cat === 'Eleve') {
-        personSelect.innerHTML = '<option value="">-- Choisir un Élève --</option>' + (yData.students || []).map(st => `<option value="${escapeHtml(st.name)} (${escapeHtml(st.matricule)})">${escapeHtml(st.name)} - ${escapeHtml(st.classe)}</option>`).join('');
+    if(catEl.value === 'Eleve') {
+        select.innerHTML = '<option value="">-- Choisir Élève --</option>' + (yData.students || []).map(st => `<option value="${escapeHtml(st.name)}">${escapeHtml(st.name)} (${escapeHtml(st.classe)})</option>`).join('');
     } else {
-        let items = [];
-        (s.direction || []).forEach(d => items.push(`<option value="${escapeHtml(d.name)} (${escapeHtml(d.role)})">[Admin] ${escapeHtml(d.name)} - ${escapeHtml(d.role)}</option>`));
-        (yData.teachers || []).forEach(t => items.push(`<option value="${escapeHtml(t.name)} (Enseignant ${escapeHtml(t.classe)})">[Enseignant] ${escapeHtml(t.name)} - ${escapeHtml(t.classe)}</option>`));
-        personSelect.innerHTML = '<option value="">-- Choisir Enseignant ou Personnel --</option>' + items.join('');
+        select.innerHTML = '<option value="">-- Choisir Enseignant --</option>' + (yData.teachers || []).map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (${escapeHtml(t.classe)})</option>`).join('');
     }
 }
 
@@ -4672,27 +4705,23 @@ function handleSaveCaissePaymentCustom(e) {
     if(!s) return;
     const yData = getActiveYearData(s);
     const categorie = document.getElementById('caisseCategorie').value;
-    const personne = document.getElementById('caissePersonSelect').value;
+    const personName = document.getElementById('caissePersonSelect').value;
     const devise = document.getElementById('caisseDevise').value;
-    const montant = parseFloat(document.getElementById('caisseMontant').value);
+    const amount = parseFloat(document.getElementById('caisseMontant').value);
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('fr-FR');
     const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
     const dayStr = days[now.getDay()];
 
     if(!yData.caisse) yData.caisse = [];
-    yData.caisse.push({
-        id: 'CAISSE-' + Date.now(),
-        categorie, personne, devise, montant,
-        dateHeureJour: `${dateStr} à ${timeStr} (${dayStr})`
-    });
-
+    yData.caisse.push({ categorie, personName, devise, amount, dateStr, timeStr, dayStr });
     saveData();
     renderCaisseCustomTable();
+    renderStatistiques();
     clearCaisseForm();
-    CommicoAlert("Opération de trésorerie enregistrée !");
+    CommicoAlert("Opération enregistrée dans la trésorerie !");
 }
 
 function clearCaisseForm() {
@@ -4704,42 +4733,42 @@ function renderCaisseCustomTable() {
     const tbody = document.getElementById('caisseCustomTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.caisse || []).map((c, i) => `
+    tbody.innerHTML = (yData.caisse || []).map((c, idx) => `
         <tr>
-            <td><span class="badge ${c.categorie === 'Eleve' ? 'bg-primary' : 'bg-info text-dark'}">${escapeHtml(c.categorie === 'Eleve' ? 'Élève' : 'Enseignant / Admin')}</span></td>
-            <td><b>${escapeHtml(c.personne || c.motif || '-')}</b></td>
-            <td class="fw-bold">${escapeHtml(c.montant)} ${escapeHtml(c.devise || '$')}</td>
-            <td class="small text-muted">${escapeHtml(c.dateHeureJour || c.date || '-')}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCaisseItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td><span class="badge ${c.categorie === 'Eleve' ? 'bg-success' : 'bg-info'}">${escapeHtml(c.categorie === 'Eleve' ? 'Élève' : 'Enseignant')}</span></td>
+            <td><b>${escapeHtml(c.personName)}</b></td>
+            <td class="fw-bold">${escapeHtml(c.amount)} ${escapeHtml(c.devise)}</td>
+            <td class="small text-muted">${escapeHtml(c.dateStr)} à ${escapeHtml(c.timeStr)} (${escapeHtml(c.dayStr)})</td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCaisseItem(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
-    `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucune opération.</td></tr>';
+    `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucune opération de caisse.</td></tr>';
 }
 
-function deleteCaisseItem(index) {
+function deleteCaisseItem(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.caisse) {
-        yData.caisse.splice(index, 1);
+    if(yData.caisse && yData.caisse[idx]) {
+        yData.caisse.splice(idx, 1);
         saveData();
         renderCaisseCustomTable();
+        renderStatistiques();
     }
 }
 
-// 12. MOBILE MONEY
+// MOBILE MONEY
 function verifyMomoAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const code = document.getElementById('momoSecretInput').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
-    const isTreasurer = (s.direction || []).some(d => d.treasurerCode && d.treasurerCode.toUpperCase() === code.toUpperCase()) || code.toUpperCase().startsWith("TRS-");
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
+    const isTreasurer = (s.direction || []).some(d => d.treasurerCode && d.treasurerCode.toUpperCase() === code.toUpperCase());
 
-    if(isOwner || isTreasurer) {
+    if(isOwner || isTreasurer || code.toUpperCase().startsWith("TRS-")) {
         document.getElementById('momoWorkspace').style.display = 'block';
         document.getElementById('momoAuthArea').style.display = 'none';
         renderMomoTable();
-        CommicoAlert("Accès Mobile Money validé.");
     } else {
         CommicoAlert("Accès refusé : Code Trésorier ou Code Directeur requis.");
     }
@@ -4751,43 +4780,26 @@ function handleSimulateMobileMoney(e) {
     if(!s) return;
     const yData = getActiveYearData(s);
     const mat = document.getElementById('momoStudentSelect').value;
+    const st = (yData.students || []).find(x => x.matricule === mat);
+    const studentName = st ? st.name : mat;
     const op = document.getElementById('momoOperator').value;
     const phone = document.getElementById('momoPhone').value.trim();
     const amount = parseFloat(document.getElementById('momoAmount').value);
-    const st = (yData.students || []).find(x => x.matricule === mat);
-
-    if(!st) { CommicoAlert("Élève introuvable."); return; }
+    const date = new Date().toLocaleDateString('fr-FR');
 
     if(!yData.studentPayments) yData.studentPayments = [];
-    yData.studentPayments.push({
-        id: 'MOMO-' + Date.now(),
-        date: new Date().toLocaleDateString('fr-FR'),
-        student: st.name,
-        op, phone, amount,
-        status: 'Confirmé'
-    });
-
-    if(!yData.caisse) yData.caisse = [];
-    yData.caisse.push({
-        id: 'CAISSE-' + Date.now(),
-        categorie: 'Eleve',
-        personne: `${st.name} (${op})`,
-        devise: '$',
-        montant: amount,
-        dateHeureJour: `${new Date().toLocaleDateString('fr-FR')} (Mobile Money)`
-    });
-
+    yData.studentPayments.push({ date, studentName, op, phone, amount, status: 'Validé' });
     saveData();
     renderMomoTable();
     document.getElementById('formMobileMoney').reset();
-    CommicoAlert("Paiement Mobile Money enregistré et ajouté à la trésorerie !");
+    CommicoAlert("Paiement Mobile Money enregistré et validé !");
 }
 
 function deleteLastMomoItem() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.studentPayments && yData.studentPayments.length > 0) {
+    if(yData.studentPayments && yData.studentPayments.length) {
         yData.studentPayments.pop();
         saveData();
         renderMomoTable();
@@ -4800,53 +4812,57 @@ function renderMomoTable() {
     const tbody = document.getElementById('momoTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.studentPayments || []).map((p, i) => `
+    tbody.innerHTML = (yData.studentPayments || []).map((p, idx) => `
         <tr>
             <td>${escapeHtml(p.date)}</td>
-            <td>${escapeHtml(p.student)}</td>
-            <td>${escapeHtml(p.op)} (${escapeHtml(p.phone)})</td>
+            <td>${escapeHtml(p.studentName)}</td>
+            <td>${escapeHtml(p.op)}</td>
             <td class="fw-bold">${escapeHtml(p.amount)} $</td>
             <td><span class="badge bg-success">${escapeHtml(p.status)}</span></td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteMomoItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteMomoItem(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
-    `).join('') || '<tr><td colspan="6" class="text-center text-muted">Aucun paiement.</td></tr>';
+    `).join('') || '<tr><td colspan="6" class="text-center text-muted">Aucun paiement Mobile Money.</td></tr>';
 }
 
-function deleteMomoItem(index) {
+function deleteMomoItem(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.studentPayments) {
-        yData.studentPayments.splice(index, 1);
+    if(yData.studentPayments && yData.studentPayments[idx]) {
+        yData.studentPayments.splice(idx, 1);
         saveData();
         renderMomoTable();
     }
 }
 
-// 13. PRÉSENCES
-let currentPresenceIsOwner = false;
-let currentPresenceClass = "";
-
+// PRÉSENCES
 function verifyPresenceAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
     const code = document.getElementById('presenceSecretInput').value.trim();
-    let validOwnerCode = getOwnerSecretCode(s);
-    const isOwner = (code.toUpperCase() === validOwnerCode.toUpperCase());
+    const ownerCode = getOwnerSecretCode(s);
+    const isOwner = code && code.toUpperCase() === ownerCode.toUpperCase();
     const teacher = (yData.teachers || []).find(t => t.secretCode.toUpperCase() === code.toUpperCase());
 
     if(isOwner || teacher) {
-        currentPresenceIsOwner = isOwner;
-        currentPresenceClass = isOwner ? "Toutes" : teacher.classe;
-        authenticatedTeacher = isOwner ? null : teacher;
+        authenticatedTeacher = isOwner ? { name: "Directeur / Propriétaire", classe: "Toutes les Classes", isOwner: true } : teacher;
         document.getElementById('presenceWorkspace').style.display = 'block';
         document.getElementById('presenceAuthArea').style.display = 'none';
-        document.getElementById('presClassDisplay').value = currentPresenceClass;
+        document.getElementById('presClassDisplay').value = authenticatedTeacher.classe;
+        if(!isOwner) {
+            const clsStudents = (yData.students || []).filter(st => st.classe === teacher.classe);
+            document.getElementById('presStudentSelect').innerHTML = '<option value="">-- Choisir Élève --</option>' + clsStudents.map(st => `<option value="${escapeHtml(st.name)}">${escapeHtml(st.matricule)} - ${escapeHtml(st.name)}</option>`).join('');
+            const dailyClsSelect = document.getElementById('dailyAttendanceClassSelect');
+            if(dailyClsSelect) {
+                dailyClsSelect.innerHTML = `<option value="${escapeHtml(teacher.classe)}">${escapeHtml(teacher.classe)}</option>`;
+            }
+        }
+        initDailyAttendanceDefaults();
         renderPresenceCustomTable();
-        CommicoAlert("Accès Présences validé.");
+        renderDailyAttendanceSheet();
     } else {
-        CommicoAlert("Code secret incorrect.");
+        CommicoAlert("Accès refusé : Code Secret Enseignant ou Code Propriétaire requis.");
     }
 }
 
@@ -4855,26 +4871,20 @@ function handleSavePresenceCustom(e) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    const studentMat = document.getElementById('presStudentSelect').value;
-    const st = (yData.students || []).find(x => x.matricule === studentMat);
-    const studentName = st ? st.name : studentMat;
-    const classe = st ? st.classe : currentPresenceClass;
+    const stName = document.getElementById('presStudentSelect').value;
+    const stObj = (yData.students || []).find(x => x.name === stName);
+    const cls = stObj ? stObj.classe : (authenticatedTeacher ? authenticatedTeacher.classe : '');
     const statut = document.getElementById('presStatutEleve').value;
-    const controleur = document.getElementById('presNomControleur').value.trim();
+    const nom = document.getElementById('presNomControleur').value.trim();
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('fr-FR');
     const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
     const dayStr = days[now.getDay()];
 
     if(!yData.presenceStudents) yData.presenceStudents = [];
-    yData.presenceStudents.push({
-        id: 'PRES-' + Date.now(),
-        student: studentName, classe, statut,
-        date: dateStr, time: timeStr, day: dayStr, controleur
-    });
-
+    yData.presenceStudents.push({ studentName: stName, classe: cls, statut, dateStr, timeStr, dayStr, nom });
     saveData();
     renderPresenceCustomTable();
     document.getElementById('presNomControleur').value = '';
@@ -4885,7 +4895,7 @@ function deletePresenceItemActive() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.presenceStudents && yData.presenceStudents.length > 0) {
+    if(yData.presenceStudents && yData.presenceStudents.length) {
         yData.presenceStudents.pop();
         saveData();
         renderPresenceCustomTable();
@@ -4898,136 +4908,140 @@ function renderPresenceCustomTable() {
     const tbody = document.getElementById('presenceCustomTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.presenceStudents || []).map((p, i) => `
+    const list = (yData.presenceStudents || []).filter(p => !authenticatedTeacher || authenticatedTeacher.isOwner || p.classe === authenticatedTeacher.classe);
+    tbody.innerHTML = list.map((p, idx) => `
         <tr>
-            <td>${escapeHtml(p.student)}</td>
-            <td>${escapeHtml(p.classe || '-')}</td>
+            <td><b>${escapeHtml(p.studentName)}</b></td>
+            <td>${escapeHtml(p.classe || '')}</td>
             <td><span class="badge ${p.statut === 'Présent' ? 'bg-success' : (p.statut === 'Retard' ? 'bg-warning text-dark' : 'bg-danger')}">${escapeHtml(p.statut)}</span></td>
-            <td>${escapeHtml(p.date)}</td>
-            <td>${escapeHtml(p.time || '-')}</td>
-            <td>${escapeHtml(p.day || '-')}</td>
-            <td>${escapeHtml(p.controleur || '-')}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deletePresenceItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td>${escapeHtml(p.dateStr)}</td>
+            <td>${escapeHtml(p.timeStr)}</td>
+            <td>${escapeHtml(p.dayStr)}</td>
+            <td>${escapeHtml(p.nom)}</td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deletePresenceIndex(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
     `).join('') || '<tr><td colspan="8" class="text-center text-muted">Aucune présence enregistrée.</td></tr>';
 }
 
-function deletePresenceItem(index) {
+function deletePresenceIndex(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.presenceStudents) {
-        yData.presenceStudents.splice(index, 1);
+    if(yData.presenceStudents && yData.presenceStudents[idx]) {
+        yData.presenceStudents.splice(idx, 1);
         saveData();
         renderPresenceCustomTable();
     }
 }
 
 // LISTE DE PRÉSENCE JOURNALIÈRE PAR CLASSE
+function computeDayNameFromDate(dateIsoStr) {
+    if (!dateIsoStr) return '';
+    const parts = dateIsoStr.split('-');
+    if (parts.length !== 3) return '';
+    const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    if (isNaN(dt.getTime())) return '';
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    return days[dt.getDay()] || '';
+}
+
 function initDailyAttendanceDefaults() {
     const dateInput = document.getElementById('dailyAttendanceDate');
     const dayInput = document.getElementById('dailyAttendanceDay');
     const timeInput = document.getElementById('dailyAttendanceTime');
     if (!dateInput || !dayInput || !timeInput) return;
 
+    const now = new Date();
     if (!dateInput.value) {
-        const now = new Date();
         const yyyy = now.getFullYear();
         const mm = String(now.getMonth() + 1).padStart(2, '0');
         const dd = String(now.getDate()).padStart(2, '0');
         dateInput.value = `${yyyy}-${mm}-${dd}`;
     }
+    dayInput.value = computeDayNameFromDate(dateInput.value);
     if (!timeInput.value) {
-        const now = new Date();
         timeInput.value = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     }
-    updateDailyAttendanceDayFromDate();
-}
-
-function updateDailyAttendanceDayFromDate() {
-    const dateInput = document.getElementById('dailyAttendanceDate');
-    const dayInput = document.getElementById('dailyAttendanceDay');
-    if (!dateInput || !dayInput) return;
-    const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-    if (!dateInput.value) {
-        dayInput.value = "";
-        return;
-    }
-    const parts = dateInput.value.split('-');
-    if (parts.length === 3) {
-        const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        if (!isNaN(dt.getTime())) {
-            dayInput.value = days[dt.getDay()];
-        }
-    }
+    syncDailySignatureDisplay();
 }
 
 function updateDailyAttendanceDayAndLoad() {
-    updateDailyAttendanceDayFromDate();
+    const dateInput = document.getElementById('dailyAttendanceDate');
+    const dayInput = document.getElementById('dailyAttendanceDay');
+    if (dateInput && dayInput) {
+        dayInput.value = computeDayNameFromDate(dateInput.value);
+    }
     renderDailyAttendanceSheet();
 }
 
 function syncDailySignatureDisplay() {
     const sigInput = document.getElementById('dailyAttendanceTeacherSignature');
-    const nameDisp = document.getElementById('dailySignatureNameDisplay');
-    const boxDisp = document.getElementById('dailySignatureBox');
+    const nameSpan = document.getElementById('dailySignatureNameDisplay');
+    const sigBox = document.getElementById('dailySignatureBox');
     const val = sigInput ? sigInput.value.trim() : '';
-    if (nameDisp) nameDisp.innerText = val || '-';
-    if (boxDisp) boxDisp.innerText = val || '\u00A0';
+    if (nameSpan) nameSpan.innerText = val || '-';
+    if (sigBox) sigBox.innerHTML = val ? escapeHtml(val) : '&nbsp;';
 }
 
 function renderDailyAttendanceSheet() {
     const tbody = document.getElementById('dailyAttendanceTableBody');
-    if (!tbody || !activeSchoolId) return;
+    const classSel = document.getElementById('dailyAttendanceClassSelect');
+    if (!tbody || !classSel) return;
+
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if (!s) return;
-    initDailyAttendanceDefaults();
-
-    const yData = getActiveYearData(s);
-    if (!yData.dailyAttendanceSheets) yData.dailyAttendanceSheets = [];
-
-    const clsSelect = document.getElementById('dailyAttendanceClassSelect');
-    const selectedClass = clsSelect ? clsSelect.value : '';
-    const dateVal = document.getElementById('dailyAttendanceDate').value || '';
-    const dayVal = document.getElementById('dailyAttendanceDay').value || '';
-    const timeVal = document.getElementById('dailyAttendanceTime').value || '';
-
-    if (!selectedClass) {
+    if (!s) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Choisissez une classe pour afficher la liste de présence journalière.</td></tr>';
         return;
     }
 
-    const studentsInClass = (yData.students || []).filter(st => st.classe === selectedClass);
-    if (!studentsInClass.length) {
+    initDailyAttendanceDefaults();
+    const yData = getActiveYearData(s);
+    const cls = classSel.value;
+    const dateVal = document.getElementById('dailyAttendanceDate').value;
+    const dayVal = document.getElementById('dailyAttendanceDay').value || computeDayNameFromDate(dateVal);
+    const timeVal = document.getElementById('dailyAttendanceTime').value || '';
+
+    if (!cls) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Choisissez une classe pour afficher la liste de présence journalière.</td></tr>';
+        return;
+    }
+
+    const students = (yData.students || []).filter(st => st.classe === cls);
+    if (!students.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Aucun élève inscrit dans cette classe.</td></tr>';
         return;
     }
 
-    const existingSheet = yData.dailyAttendanceSheets.find(sh => sh.classe === selectedClass && sh.date === dateVal);
-    const statusesMap = (existingSheet && existingSheet.statuses) ? existingSheet.statuses : {};
-
-    if (existingSheet && existingSheet.teacherSignature) {
+    const existingSheet = (yData.dailyAttendanceSheets || []).find(sh => sh.classe === cls && sh.date === dateVal);
+    if (existingSheet && existingSheet.teacherSignature !== undefined) {
         const sigInput = document.getElementById('dailyAttendanceTeacherSignature');
-        if (sigInput && !sigInput.value) {
-            sigInput.value = existingSheet.teacherSignature;
+        if (sigInput && document.activeElement !== sigInput) {
+            sigInput.value = existingSheet.teacherSignature || '';
+            syncDailySignatureDisplay();
         }
     }
-    syncDailySignatureDisplay();
 
-    tbody.innerHTML = studentsInClass.map(st => {
-        const currentStat = statusesMap[st.matricule] || 'Présent';
+    tbody.innerHTML = students.map(st => {
+        const savedRow = existingSheet && Array.isArray(existingSheet.rows)
+            ? existingSheet.rows.find(r => r.matricule === st.matricule)
+            : null;
+        const statusVal = savedRow ? savedRow.status : 'Présent';
+        const rowDate = savedRow && savedRow.date ? savedRow.date : dateVal;
+        const rowDay = savedRow && savedRow.day ? savedRow.day : dayVal;
+        const rowTime = savedRow && savedRow.time ? savedRow.time : timeVal;
+
         return `
-            <tr>
+            <tr data-matricule="${escapeHtml(st.matricule)}" data-student-name="${escapeHtml(st.name)}">
                 <td><b>${escapeHtml(st.matricule)}</b></td>
                 <td>${escapeHtml(st.name)}</td>
-                <td>${escapeHtml(dateVal)}</td>
-                <td>${escapeHtml(dayVal)}</td>
-                <td>${escapeHtml(timeVal)}</td>
+                <td>${escapeHtml(rowDate)}</td>
+                <td>${escapeHtml(rowDay)}</td>
+                <td>${escapeHtml(rowTime)}</td>
                 <td>
-                    <select class="form-select form-select-sm daily-attendance-status-select" data-matricule="${escapeHtml(st.matricule)}">
-                        <option value="Présent" ${currentStat === 'Présent' ? 'selected' : ''}>Présent</option>
-                        <option value="Absent" ${currentStat === 'Absent' ? 'selected' : ''}>Absent</option>
-                        <option value="Retard" ${currentStat === 'Retard' ? 'selected' : ''}>Retard</option>
+                    <select class="form-select form-select-sm daily-status-select">
+                        <option value="Présent" ${statusVal === 'Présent' ? 'selected' : ''}>Présent(e)</option>
+                        <option value="Absent" ${statusVal === 'Absent' ? 'selected' : ''}>Absent(e)</option>
+                        <option value="Retard" ${statusVal === 'Retard' ? 'selected' : ''}>Retard</option>
                     </select>
                 </td>
             </tr>
@@ -5038,38 +5052,53 @@ function renderDailyAttendanceSheet() {
 function saveDailyAttendanceSheet() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if (!s) return;
-    const yData = getActiveYearData(s);
-    if (!yData.dailyAttendanceSheets) yData.dailyAttendanceSheets = [];
-
-    const selectedClass = document.getElementById('dailyAttendanceClassSelect').value;
+    const cls = document.getElementById('dailyAttendanceClassSelect').value;
     const dateVal = document.getElementById('dailyAttendanceDate').value;
-    const dayVal = document.getElementById('dailyAttendanceDay').value;
-    const timeVal = document.getElementById('dailyAttendanceTime').value;
-    const teacherSig = document.getElementById('dailyAttendanceTeacherSignature').value.trim();
+    const dayVal = document.getElementById('dailyAttendanceDay').value || computeDayNameFromDate(dateVal);
+    const timeVal = document.getElementById('dailyAttendanceTime').value.trim();
+    const sigVal = document.getElementById('dailyAttendanceTeacherSignature').value.trim();
 
-    if (!selectedClass) {
+    if (!cls) {
         CommicoAlert("Veuillez choisir une classe.");
         return;
     }
 
-    const statuses = {};
-    document.querySelectorAll('.daily-attendance-status-select').forEach(sel => {
-        const mat = sel.getAttribute('data-matricule');
-        if (mat) statuses[mat] = sel.value;
+    const rowEls = document.querySelectorAll('#dailyAttendanceTableBody tr[data-matricule]');
+    if (!rowEls.length) {
+        CommicoAlert("Aucun élève à enregistrer pour cette classe.");
+        return;
+    }
+
+    const rows = [];
+    rowEls.forEach(tr => {
+        const mat = tr.getAttribute('data-matricule');
+        const stName = tr.getAttribute('data-student-name');
+        const sel = tr.querySelector('.daily-status-select');
+        const status = sel ? sel.value : 'Présent';
+        rows.push({
+            matricule: mat,
+            studentName: stName,
+            date: dateVal,
+            day: dayVal,
+            time: timeVal,
+            status: status
+        });
     });
 
-    const idx = yData.dailyAttendanceSheets.findIndex(sh => sh.classe === selectedClass && sh.date === dateVal);
+    const yData = getActiveYearData(s);
+    if (!yData.dailyAttendanceSheets) yData.dailyAttendanceSheets = [];
+    const existingIdx = yData.dailyAttendanceSheets.findIndex(sh => sh.classe === cls && sh.date === dateVal);
     const sheetObj = {
-        classe: selectedClass,
+        classe: cls,
         date: dateVal,
         day: dayVal,
         time: timeVal,
-        teacherSignature: teacherSig,
-        statuses: statuses
+        teacherSignature: sigVal,
+        rows: rows
     };
 
-    if (idx !== -1) {
-        yData.dailyAttendanceSheets[idx] = sheetObj;
+    if (existingIdx !== -1) {
+        yData.dailyAttendanceSheets[existingIdx] = sheetObj;
     } else {
         yData.dailyAttendanceSheets.push(sheetObj);
     }
@@ -5082,55 +5111,56 @@ function saveDailyAttendanceSheet() {
 function deleteDailyAttendanceSheet() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if (!s) return;
+    const cls = document.getElementById('dailyAttendanceClassSelect').value;
+    const dateVal = document.getElementById('dailyAttendanceDate').value;
     const yData = getActiveYearData(s);
     if (!yData.dailyAttendanceSheets) return;
 
-    const selectedClass = document.getElementById('dailyAttendanceClassSelect').value;
-    const dateVal = document.getElementById('dailyAttendanceDate').value;
-    const idx = yData.dailyAttendanceSheets.findIndex(sh => sh.classe === selectedClass && sh.date === dateVal);
-
-    if (idx !== -1) {
-        yData.dailyAttendanceSheets.splice(idx, 1);
+    const beforeLen = yData.dailyAttendanceSheets.length;
+    yData.dailyAttendanceSheets = yData.dailyAttendanceSheets.filter(sh => !(sh.classe === cls && sh.date === dateVal));
+    if (yData.dailyAttendanceSheets.length < beforeLen) {
         saveData();
         renderDailyAttendanceSheet();
         CommicoAlert("Liste de présence journalière supprimée.");
     } else {
-        CommicoAlert("Aucune liste enregistrée pour cette date et cette classe.");
+        CommicoAlert("Aucune liste enregistrée pour cette classe à cette date.");
     }
 }
 
 function downloadDailyAttendanceSheet() {
-    const selectedClass = document.getElementById('dailyAttendanceClassSelect').value || 'Classe';
+    const cls = document.getElementById('dailyAttendanceClassSelect').value || 'Classe';
     const dateVal = document.getElementById('dailyAttendanceDate').value || '';
     const dayVal = document.getElementById('dailyAttendanceDay').value || '';
     const timeVal = document.getElementById('dailyAttendanceTime').value || '';
-    const teacherSig = document.getElementById('dailyAttendanceTeacherSignature').value.trim() || '-';
+    const sigVal = document.getElementById('dailyAttendanceTeacherSignature').value.trim() || '-';
 
-    let csv = '\uFEFFMat Élève;Nom Postnom Prénom;Date;Jour;Heure;Présence\n';
-    document.querySelectorAll('#dailyAttendanceTableBody tr').forEach(tr => {
-        const tds = tr.querySelectorAll('td');
-        if (tds.length >= 6) {
-            const mat = tds[0].innerText.trim();
-            const nom = tds[1].innerText.trim();
-            const sel = tds[5].querySelector('select');
-            const pres = sel ? sel.value : tds[5].innerText.trim();
-            csv += `"${mat}";"${nom}";"${dateVal}";"${dayVal}";"${timeVal}";"${pres}"\n`;
-        }
+    const rowEls = document.querySelectorAll('#dailyAttendanceTableBody tr[data-matricule]');
+    let lines = [
+        `LISTE DE PRESENCE JOURNALIERE - ${cls}`,
+        `Date : ${dateVal} | Jour : ${dayVal} | Heure : ${timeVal}`,
+        `Enseignant : ${sigVal}`,
+        `--------------------------------------------------`
+    ];
+    rowEls.forEach(tr => {
+        const mat = tr.getAttribute('data-matricule');
+        const stName = tr.getAttribute('data-student-name');
+        const sel = tr.querySelector('.daily-status-select');
+        const status = sel ? sel.value : 'Présent';
+        lines.push(`${mat} | ${stName} | ${status}`);
     });
-    csv += `\n"Enseignant / Signature :";"${teacherSig}"\n`;
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Presence_Journaliere_${selectedClass}_${dateVal || 'liste'}.csv`;
+    a.download = `Presence_${cls.replace(/\s+/g, '_')}_${dateVal}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 }
 
-// 14. DISCIPLINE
+// DISCIPLINE
 function verifyDisciplineAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
@@ -5143,32 +5173,30 @@ function verifyDisciplineAccess() {
         document.getElementById('disciplineWorkspace').style.display = 'block';
         document.getElementById('disciplineAuthArea').style.display = 'none';
         document.getElementById('discClassDisplay').value = teacher.classe;
+        const clsStudents = (yData.students || []).filter(st => st.classe === teacher.classe);
+        document.getElementById('discStudentSelect').innerHTML = '<option value="">-- Choisir Élève --</option>' + clsStudents.map(st => `<option value="${escapeHtml(st.name)}">${escapeHtml(st.matricule)} - ${escapeHtml(st.name)}</option>`).join('');
         renderDisciplineTable();
-        CommicoAlert("Accès Discipline validé.");
     } else {
-        CommicoAlert("Accès refusé : Code Secret Enseignant requis.");
+        CommicoAlert("Accès refusé : Seul le Code Secret Enseignant peut ouvrir cette section.");
     }
 }
 
 function handleSaveDiscipline(e) {
     e.preventDefault();
-    if(!authenticatedTeacher) { CommicoAlert("Authentification enseignant requise."); return; }
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
+    if(!s || !authenticatedTeacher) return;
     const yData = getActiveYearData(s);
-    const studentMat = document.getElementById('discStudentSelect').value;
-    const st = (yData.students || []).find(x => x.matricule === studentMat);
-    const studentName = st ? st.name : studentMat;
-    const classe = authenticatedTeacher.classe;
+    const cls = authenticatedTeacher.classe;
+    const studentName = document.getElementById('discStudentSelect').value;
     const obs = document.getElementById('discobs').value.trim();
     const duree = document.getElementById('discDuree').value.trim();
 
     if(!yData.discipline) yData.discipline = [];
-    yData.discipline.push({ id: 'DISC-' + Date.now(), student: studentName, classe, obs, duree });
+    yData.discipline.push({ classe: cls, studentName, obs, duree });
     saveData();
     renderDisciplineTable();
     document.getElementById('formDiscipline').reset();
-    document.getElementById('discClassDisplay').value = classe;
+    document.getElementById('discClassDisplay').value = cls;
     CommicoAlert("Sanction / Observation enregistrée !");
 }
 
@@ -5177,29 +5205,30 @@ function renderDisciplineTable() {
     const tbody = document.getElementById('disciplineTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.discipline || []).map((d, i) => `
+    const list = (yData.discipline || []).filter(d => !authenticatedTeacher || d.classe === authenticatedTeacher.classe);
+    tbody.innerHTML = list.map((d, idx) => `
         <tr>
-            <td>${escapeHtml(d.classe || '-')}</td>
-            <td>${escapeHtml(d.student)}</td>
+            <td>${escapeHtml(d.classe)}</td>
+            <td><b>${escapeHtml(d.studentName)}</b></td>
             <td>${escapeHtml(d.obs)}</td>
             <td>${escapeHtml(d.duree)}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteDisciplineItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteDiscipline(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
-    `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucune observation.</td></tr>';
+    `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucune sanction enregistrée.</td></tr>';
 }
 
-function deleteDisciplineItem(index) {
+function deleteDiscipline(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.discipline) {
-        yData.discipline.splice(index, 1);
+    if(yData.discipline && yData.discipline[idx]) {
+        yData.discipline.splice(idx, 1);
         saveData();
         renderDisciplineTable();
     }
 }
 
-// 15. COMMUNICATION
+// COMMUNICATION
 function verifyCommAccess() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
@@ -5209,7 +5238,6 @@ function verifyCommAccess() {
         document.getElementById('commWorkspace').style.display = 'block';
         document.getElementById('commAuthArea').style.display = 'none';
         renderCommTable();
-        CommicoAlert("Accès Communication Directeur validé.");
     } else {
         CommicoAlert("Code secret directeur incorrect.");
     }
@@ -5219,102 +5247,112 @@ function handleSaveCommunication() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const msg = document.getElementById('announcementText').value.trim();
-    const files = document.getElementById('commImageInput').files;
-    if(!msg && (!files || !files.length)) { CommicoAlert("Veuillez saisir une annonce ou choisir un fichier."); return; }
+    const fileInput = document.getElementById('commImageInput');
+    if(!msg) { CommicoAlert("Veuillez saisir un message."); return; }
 
-    let attachments = [];
-    let pending = files ? files.length : 0;
+    const files = fileInput && fileInput.files ? Array.from(fileInput.files) : [];
+    const attachments = [];
+    const images = [];
 
-    function finalizeComm() {
-        if(!s.communications) s.communications = [];
-        const imagesOnly = attachments.filter(a => isPdfOrImageUrl(a.url, a.type) === 'image').map(a => a.url);
-        s.communications.push({
-            id: 'COMM-' + Date.now(),
-            date: new Date().toLocaleDateString('fr-FR') + ' ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-            timestamp: Date.now(),
-            message: msg,
-            attachments: attachments,
-            images: imagesOnly
-        });
-        saveData();
-        renderCommTable();
-        renderPortalAnnouncements();
-        document.getElementById('announcementText').value = '';
-        document.getElementById('commImageInput').value = '';
-        CommicoAlert("Annonce publiée avec succès sur le Portail COMICO (Valable 72h) !");
+    if(!files.length) {
+        finalizeCommunicationSave(s, msg, images, attachments);
+        return;
     }
 
-    if(pending === 0) {
-        finalizeComm();
-    } else {
-        Array.from(files).forEach(f => {
-            readFileAsDataUrl(f, function(res) {
-                if (res.dataUrl || res.mediaKey) {
-                    attachments.push({ url: res.dataUrl, name: res.fileName, type: res.fileType, mediaKey: res.mediaKey });
+    let doneCount = 0;
+    files.forEach(file => {
+        readFileAsDataUrl(file, function(res) {
+            if(res && res.dataUrl) {
+                attachments.push({ url: res.dataUrl, name: res.fileName || file.name, type: res.fileType || file.type || '', mediaKey: res.mediaKey || '' });
+                if((res.fileType || file.type || '').startsWith('image/') || res.dataUrl.startsWith('data:image')) {
+                    images.push(res.dataUrl);
                 }
-                pending--;
-                if(pending === 0) finalizeComm();
-            }, 'communications');
-        });
-    }
+            }
+            doneCount++;
+            if(doneCount === files.length) {
+                finalizeCommunicationSave(s, msg, images, attachments);
+            }
+        }, 'communications');
+    });
+}
+
+function finalizeCommunicationSave(s, msg, images, attachments) {
+    if(!s.communications) s.communications = [];
+    s.communications.push({
+        message: msg,
+        date: new Date().toLocaleString('fr-FR'),
+        timestamp: Date.now(),
+        images: images,
+        attachments: attachments
+    });
+    saveData();
+    document.getElementById('announcementText').value = '';
+    document.getElementById('commImageInput').value = '';
+    renderCommTable();
+    renderPortalAnnouncements();
+    CommicoAlert("Annonce enregistrée et publiée sur le portail (valable 72h) !");
 }
 
 function renderCommTable() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const tbody = document.getElementById('commTableBody');
     if(!tbody || !s) return;
-    tbody.innerHTML = (s.communications || []).map((c, i) => {
-        const atts = c.attachments && c.attachments.length ? c.attachments : (c.images || []).map(u => ({ url: u, name: 'Image', type: 'image/jpeg' }));
+    const nowTime = Date.now();
+    const activeComms = (s.communications || []).filter(c => (nowTime - (c.timestamp || nowTime)) <= (72 * 3600 * 1000));
+    tbody.innerHTML = activeComms.map((c, idx) => {
+        const atts = Array.isArray(c.attachments) && c.attachments.length
+            ? c.attachments
+            : (Array.isArray(c.images) ? c.images.map((im, i) => ({ url: im, name: `Image_${i+1}.jpg`, type: 'image/jpeg', mediaKey: '' })) : []);
+        const mediaHtml = atts.length ? atts.map(att => {
+            const srcUrl = resolveMediaSafe(att.url, att.mediaKey);
+            if (!srcUrl && att.mediaKey) {
+                const imgId = 'tbl_comm_img_' + att.mediaKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+                resolveMediaAsync('', att.mediaKey).then(function(resolved) {
+                    const el = document.getElementById(imgId);
+                    if (el && resolved) {
+                        att.url = resolved;
+                        el.src = resolved;
+                        el.style.display = 'inline-block';
+                    }
+                });
+                return `<img id="${imgId}" src="" style="display:none; max-height:110px; width:auto; object-fit:contain; cursor:pointer;" class="border rounded me-1" onclick="viewDocumentModal('', '${escapeJsAttr(att.name || 'Document')}', 'image/*', '${escapeJsAttr(att.mediaKey || '')}')">`;
+            }
+            if (!srcUrl) return `<span class="badge bg-secondary">${escapeHtml(att.name || 'Fichier')}</span>`;
+            const kind = isPdfOrImageUrl(srcUrl, att.type);
+            if (kind === 'pdf') {
+                return `<button type="button" class="btn btn-sm btn-outline-danger fw-bold no-print me-1" onclick="viewDocumentModal('${escapeJsAttr(srcUrl)}', '${escapeJsAttr(att.name || 'PDF')}', 'application/pdf', '${escapeJsAttr(att.mediaKey || '')}')"><i class="fa fa-file-pdf me-1"></i> ${escapeHtml(att.name || 'Voir PDF')}</button>`;
+            }
+            if (kind === 'video') {
+                return `<button type="button" class="btn btn-sm btn-outline-primary fw-bold no-print me-1" onclick="viewDocumentModal('${escapeJsAttr(srcUrl)}', '${escapeJsAttr(att.name || 'Vidéo')}', 'video/*', '${escapeJsAttr(att.mediaKey || '')}')"><i class="fa fa-video me-1"></i> ${escapeHtml(att.name || 'Voir Vidéo')}</button>`;
+            }
+            return `<img src="${srcUrl}" style="max-height:110px; width:auto; object-fit:contain; cursor:pointer;" class="border rounded me-1" onclick="viewDocumentModal('${escapeJsAttr(srcUrl)}', '${escapeJsAttr(att.name || 'Image')}', 'image/*', '${escapeJsAttr(att.mediaKey || '')}')">`;
+        }).join('') : '-';
+
         return `
             <tr>
                 <td class="small text-muted">${escapeHtml(c.date)}</td>
-                <td class="fw-bold">${escapeHtml(c.message)}</td>
-                <td>${atts.map(att => {
-                    const srcUrl = resolveMediaSafe(att.url, att.mediaKey);
-                    if (!srcUrl && att.mediaKey) {
-                        const imgId = 'tab_comm_img_' + att.mediaKey.replace(/[^a-zA-Z0-9_-]/g, '_');
-                        resolveMediaAsync('', att.mediaKey).then(function(resolved) {
-                            const el = document.getElementById(imgId);
-                            if (el && resolved) {
-                                att.url = resolved;
-                                el.src = resolved;
-                                el.style.display = 'inline-block';
-                            }
-                        });
-                        return `<img id="${imgId}" src="" style="display:none; max-height:140px; width:auto; border-radius:4px; object-fit:contain;" class="border me-1">`;
-                    }
-                    if (!srcUrl) return '';
-                    const kind = isPdfOrImageUrl(srcUrl, att.type);
-                    if (kind === 'pdf') {
-                        return `<button type="button" class="btn btn-xs btn-outline-danger btn-sm me-1" onclick="viewDocumentModal('${escapeJsAttr(srcUrl)}', '${escapeJsAttr(att.name || 'PDF')}', 'application/pdf', '${escapeJsAttr(att.mediaKey || '')}')"><i class="fa fa-file-pdf"></i> ${escapeHtml(att.name || 'PDF')}</button>`;
-                    }
-                    if (kind === 'video') {
-                        return `<video src="${srcUrl}" controls style="max-height:140px; width:auto; border-radius:4px; background:#000;" class="border me-1"></video>`;
-                    }
-                    return `<img src="${srcUrl}" style="max-height:140px; width:auto; border-radius:4px; object-fit:contain;" class="border me-1">`;
-                }).join('')}</td>
-                <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCommItem(${i})"><i class="fa fa-trash"></i></button></td>
+                <td>${escapeHtml(c.message)}</td>
+                <td>${mediaHtml}</td>
+                <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteComm(${idx})"><i class="fa fa-trash"></i></button></td>
             </tr>
         `;
-    }).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucune communication.</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucune annonce active.</td></tr>';
 }
 
-function deleteCommItem(index) {
+function deleteComm(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(s && s.communications) {
-        s.communications.splice(index, 1);
+        s.communications.splice(idx, 1);
         saveData();
         renderCommTable();
         renderPortalAnnouncements();
     }
 }
 
-// 16. DEMANDES REÇUES & SUIVI CANDIDATURE
+// DEMANDES EMPLOI & SUIVI DE CANDIDATURE
 function openJobApplicationSection() {
-    const select = document.getElementById('jobSchoolSelect');
-    if(select) {
-        select.innerHTML = '<option value="">-- Choisir une Madras --</option>' + (appData.schools || []).map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.province)})</option>`).join('');
-    }
+    const sel = document.getElementById('jobSchoolSelect');
+    sel.innerHTML = '<option value="">-- Choisir une Madras --</option>' + (appData.schools || []).map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.province)})</option>`).join('');
     document.getElementById('candidateResponseDisplayArea').style.display = 'none';
     showSection('view-job-application');
 }
@@ -5324,34 +5362,33 @@ function handleSendJobApplication(e) {
     const schoolId = document.getElementById('jobSchoolSelect').value;
     const applicant = document.getElementById('jobApplicantName').value.trim();
     const role = document.getElementById('jobRole').value.trim();
-
-    if(!schoolId || !applicant || !role) { CommicoAlert("Veuillez remplir tous les champs."); return; }
-
-    const s = appData.schools.find(x => x.id === schoolId);
-    if(!s) return;
-
     const trackingCode = 'CND-' + Math.floor(1000 + Math.random() * 9000);
-    const jobObj = {
+
+    const school = (appData.schools || []).find(s => s.id === schoolId);
+    const jobRecord = {
         id: 'JOB-' + Date.now(),
-        schoolId: schoolId,
-        schoolName: s.name,
-        applicant: applicant,
-        role: role,
-        trackingCode: trackingCode,
+        schoolId,
+        schoolName: school ? school.name : schoolId,
+        applicant,
+        role,
+        trackingCode,
         reply: '',
-        repliedAt: ''
+        replyDate: '',
+        date: new Date().toLocaleDateString('fr-FR')
     };
 
     if(!appData.jobApplications) appData.jobApplications = [];
-    appData.jobApplications.push(jobObj);
-    if(!s.jobApplications) s.jobApplications = [];
-    s.jobApplications.push(jobObj);
+    appData.jobApplications.push(jobRecord);
+    if(school) {
+        if(!school.jobApplications) school.jobApplications = [];
+        school.jobApplications.push(jobRecord);
+    }
 
     saveData();
-    e.target.reset();
     currentCreatedCandidateCode = trackingCode;
     document.getElementById('modalCandidateCodeDisplay').innerText = trackingCode;
     document.getElementById('candidateCodeModal').style.display = 'flex';
+    e.target.reset();
 }
 
 function copyCandidateTrackingCode() {
@@ -5365,149 +5402,171 @@ function closeCandidateCodeModal() {
     document.getElementById('candidateCodeModal').style.display = 'none';
 }
 
-function renderSchoolJobsTable() {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    const tbody = document.getElementById('schoolJobsTableBody');
-    if(!tbody || !s) return;
-
-    const jobs = (appData.jobApplications || []).filter(j => j.schoolId === s.id);
-    tbody.innerHTML = jobs.map((j, idx) => `
-        <tr>
-            <td><b>${escapeHtml(j.applicant)}</b></td>
-            <td>${escapeHtml(j.role)}</td>
-            <td>
-                <div><code>${escapeHtml(j.trackingCode || '-')}</code></div>
-                ${j.reply ? `<div class="small text-success mt-1"><b>Réponse envoyée (${escapeHtml(j.repliedAt || '')}) :</b> ${escapeHtml(j.reply)}</div>` : '<span class="badge bg-secondary">En attente de réponse</span>'}
-            </td>
-            <td class="no-print">
-                <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="openJobReplyEditor('${escapeJsAttr(j.id)}', ${idx})"><i class="fa fa-reply me-1"></i> Répondre</button>
-            </td>
-        </tr>
-    `).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucune demande reçue.</td></tr>';
+function getAllJobApplicationsMerged() {
+    const merged = [];
+    const seen = new Set();
+    (appData.schools || []).forEach(sc => {
+        (sc.jobApplications || []).forEach(j => {
+            const key = `${j.id || ''}|${j.trackingCode || ''}|${j.applicant || ''}|${j.role || ''}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                merged.push(Object.assign({ schoolId: sc.id, schoolName: sc.name }, j));
+            } else {
+                const idx = merged.findIndex(x => `${x.id || ''}|${x.trackingCode || ''}|${x.applicant || ''}|${x.role || ''}` === key);
+                if (idx !== -1 && j.reply) {
+                    merged[idx] = Object.assign({}, merged[idx], j);
+                }
+            }
+        });
+    });
+    (appData.jobApplications || []).forEach(j => {
+        const key = `${j.id || ''}|${j.trackingCode || ''}|${j.applicant || ''}|${j.role || ''}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(j);
+        } else {
+            const idx = merged.findIndex(x => `${x.id || ''}|${x.trackingCode || ''}|${x.applicant || ''}|${x.role || ''}` === key);
+            if (idx !== -1 && j.reply) {
+                merged[idx] = Object.assign({}, merged[idx], j);
+            }
+        }
+    });
+    return merged;
 }
 
-function openJobReplyEditor(jobId, fallbackIdx) {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if (!s) return;
-    const jobs = (appData.jobApplications || []).filter(j => j.schoolId === s.id);
-    const job = jobs.find(x => x.id === jobId) || jobs[fallbackIdx];
-    if (!job) { CommicoAlert("Candidature introuvable."); return; }
+function openCandidateResponseSection() {
+    const codeInput = document.getElementById('candidateTrackingCodeInput').value.trim().toUpperCase();
+    const displayArea = document.getElementById('candidateResponseDisplayArea');
+    if(!codeInput) {
+        CommicoAlert("Veuillez saisir votre Code Secret de Suivi (Ex: CND-1234).");
+        return;
+    }
 
-    selectedJobIndexForReply = job.id;
-    document.getElementById('selectedJobSummary').innerHTML = `<b>Candidat :</b> ${escapeHtml(job.applicant)} | <b>Poste :</b> ${escapeHtml(job.role)} | <b>Code Suivi :</b> <code>${escapeHtml(job.trackingCode)}</code>`;
-    document.getElementById('jobOwnerReplyText').value = job.reply || '';
+    const foundJob = getAllJobApplicationsMerged().find(j => j.trackingCode && j.trackingCode.toUpperCase() === codeInput);
+
+    displayArea.style.display = 'block';
+    if(!foundJob) {
+        displayArea.innerHTML = `<div class="alert alert-danger small mb-0">Aucune candidature trouvée avec le code <b>${escapeHtml(codeInput)}</b>.</div>`;
+        return;
+    }
+
+    const replyHtml = foundJob.reply
+        ? `<div class="alert alert-success mt-2 mb-0">
+               <div class="fw-bold"><i class="fa fa-check-circle me-1"></i> Réponse du Propriétaire (${escapeHtml(foundJob.replyDate || '')}) :</div>
+               <div class="mt-1">${escapeHtml(foundJob.reply)}</div>
+           </div>`
+        : `<div class="alert alert-warning mt-2 mb-0 small"><i class="fa fa-clock me-1"></i> Le propriétaire de la Madras n'a pas encore envoyé de réponse pour cette candidature.</div>`;
+
+    displayArea.innerHTML = `
+        <div class="card p-3 bg-light border">
+            <div><b>Madras :</b> ${escapeHtml(foundJob.schoolName || foundJob.schoolId)}</div>
+            <div><b>Candidat :</b> ${escapeHtml(foundJob.applicant)}</div>
+            <div><b>Poste sollicité :</b> ${escapeHtml(foundJob.role)}</div>
+            <div><b>Date d'envoi :</b> ${escapeHtml(foundJob.date || '-')}</div>
+            <div><b>Code Secret :</b> <code>${escapeHtml(foundJob.trackingCode)}</code></div>
+            ${replyHtml}
+        </div>
+    `;
+}
+
+function renderSchoolJobsTable() {
+    const tbody = document.getElementById('schoolJobsTableBody');
+    if(!tbody) return;
+    const jobs = getAllJobApplicationsMerged().filter(j => !activeSchoolId || j.schoolId === activeSchoolId);
+    tbody.innerHTML = jobs.map((j, idx) => {
+        const replyBadge = j.reply
+            ? `<div class="text-success small mt-1"><b>Réponse envoyée :</b> ${escapeHtml(j.reply)}</div>`
+            : `<div class="text-muted small mt-1">En attente de réponse</div>`;
+        return `
+            <tr>
+                <td><b>${escapeHtml(j.applicant)}</b><br><small class="text-muted">${escapeHtml(j.date || '')}</small></td>
+                <td>${escapeHtml(j.role)}</td>
+                <td>
+                    <div><b>Code :</b> <code>${escapeHtml(j.trackingCode || '-')}</code></div>
+                    ${replyBadge}
+                </td>
+                <td class="no-print">
+                    <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="openJobReplyEditorById('${escapeJsAttr(j.id || '')}', '${escapeJsAttr(j.trackingCode || '')}', ${idx})"><i class="fa fa-reply me-1"></i> Répondre</button>
+                </td>
+            </tr>
+        `;
+    }).join('') || '<tr><td colspan="4" class="text-center text-muted">Aucune demande reçue.</td></tr>';
+}
+
+function openJobReplyEditorById(jobId, trackingCode, fallbackIdx) {
+    const allJobs = getAllJobApplicationsMerged();
+    const matchIdx = allJobs.findIndex(j => (jobId && j.id === jobId) || (trackingCode && j.trackingCode === trackingCode));
+    const idxToUse = matchIdx !== -1 ? matchIdx : fallbackIdx;
+    const j = allJobs[idxToUse];
+    if(!j) return;
+    selectedJobIndexForReply = idxToUse;
+    document.getElementById('selectedJobSummary').innerHTML = `<b>Candidat :</b> ${escapeHtml(j.applicant)} | <b>Poste :</b> ${escapeHtml(j.role)} | <b>Code :</b> <code>${escapeHtml(j.trackingCode || '-')}</code>`;
+    document.getElementById('jobOwnerReplyText').value = j.reply || '';
     document.getElementById('jobReplyEditorBox').style.display = 'block';
 }
 
 function closeJobReplyEditor() {
     selectedJobIndexForReply = null;
-    const box = document.getElementById('jobReplyEditorBox');
-    if (box) box.style.display = 'none';
-    const txt = document.getElementById('jobOwnerReplyText');
-    if (txt) txt.value = '';
+    document.getElementById('jobReplyEditorBox').style.display = 'none';
+    document.getElementById('jobOwnerReplyText').value = '';
 }
 
 function sendJobOwnerReply() {
-    if (!selectedJobIndexForReply) { CommicoAlert("Veuillez d'abord sélectionner une candidature."); return; }
+    const allJobs = getAllJobApplicationsMerged();
+    if(selectedJobIndexForReply === null || !allJobs[selectedJobIndexForReply]) return;
     const replyText = document.getElementById('jobOwnerReplyText').value.trim();
-    if (!replyText) { CommicoAlert("Veuillez écrire votre réponse ou message."); return; }
-
-    const nowStr = new Date().toLocaleDateString('fr-FR') + ' à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    let updated = false;
-
-    (appData.jobApplications || []).forEach(j => {
-        if (j.id === selectedJobIndexForReply) {
-            j.reply = replyText;
-            j.repliedAt = nowStr;
-            updated = true;
-        }
-    });
-
-    (appData.schools || []).forEach(sc => {
-        if (Array.isArray(sc.jobApplications)) {
-            sc.jobApplications.forEach(j => {
-                if (j.id === selectedJobIndexForReply) {
-                    j.reply = replyText;
-                    j.repliedAt = nowStr;
-                    updated = true;
-                }
-            });
-        }
-    });
-
-    if (updated) {
-        saveData();
-        renderSchoolJobsTable();
-        closeJobReplyEditor();
-        CommicoAlert("Réponse envoyée avec succès ! Le candidat peut la lire avec son Code Secret de Suivi.");
-    }
-}
-
-function openCandidateResponseSection() {
-    const codeInput = document.getElementById('candidateTrackingCodeInput');
-    const area = document.getElementById('candidateResponseDisplayArea');
-    if (!codeInput || !area) return;
-
-    const code = codeInput.value.trim().toUpperCase();
-    if (!code) { CommicoAlert("Veuillez saisir votre Code Secret de Suivi."); return; }
-
-    let foundJob = (appData.jobApplications || []).find(j => j.trackingCode && j.trackingCode.toUpperCase() === code);
-    if (!foundJob) {
-        for (const sc of (appData.schools || [])) {
-            if (Array.isArray(sc.jobApplications)) {
-                const match = sc.jobApplications.find(j => j.trackingCode && j.trackingCode.toUpperCase() === code);
-                if (match) { foundJob = match; break; }
-            }
-        }
-    }
-
-    area.style.display = 'block';
-    if (!foundJob) {
-        area.innerHTML = `<div class="alert alert-danger mb-0"><i class="fa fa-times-circle me-1"></i> Aucune candidature trouvée avec le code <b>${escapeHtml(code)}</b>.</div>`;
+    if(!replyText) {
+        CommicoAlert("Veuillez écrire une réponse avant d'envoyer.");
         return;
     }
+    const targetJob = allJobs[selectedJobIndexForReply];
+    const replyDate = new Date().toLocaleString('fr-FR');
 
-    area.innerHTML = `
-        <div class="card border-success bg-light p-3">
-            <h6 class="fw-bold text-primary mb-2"><i class="fa fa-user-check me-1"></i> Dossier de Candidature — ${escapeHtml(foundJob.applicant)}</h6>
-            <div class="small mb-2">
-                <b>Madras / Établissement :</b> ${escapeHtml(foundJob.schoolName || '-')} <br>
-                <b>Poste sollicité :</b> ${escapeHtml(foundJob.role)} <br>
-                <b>Code de suivi :</b> <code>${escapeHtml(foundJob.trackingCode)}</code>
-            </div>
-            <hr class="my-2">
-            ${foundJob.reply
-                ? `<div class="alert alert-success mb-0">
-                    <div class="fw-bold mb-1"><i class="fa fa-comment-dots me-1"></i> Réponse du Propriétaire (${escapeHtml(foundJob.repliedAt || '')}) :</div>
-                    <div>${escapeHtml(foundJob.reply)}</div>
-                   </div>`
-                : `<div class="alert alert-warning mb-0"><i class="fa fa-hourglass-half me-1"></i> Le propriétaire de la Madras n'a pas encore envoyé de réponse à votre candidature.</div>`
+    (appData.jobApplications || []).forEach(j => {
+        if ((targetJob.id && j.id === targetJob.id) || (targetJob.trackingCode && j.trackingCode === targetJob.trackingCode)) {
+            j.reply = replyText;
+            j.replyDate = replyDate;
+        }
+    });
+    (appData.schools || []).forEach(sc => {
+        (sc.jobApplications || []).forEach(j => {
+            if ((targetJob.id && j.id === targetJob.id) || (targetJob.trackingCode && j.trackingCode === targetJob.trackingCode)) {
+                j.reply = replyText;
+                j.replyDate = replyDate;
             }
-        </div>
-    `;
+        });
+    });
+
+    saveData();
+    renderSchoolJobsTable();
+    closeJobReplyEditor();
+    CommicoAlert("Réponse envoyée au candidat avec succès !");
 }
 
-// 17. ARMOIRIES & DEVISE
+// EMBLÈMES
 function handleSaveArmoiries(e) {
     e.preventDefault();
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
-    const devise = document.getElementById('schoolDeviseInput').value.trim();
     const fileInput = document.getElementById('schoolArmoiriesFile');
-    const file = fileInput.files[0];
+    const devise = document.getElementById('schoolDeviseInput').value.trim();
 
-    s.devise = devise;
+    if (devise) {
+        s.devise = devise;
+    }
 
-    if(file) {
-        readFileAsDataUrl(file, function(res) {
-            if (res.dataUrl || res.mediaKey) {
+    if(fileInput.files && fileInput.files[0]) {
+        const f = fileInput.files[0];
+        readFileAsDataUrl(f, function(res) {
+            if(res && res.dataUrl) {
                 s.armoiries = res.dataUrl;
-                s.armoiriesType = res.fileType;
-                s.armoiriesName = res.fileName;
-                s.armoiriesKey = res.mediaKey;
+                s.armoiriesType = res.fileType || f.type || '';
+                s.armoiriesName = res.fileName || f.name || 'Embleme';
+                s.armoiriesKey = res.mediaKey || '';
             }
             saveData();
             renderArmoiriesDisplay();
+            fileInput.value = '';
             CommicoAlert("Emblème et devise enregistrés !");
         }, 'armoiries');
     } else {
@@ -5519,89 +5578,100 @@ function handleSaveArmoiries(e) {
 
 function deleteArmoiries() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
-    s.armoiries = '';
-    s.armoiriesType = '';
-    s.armoiriesName = '';
-    s.armoiriesKey = '';
-    s.devise = '';
-    saveData();
-    renderArmoiriesDisplay();
-    CommicoAlert("Emblème et devise supprimés.");
+    if(s) {
+        s.armoiries = '';
+        s.armoiriesType = '';
+        s.armoiriesName = '';
+        s.armoiriesKey = '';
+        s.devise = '';
+        saveData();
+        renderArmoiriesDisplay();
+        CommicoAlert("Emblème et devise supprimés.");
+    }
 }
 
 function renderArmoiriesDisplay() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const container = document.getElementById('armoiriesDisplayContainer');
     if(!container || !s) return;
-
-    const mediaSrc = resolveMediaSafe(s.armoiries, s.armoiriesKey);
-    if (!mediaSrc && s.armoiriesKey) {
-        resolveMediaAsync('', s.armoiriesKey).then(function(resolved) {
-            if (resolved) {
-                s.armoiries = resolved;
-                renderArmoiriesDisplay();
-            }
-        });
+    const deviseInput = document.getElementById('schoolDeviseInput');
+    if (deviseInput && document.activeElement !== deviseInput) {
+        deviseInput.value = s.devise || '';
     }
-
-    const kind = isPdfOrImageUrl(mediaSrc, s.armoiriesType);
+    const armUrl = resolveMediaSafe(s.armoiries, s.armoiriesKey);
+    const kind = isPdfOrImageUrl(armUrl, s.armoiriesType);
     let mediaHtml = '';
     if (kind === 'pdf') {
-        mediaHtml = `<div class="mb-3"><button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="viewDocumentModal('${escapeJsAttr(mediaSrc)}', '${escapeJsAttr(s.armoiriesName || 'Emblème PDF')}', 'application/pdf', '${escapeJsAttr(s.armoiriesKey || '')}')"><i class="fa fa-file-pdf me-1"></i> Consulter l'Emblème PDF</button></div>`;
+        mediaHtml = `<div class="mb-3"><button type="button" class="btn btn-outline-danger fw-bold no-print" onclick="viewDocumentModal('${escapeJsAttr(armUrl)}', '${escapeJsAttr(s.armoiriesName || 'Embleme PDF')}', 'application/pdf', '${escapeJsAttr(s.armoiriesKey || '')}')"><i class="fa fa-file-pdf me-1"></i> Consulter l'Emblème PDF</button></div>`;
     } else if (kind === 'video') {
-        mediaHtml = `<div class="mb-3"><video src="${mediaSrc}" controls style="max-height:220px;max-width:100%;" class="rounded border"></video></div>`;
-    } else if (mediaSrc) {
-        mediaHtml = `<img src="${mediaSrc}" style="max-height:180px;object-fit:contain;" class="mb-3 rounded border p-2 bg-white" onerror="handleLogoFallback(this, 120, 'CR');">`;
+        mediaHtml = `<div class="mb-3"><video src="${armUrl}" controls style="max-height:220px; width:auto; border-radius:8px;" class="border"></video></div>`;
+    } else if (armUrl) {
+        mediaHtml = `<div class="mb-3"><img src="${armUrl}" alt="Armoiries" style="max-height:200px; width:auto; border-radius:8px; object-fit:contain;" class="border p-2 bg-white"></div>`;
+    } else if (s.armoiriesKey) {
+        const imgId = 'arm_img_' + s.armoiriesKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+        resolveMediaAsync('', s.armoiriesKey).then(function(resolved) {
+            const el = document.getElementById(imgId);
+            if (el && resolved) {
+                s.armoiries = resolved;
+                el.src = resolved;
+                el.style.display = 'inline-block';
+            }
+        });
+        mediaHtml = `<div class="mb-3"><img id="${imgId}" src="" alt="Armoiries" style="display:none; max-height:200px; width:auto; border-radius:8px; object-fit:contain;" class="border p-2 bg-white"></div>`;
     }
-
     container.innerHTML = `
         ${mediaHtml}
-        <h4 class="fw-bold text-primary">${escapeHtml(s.devise || 'Aucune devise définie')}</h4>
-        <p class="text-muted small">Madras : <b>${escapeHtml(s.name)}</b></p>
+        <h4 class="fw-bold text-primary">${escapeHtml(s.devise || 'Aucune devise enregistrée')}</h4>
     `;
 }
 
-// 18. PALMARÈS
+// PALMARÈS
 function renderPalmaresTable() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const container = document.getElementById('palmaresTableContainer');
     if(!container || !s) return;
     const yData = getActiveYearData(s);
+    const students = yData.students || [];
 
-    const rows = (yData.students || []).map(st => {
-        const notes = (yData.notes && yData.notes[st.matricule]) ? yData.notes[st.matricule] : {};
-        const courses = yData.courses[st.classe] || [];
-        let maxPts = 0, gotPts = 0;
-        courses.forEach(c => {
-            const n = notes[c.name] || {};
-            maxPts += c.max * 2;
-            gotPts += parseFloat(n.p1 || 0) + parseFloat(n.p2 || 0) + parseFloat(n.p3 || 0) + parseFloat(n.p4 || 0) + parseFloat(n.ex || 0);
+    if(!students.length) {
+        container.innerHTML = '<p class="text-muted">Aucun élève inscrit pour calculer le palmarès.</p>';
+        return;
+    }
+
+    const results = students.map(st => {
+        const courses = (yData.courses && yData.courses[st.classe]) || [];
+        const stNotes = (yData.notes && yData.notes[st.matricule]) || {};
+        let tMax = 0, tObt = 0;
+        courses.forEach((c, i) => {
+            const n = stNotes[i] || {};
+            const obt = (parseFloat(n.p1)||0) + (parseFloat(n.p2)||0) + (parseFloat(n.p3)||0) + (parseFloat(n.p4)||0) + (parseFloat(n.exam)||0);
+            const max = (c.max * 6) || (c.max * 2);
+            tMax += max; tObt += obt;
         });
-        const pct = maxPts > 0 ? ((gotPts / maxPts) * 100).toFixed(1) : 0;
-        const mention = pct >= 80 ? 'Grande Distinction' : (pct >= 70 ? 'Distinction' : (pct >= 50 ? 'Satisfaction' : 'Ajourné'));
-        return { name: st.name, classe: st.classe, pct: parseFloat(pct), mention };
-    }).sort((a, b) => b.pct - a.pct);
+        const pct = tMax > 0 ? ((tObt / tMax) * 100) : 0;
+        return { ...st, pct: parseFloat(pct.toFixed(2)), tObt, tMax };
+    });
+
+    results.sort((a, b) => b.pct - a.pct);
 
     container.innerHTML = `
-        <table class="table table-bordered align-middle">
-            <thead><tr><th>Rang</th><th>Élève</th><th>Classe</th><th>Pourcentage</th><th>Mention</th></tr></thead>
+        <table class="table table-bordered table-striped">
+            <thead><tr><th>Rang</th><th>Nom de l'Élève</th><th>Classe</th><th>Pourcentage (%)</th></tr></thead>
             <tbody>
-                ${rows.map((r, i) => `
+                ${results.map((r, i) => `
                     <tr>
-                        <td><b>#${i + 1}</b></td>
+                        <td><b>${i + 1}${i === 0 ? 'er' : 'ème'}</b></td>
                         <td><b>${escapeHtml(r.name)}</b></td>
                         <td>${escapeHtml(r.classe)}</td>
-                        <td class="fw-bold text-primary">${r.pct}%</td>
-                        <td><span class="badge ${r.pct >= 50 ? 'bg-success' : 'bg-danger'}">${escapeHtml(r.mention)}</span></td>
+                        <td class="fw-bold text-success">${r.pct} %</td>
                     </tr>
-                `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucun résultat enregistré.</td></tr>'}
+                `).join('')}
             </tbody>
         </table>
     `;
 }
 
-// 19. COURRIERS
+// COURRIERS & ARCHIVES
 function handleSaveCourrier(e) {
     e.preventDefault();
     const s = appData.schools.find(x => x.id === activeSchoolId);
@@ -5614,54 +5684,33 @@ function handleSaveCourrier(e) {
     const dest = document.getElementById('courrierDest').value.trim();
     const objet = document.getElementById('courrierObjet').value.trim();
     const fileInput = document.getElementById('courrierFileInput');
-    const file = fileInput.files[0];
 
     const now = new Date();
     const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
     const dayStr = days[now.getDay()];
 
-    function finishCourrier(res) {
-        const entry = {
-            id: 'COUR-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
-            type, numDoc, date, exp, dest, objet,
-            heureJour: `${timeStr} (${dayStr})`,
-            fileUrl: (res && res.dataUrl) || '',
-            fileName: (res && res.fileName) || '',
-            fileType: (res && res.fileType) || '',
-            mediaKey: (res && res.mediaKey) || ''
-        };
-        if(!yData.courriers) yData.courriers = [];
-        yData.courriers.push(entry);
-
-        if(!yData.dossiersArchive) yData.dossiersArchive = [];
-        yData.dossiersArchive.push(Object.assign({}, entry));
-
-        saveData();
-        renderCourriersTable();
-        renderDossiersTable();
-        document.getElementById('formCourrier').reset();
-        CommicoAlert("Correspondance enregistrée et archivée automatiquement !");
-    }
-
-    if(file) {
-        readFileAsDataUrl(file, finishCourrier, 'courriers');
+    if(fileInput.files && fileInput.files[0]) {
+        const f = fileInput.files[0];
+        readFileAsDataUrl(f, function(res) {
+            finalizeCourrierSave(yData, type, numDoc, date, exp, dest, objet, `${timeStr} (${dayStr})`, res.dataUrl || '', res.fileName || f.name, res.fileType || f.type || '', res.mediaKey || '');
+        }, 'courriers');
     } else {
-        finishCourrier({ dataUrl: '', fileName: '', fileType: '', mediaKey: '' });
+        finalizeCourrierSave(yData, type, numDoc, date, exp, dest, objet, `${timeStr} (${dayStr})`, '', '', '', '');
     }
 }
 
-function deleteSelectedOrLastCourrier() {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
-    const yData = getActiveYearData(s);
-    if(yData.courriers && yData.courriers.length > 0) {
-        yData.courriers.pop();
-        saveData();
-        renderCourriersTable();
-        renderDossiersTable();
-        CommicoAlert("Dernière correspondance supprimée.");
-    }
+function finalizeCourrierSave(yData, type, numDoc, date, exp, dest, objet, timeDayStr, fileUrl, fileName, fileType, mediaKey) {
+    if(!yData.courriers) yData.courriers = [];
+    if(!yData.dossiersArchive) yData.dossiersArchive = [];
+    const entry = { type, numDoc, date, exp, dest, objet, timeDayStr, fileUrl, fileName, fileType, mediaKey };
+    yData.courriers.push(entry);
+    yData.dossiersArchive.push({ ...entry, classeur: type });
+    saveData();
+    renderCourriersTable();
+    renderDossiersTable();
+    document.getElementById('formCourrier').reset();
+    CommicoAlert("Correspondance enregistrée et classée dans les Archives !");
 }
 
 function renderCourriersTable() {
@@ -5669,171 +5718,172 @@ function renderCourriersTable() {
     const tbody = document.getElementById('courriersTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.courriers || []).map((c, i) => {
-        const hasMedia = Boolean(c.fileUrl || c.mediaKey);
+    tbody.innerHTML = (yData.courriers || []).map((c, idx) => {
+        const hasDoc = Boolean(c.fileUrl || c.mediaKey);
+        const docBtn = hasDoc
+            ? `<button type="button" class="btn btn-sm btn-info text-white fw-bold no-print" onclick="openDocumentFromRow('courrier', ${idx})"><i class="fa fa-eye me-1"></i> Ouvrir</button>`
+            : '<span class="text-muted small">Aucun</span>';
         return `
             <tr>
                 <td>${escapeHtml(c.date)}</td>
-                <td><span class="badge ${c.type === 'Entrant' ? 'bg-info text-dark' : 'bg-warning text-dark'}">${escapeHtml(c.type)}</span></td>
+                <td><span class="badge ${c.type === 'Entrant' ? 'bg-primary' : 'bg-secondary'}">${escapeHtml(c.type)}</span></td>
                 <td><b>${escapeHtml(c.numDoc)}</b></td>
                 <td>${escapeHtml(c.exp)}</td>
                 <td>${escapeHtml(c.dest)}</td>
                 <td>${escapeHtml(c.objet)}</td>
-                <td class="small text-muted">${escapeHtml(c.heureJour || '-')}</td>
-                <td>${hasMedia ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="openDocumentFromRow('courrier', ${i}, -1)"><i class="fa fa-eye"></i> Voir</button>` : '<span class="text-muted small">Aucun</span>'}</td>
-                <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCourrierItem(${i})"><i class="fa fa-trash"></i></button></td>
+                <td class="small text-muted">${escapeHtml(c.timeDayStr || '')}</td>
+                <td>${docBtn}</td>
+                <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCourrier(${idx})"><i class="fa fa-trash"></i></button></td>
             </tr>
         `;
     }).join('') || '<tr><td colspan="9" class="text-center text-muted">Aucune correspondance.</td></tr>';
 }
 
-function deleteCourrierItem(index) {
+function deleteSelectedOrLastCourrier() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.courriers) {
-        yData.courriers.splice(index, 1);
+    if(yData.courriers && yData.courriers.length) {
+        yData.courriers.pop();
+        saveData();
+        renderCourriersTable();
+        CommicoAlert("Dernière correspondance supprimée.");
+    }
+}
+
+function deleteCourrier(idx) {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if(!s) return;
+    const yData = getActiveYearData(s);
+    if(yData.courriers && yData.courriers[idx]) {
+        yData.courriers.splice(idx, 1);
+        saveData();
+        renderCourriersTable();
+    }
+}
+
+function onArchiveClasseurOrSearchChange() {
+    renderDossiersTable();
+}
+
+function searchArchiveByNumDoc() {
+    renderDossiersTable();
+}
+
+function showAllArchiveCorrespondances() {
+    const searchInput = document.getElementById('searchArchiveNumInput');
+    if (searchInput) searchInput.value = '';
+    renderDossiersTable(true);
+}
+
+function saveCurrentArchiveCorrespondence() {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if (!s) return;
+    const yData = getActiveYearData(s);
+    const classeur = document.getElementById('archiveClasseur').value || 'Entrant';
+    const numDoc = (document.getElementById('searchArchiveNumInput').value || '').trim();
+    if (!numDoc) {
+        CommicoAlert("Veuillez saisir un Numéro de document (NumDoc) ou enregistrer via Correspondances.");
+        return;
+    }
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const dayStr = days[now.getDay()];
+
+    if (!yData.dossiersArchive) yData.dossiersArchive = [];
+    yData.dossiersArchive.push({
+        classeur: classeur,
+        type: classeur,
+        numDoc: numDoc,
+        date: now.toLocaleDateString('fr-FR'),
+        exp: '-',
+        dest: '-',
+        objet: 'Dossier archivé',
+        timeDayStr: `${timeStr} (${dayStr})`,
+        fileUrl: '',
+        fileName: '',
+        fileType: '',
+        mediaKey: ''
+    });
+    saveData();
+    renderDossiersTable();
+    CommicoAlert("Dossier enregistré dans les Archives !");
+}
+
+function deleteCurrentArchiveCorrespondence() {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if (!s) return;
+    const yData = getActiveYearData(s);
+    if (yData.dossiersArchive && yData.dossiersArchive.length) {
+        yData.dossiersArchive.pop();
+        saveData();
+        renderDossiersTable();
+        CommicoAlert("Dernier dossier archivé supprimé.");
+    }
+}
+
+function renderDossiersTable(showAllOverride) {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    const tbody = document.getElementById('dossiersStorageTableBody');
+    if(!tbody || !s) return;
+    const yData = getActiveYearData(s);
+
+    const allArchive = Array.isArray(yData.dossiersArchive) ? yData.dossiersArchive : [];
+    const courriersFallback = (Array.isArray(yData.courriers) ? yData.courriers : []).map(c => ({ ...c, classeur: c.type || 'Entrant' }));
+    const combined = allArchive.length ? allArchive.map((item, realIdx) => ({ item, realIdx })) : courriersFallback.map((item, realIdx) => ({ item, realIdx }));
+
+    const classeurSel = document.getElementById('archiveClasseur') ? document.getElementById('archiveClasseur').value : '';
+    const numQuery = document.getElementById('searchArchiveNumInput') ? document.getElementById('searchArchiveNumInput').value.trim().toLowerCase() : '';
+
+    const filtered = combined.filter(({ item }) => {
+        if (numQuery) {
+            return String(item.numDoc || '').toLowerCase().includes(numQuery);
+        }
+        if (!showAllOverride && classeurSel) {
+            return String(item.classeur || item.type || 'Entrant').toLowerCase() === classeurSel.toLowerCase();
+        }
+        return true;
+    });
+
+    tbody.innerHTML = filtered.map(({ item: d, realIdx }) => {
+        const hasDoc = Boolean(d.fileUrl || d.mediaKey);
+        const docBtn = hasDoc
+            ? `<button type="button" class="btn btn-sm btn-info text-white fw-bold no-print" onclick="openDocumentFromRow('archive', 0, ${realIdx})"><i class="fa fa-eye me-1"></i> Ouvrir</button>`
+            : '<span class="text-muted small">Aucun</span>';
+        return `
+            <tr>
+                <td><span class="badge bg-info text-dark">${escapeHtml(d.classeur || d.type || 'Entrant')}</span></td>
+                <td><b>${escapeHtml(d.numDoc)}</b></td>
+                <td>${escapeHtml(d.date)}</td>
+                <td>${escapeHtml(d.exp || '-')}</td>
+                <td>${escapeHtml(d.dest || '-')}</td>
+                <td>${escapeHtml(d.objet || '-')}</td>
+                <td class="small text-muted">${escapeHtml(d.timeDayStr || '')}</td>
+                <td>${docBtn}</td>
+                <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteDossier(${realIdx})"><i class="fa fa-trash"></i></button></td>
+            </tr>
+        `;
+    }).join('') || '<tr><td colspan="9" class="text-center text-muted">Aucun dossier archivé.</td></tr>';
+}
+
+function deleteDossier(realIdx) {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    if(!s) return;
+    const yData = getActiveYearData(s);
+    if(yData.dossiersArchive && yData.dossiersArchive[realIdx] !== undefined) {
+        yData.dossiersArchive.splice(realIdx, 1);
+        saveData();
+        renderDossiersTable();
+    } else if(yData.courriers && yData.courriers[realIdx] !== undefined) {
+        yData.courriers.splice(realIdx, 1);
         saveData();
         renderCourriersTable();
         renderDossiersTable();
     }
 }
 
-// 20. ARCHIVES & DOSSIERS
-let archiveShowAllMode = false;
-
-function getCombinedArchiveRecords(yData) {
-    const archList = Array.isArray(yData.dossiersArchive) ? yData.dossiersArchive : [];
-    const courList = Array.isArray(yData.courriers) ? yData.courriers : [];
-    const combined = [];
-    const seenIds = new Set();
-
-    archList.forEach((item, idx) => {
-        if (!item) return;
-        const key = item.id || `arch_${idx}_${item.numDoc || ''}`;
-        if (!seenIds.has(key)) {
-            seenIds.add(key);
-            combined.push({ item: item, source: 'archive', archiveIndex: idx });
-        }
-    });
-
-    courList.forEach((item, idx) => {
-        if (!item) return;
-        const key = item.id || `cour_${idx}_${item.numDoc || ''}`;
-        if (!seenIds.has(key)) {
-            seenIds.add(key);
-            combined.push({ item: item, source: 'courrier', courrierIndex: idx });
-        }
-    });
-
-    return combined;
-}
-
-function onArchiveClasseurOrSearchChange() {
-    archiveShowAllMode = false;
-    renderDossiersTable();
-}
-
-function searchArchiveByNumDoc() {
-    archiveShowAllMode = false;
-    renderDossiersTable();
-}
-
-function showAllArchiveCorrespondances() {
-    archiveShowAllMode = true;
-    renderDossiersTable();
-}
-
-function saveCurrentArchiveCorrespondence() {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
-    const yData = getActiveYearData(s);
-    const classeur = document.getElementById('archiveClasseur') ? document.getElementById('archiveClasseur').value : 'Entrant';
-    if (!yData.dossiersArchive) yData.dossiersArchive = [];
-    if (Array.isArray(yData.courriers) && yData.courriers.length > 0) {
-        const lastCour = yData.courriers[yData.courriers.length - 1];
-        const exists = yData.dossiersArchive.some(d => (d.id && lastCour.id && d.id === lastCour.id) || (d.numDoc === lastCour.numDoc && d.date === lastCour.date && d.objet === lastCour.objet));
-        if (!exists) {
-            yData.dossiersArchive.push(Object.assign({}, lastCour, { type: lastCour.type || classeur }));
-            saveData();
-        }
-    }
-    renderDossiersTable();
-    CommicoAlert("Correspondance enregistrée dans les Archives !");
-}
-
-function deleteCurrentArchiveCorrespondence() {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
-    const yData = getActiveYearData(s);
-    if (!yData.dossiersArchive) yData.dossiersArchive = [];
-    if (yData.dossiersArchive.length > 0) {
-        yData.dossiersArchive.pop();
-        saveData();
-        renderDossiersTable();
-        CommicoAlert("Dernière correspondance archivée supprimée.");
-    } else {
-        CommicoAlert("Aucune correspondance archivée à supprimer.");
-    }
-}
-
-function deleteArchiveRecordByIndex(index) {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if(!s) return;
-    const yData = getActiveYearData(s);
-    if (!yData.dossiersArchive) return;
-    yData.dossiersArchive.splice(index, 1);
-    saveData();
-    renderDossiersTable();
-    CommicoAlert("Correspondance archivée supprimée.");
-}
-
-function renderDossiersTable() {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    const tbody = document.getElementById('dossiersStorageTableBody');
-    if(!tbody || !s) return;
-    const yData = getActiveYearData(s);
-    if(!yData.dossiersArchive) yData.dossiersArchive = [];
-
-    const selectedClasseur = document.getElementById('archiveClasseur') ? document.getElementById('archiveClasseur').value : '';
-    const searchNum = document.getElementById('searchArchiveNumInput') ? document.getElementById('searchArchiveNumInput').value.trim().toLowerCase() : '';
-
-    const combined = getCombinedArchiveRecords(yData);
-    const filtered = combined.filter(entry => {
-        const d = entry.item;
-        const matchesNum = !searchNum || String(d.numDoc || '').toLowerCase().includes(searchNum);
-        if (searchNum) return matchesNum;
-        if (archiveShowAllMode) return true;
-        return !selectedClasseur || d.type === selectedClasseur;
-    });
-
-    tbody.innerHTML = filtered.map((entry) => {
-        const d = entry.item;
-        const hasMedia = Boolean(d.fileUrl || d.mediaKey);
-        const docActionHtml = hasMedia
-            ? `<button type="button" class="btn btn-sm btn-outline-primary" onclick="openDocumentFromRow('${entry.source}', ${entry.courrierIndex !== undefined ? entry.courrierIndex : -1}, ${entry.archiveIndex !== undefined ? entry.archiveIndex : -1})"><i class="fa fa-eye"></i> Voir</button>`
-            : '<span class="text-muted small">Aucun</span>';
-        const delActionHtml = entry.source === 'archive'
-            ? `<button type="button" class="btn btn-sm btn-danger" onclick="deleteArchiveRecordByIndex(${entry.archiveIndex})"><i class="fa fa-trash"></i></button>`
-            : `<button type="button" class="btn btn-sm btn-danger" onclick="deleteCourrierItem(${entry.courrierIndex})"><i class="fa fa-trash"></i></button>`;
-
-        return `
-            <tr>
-                <td><span class="badge ${d.type === 'Entrant' ? 'bg-info text-dark' : 'bg-warning text-dark'}">${escapeHtml(d.type)}</span></td>
-                <td><b>${escapeHtml(d.numDoc)}</b></td>
-                <td>${escapeHtml(d.date)}</td>
-                <td>${escapeHtml(d.exp)}</td>
-                <td>${escapeHtml(d.dest)}</td>
-                <td>${escapeHtml(d.objet)}</td>
-                <td class="small text-muted">${escapeHtml(d.heureJour || '-')}</td>
-                <td>${docActionHtml}</td>
-                <td class="no-print">${delActionHtml}</td>
-            </tr>
-        `;
-    }).join('') || '<tr><td colspan="9" class="text-center text-muted">Aucune correspondance archivée trouvée.</td></tr>';
-}
-
-// 21. CALENDRIER
+// CALENDRIER SCOLAIRE
 function handleSaveCalendrierScolaire(e) {
     e.preventDefault();
     const s = appData.schools.find(x => x.id === activeSchoolId);
@@ -5845,12 +5895,12 @@ function handleSaveCalendrierScolaire(e) {
     const fin = document.getElementById('calFin').value.trim();
 
     if(!yData.calendrierVacances) yData.calendrierVacances = [];
-    yData.calendrierVacances.push({ id: 'CAL-' + Date.now(), type, titre, debut, fin });
+    yData.calendrierVacances.push({ type, titre, debut, fin });
     saveData();
     renderCalendrierTable();
     renderSidebarCalendarAndSchedule();
     document.getElementById('formCalendrierScolaire').reset();
-    CommicoAlert("Événement ajouté au calendrier scolaire !");
+    CommicoAlert("Événement enregistré dans le calendrier scolaire !");
 }
 
 function renderCalendrierTable() {
@@ -5858,33 +5908,34 @@ function renderCalendrierTable() {
     const tbody = document.getElementById('calendrierTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    const filter = document.getElementById('calendarFilterSelect') ? document.getElementById('calendarFilterSelect').value : 'Tous';
+    const filterEl = document.getElementById('calendarFilterSelect');
+    const filterVal = filterEl ? filterEl.value : 'Tous';
+    const list = (yData.calendrierVacances || []).filter(c => filterVal === 'Tous' || c.type === filterVal);
 
-    const list = (yData.calendrierVacances || []).filter(c => filter === 'Tous' || c.type === filter);
-    tbody.innerHTML = list.map((c, i) => `
+    tbody.innerHTML = list.map((c, idx) => `
         <tr>
-            <td><span class="badge ${c.type.includes('Islamique') ? 'bg-success' : 'bg-primary'}">${escapeHtml(c.type)}</span></td>
+            <td><span class="badge bg-light text-dark border">${escapeHtml(c.type)}</span></td>
             <td><b>${escapeHtml(c.titre)}</b></td>
             <td>${escapeHtml(c.debut)}</td>
             <td>${escapeHtml(c.fin)}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCalendrierItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteCalendrier(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
     `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucun événement enregistré.</td></tr>';
 }
 
-function deleteCalendrierItem(index) {
+function deleteCalendrier(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.calendrierVacances) {
-        yData.calendrierVacances.splice(index, 1);
+    if(yData.calendrierVacances && yData.calendrierVacances[idx]) {
+        yData.calendrierVacances.splice(idx, 1);
         saveData();
         renderCalendrierTable();
         renderSidebarCalendarAndSchedule();
     }
 }
 
-// 22. HORAIRES
+// HORAIRES DES COURS
 function handleSaveHoraireCours(e) {
     e.preventDefault();
     const s = appData.schools.find(x => x.id === activeSchoolId);
@@ -5896,12 +5947,12 @@ function handleSaveHoraireCours(e) {
     const cours = document.getElementById('horaireCoursNom').value.trim();
 
     if(!yData.horairesCours) yData.horairesCours = [];
-    yData.horairesCours.push({ id: 'HOR-' + Date.now(), classe, jour, plage, cours });
+    yData.horairesCours.push({ classe, jour, plage, cours });
     saveData();
     renderHorairesTable();
     renderSidebarCalendarAndSchedule();
     document.getElementById('formHoraireCours').reset();
-    CommicoAlert("Horaire enregistré !");
+    CommicoAlert("Horaire de cours enregistré !");
 }
 
 function renderHorairesTable() {
@@ -5909,148 +5960,52 @@ function renderHorairesTable() {
     const tbody = document.getElementById('horairesTableBody');
     if(!tbody || !s) return;
     const yData = getActiveYearData(s);
-    tbody.innerHTML = (yData.horairesCours || []).map((h, i) => `
+    tbody.innerHTML = (yData.horairesCours || []).map((h, idx) => `
         <tr>
-            <td><b>${escapeHtml(h.classe)}</b></td>
+            <td>${escapeHtml(h.classe)}</td>
             <td>${escapeHtml(h.jour)}</td>
-            <td>${escapeHtml(h.plage)}</td>
+            <td><b>${escapeHtml(h.plage)}</b></td>
             <td>${escapeHtml(h.cours)}</td>
-            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteHoraireItem(${i})"><i class="fa fa-trash"></i></button></td>
+            <td class="no-print"><button type="button" class="btn btn-sm btn-danger" onclick="deleteHoraire(${idx})"><i class="fa fa-trash"></i></button></td>
         </tr>
     `).join('') || '<tr><td colspan="5" class="text-center text-muted">Aucun horaire enregistré.</td></tr>';
 }
 
-function deleteHoraireItem(index) {
+function deleteHoraire(idx) {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     if(!s) return;
     const yData = getActiveYearData(s);
-    if(yData.horairesCours) {
-        yData.horairesCours.splice(index, 1);
+    if(yData.horairesCours && yData.horairesCours[idx]) {
+        yData.horairesCours.splice(idx, 1);
         saveData();
         renderHorairesTable();
         renderSidebarCalendarAndSchedule();
     }
 }
 
-// 23. STATISTIQUES
+// STATISTIQUES
 function renderStatistiques() {
     const s = appData.schools.find(x => x.id === activeSchoolId);
     const container = document.getElementById('statsContainer');
     if(!container || !s) return;
     const yData = getActiveYearData(s);
 
-    const totalClasses = (yData.classes || []).length;
-    const totalTeachers = (yData.teachers || []).length;
-    const totalStudents = (yData.students || []).length;
-    const totalBoys = (yData.students || []).filter(st => st.sex === 'M').length;
-    const totalGirls = (yData.students || []).filter(st => st.sex === 'F').length;
+    const nbClasses = (yData.classes || []).length;
+    const nbProfs = (yData.teachers || []).length;
+    const nbStudents = (yData.students || []).length;
+    const caisseList = yData.caisse || [];
+    const totalUsd = caisseList.filter(c => c.devise === '$').reduce((acc, cur) => acc + (parseFloat(cur.amount) || 0), 0);
+    const totalFc = caisseList.filter(c => c.devise === 'FC').reduce((acc, cur) => acc + (parseFloat(cur.amount) || 0), 0);
 
     container.innerHTML = `
-        <div class="col-md-4"><div class="card p-3 bg-primary text-white text-center"><h3>${totalClasses}</h3><small>Classes Enregistrées</small></div></div>
-        <div class="col-md-4"><div class="card p-3 bg-info text-white text-center"><h3>${totalTeachers}</h3><small>Enseignants & Maîtres</small></div></div>
-        <div class="col-md-4"><div class="card p-3 bg-success text-white text-center"><h3>${totalStudents}</h3><small>Élèves Inscrits (${totalBoys}G / ${totalGirls}F)</small></div></div>
+        <div class="col-md-3"><div class="card p-3 bg-light text-center border-0 shadow-sm"><h6 class="text-muted small">Élèves Inscrits</h6><h3 class="fw-bold text-primary m-0">${nbStudents}</h3></div></div>
+        <div class="col-md-3"><div class="card p-3 bg-light text-center border-0 shadow-sm"><h6 class="text-muted small">Enseignants</h6><h3 class="fw-bold text-success m-0">${nbProfs}</h3></div></div>
+        <div class="col-md-3"><div class="card p-3 bg-light text-center border-0 shadow-sm"><h6 class="text-muted small">Classes / Niveaux</h6><h3 class="fw-bold text-info m-0">${nbClasses}</h3></div></div>
+        <div class="col-md-3"><div class="card p-3 bg-light text-center border-0 shadow-sm"><h6 class="text-muted small">Trésorerie</h6><div class="fw-bold text-warning m-0">${totalUsd} $ | ${totalFc} FC</div></div></div>
     `;
 }
 
-// 24. TÉLÉCHARGEMENT CSV / DONNÉES DE RUBRIQUE
-function downloadSectionData(sectionKey) {
-    const s = appData.schools.find(x => x.id === activeSchoolId);
-    if (!s) {
-        CommicoAlert("Aucune Madras sélectionnée.");
-        return;
-    }
-    const yData = getActiveYearData(s);
-    let csvContent = '\uFEFF';
-    let fileName = `COMICO_${sectionKey}_${s.activeYear || 'data'}.csv`;
-
-    if (sectionKey === 'direction') {
-        csvContent += 'Nom;Fonction;Contact\n';
-        (s.direction || []).forEach(d => {
-            csvContent += `"${d.name || ''}";"${d.role || ''}";"${d.phone || ''}"\n`;
-        });
-    } else if (sectionKey === 'classes') {
-        csvContent += 'Classe / Niveau\n';
-        (yData.classes || []).forEach(c => {
-            csvContent += `"${c.name || ''}"\n`;
-        });
-    } else if (sectionKey === 'profs') {
-        csvContent += 'Nom;Classe / Niveau;Code Secret\n';
-        (yData.teachers || []).forEach(t => {
-            csvContent += `"${t.name || ''}";"${t.classe || ''}";"${t.secretCode || ''}"\n`;
-        });
-    } else if (sectionKey === 'eleves') {
-        csvContent += 'Matricule;Nom & Prénom;Sexe;Classe\n';
-        (yData.students || []).forEach(st => {
-            csvContent += `"${st.matricule || ''}";"${st.name || ''}";"${st.sex || ''}";"${st.classe || ''}"\n`;
-        });
-    } else if (sectionKey === 'caisse') {
-        csvContent += 'Catégorie;Bénéficiaire;Montant;Devise;Date / Heure / Jour\n';
-        (yData.caisse || []).forEach(c => {
-            csvContent += `"${c.categorie || ''}";"${c.personne || c.motif || ''}";"${c.montant || 0}";"${c.devise || '$'}";"${c.dateHeureJour || c.date || ''}"\n`;
-        });
-    } else if (sectionKey === 'momo') {
-        csvContent += 'Date;Élève;Opérateur;Téléphone;Montant ($);Statut\n';
-        (yData.studentPayments || []).forEach(p => {
-            csvContent += `"${p.date || ''}";"${p.student || ''}";"${p.op || ''}";"${p.phone || ''}";"${p.amount || 0}";"${p.status || ''}"\n`;
-        });
-    } else if (sectionKey === 'presences') {
-        csvContent += 'Élève;Classe;Statut;Date;Heure;Jour;Responsable\n';
-        (yData.presenceStudents || []).forEach(p => {
-            csvContent += `"${p.student || ''}";"${p.classe || ''}";"${p.statut || ''}";"${p.date || ''}";"${p.time || ''}";"${p.day || ''}";"${p.controleur || ''}"\n`;
-        });
-    } else if (sectionKey === 'discipline') {
-        csvContent += 'Classe;Élève;Motif / Sanction;Durée\n';
-        (yData.discipline || []).forEach(d => {
-            csvContent += `"${d.classe || ''}";"${d.student || ''}";"${d.obs || ''}";"${d.duree || ''}"\n`;
-        });
-    } else if (sectionKey === 'comm') {
-        csvContent += 'Date & Heure;Annonce\n';
-        (s.communications || []).forEach(c => {
-            csvContent += `"${c.date || ''}";"${(c.message || '').replace(/"/g, '""')}"\n`;
-        });
-    } else if (sectionKey === 'armoiries') {
-        csvContent += 'Madras;Devise Officielle\n';
-        csvContent += `"${s.name || ''}";"${(s.devise || '').replace(/"/g, '""')}"\n`;
-    } else if (sectionKey === 'palmares') {
-        csvContent += 'Élève;Classe;Pourcentage\n';
-        (yData.students || []).forEach(st => {
-            const notes = (yData.notes && yData.notes[st.matricule]) ? yData.notes[st.matricule] : {};
-            const courses = yData.courses[st.classe] || [];
-            let maxPts = 0, gotPts = 0;
-            courses.forEach(c => {
-                const n = notes[c.name] || {};
-                maxPts += c.max * 2;
-                gotPts += parseFloat(n.p1 || 0) + parseFloat(n.p2 || 0) + parseFloat(n.p3 || 0) + parseFloat(n.p4 || 0) + parseFloat(n.ex || 0);
-            });
-            const pct = maxPts > 0 ? ((gotPts / maxPts) * 100).toFixed(1) : 0;
-            csvContent += `"${st.name || ''}";"${st.classe || ''}";"${pct}%"\n`;
-        });
-    } else if (sectionKey === 'courriers') {
-        csvContent += 'Date;Type;N° Doc;Expéditeur;Destinataire;Objet;Heure / Jour\n';
-        (yData.courriers || []).forEach(c => {
-            csvContent += `"${c.date || ''}";"${c.type || ''}";"${c.numDoc || ''}";"${c.exp || ''}";"${c.dest || ''}";"${(c.objet || '').replace(/"/g, '""')}";"${c.heureJour || ''}"\n`;
-        });
-    } else if (sectionKey === 'horaires') {
-        csvContent += 'Classe;Jour;Heure;Cours\n';
-        (yData.horairesCours || []).forEach(h => {
-            csvContent += `"${h.classe || ''}";"${h.jour || ''}";"${h.plage || ''}";"${h.cours || ''}"\n`;
-        });
-    } else {
-        csvContent += JSON.stringify(yData[sectionKey] || [], null, 2);
-    }
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-// 25. ADMIN CENTRAL
+// ADMINISTRATION CENTRALE
 function openAdminCentralPanel() {
     CommicoPrompt("Entrez le mot de passe Administrateur Central :", function(pass) {
         if(pass && pass.trim() === ADMIN_MASTER_PASSWORD) {
@@ -6058,7 +6013,7 @@ function openAdminCentralPanel() {
             renderAdminLitigiousMessages();
             showSection('view-admin-central');
         } else if(pass !== null) {
-            CommicoAlert("Mot de passe incorrect.");
+            CommicoAlert("Mot de passe Administrateur Central incorrect.");
         }
     });
 }
@@ -6066,47 +6021,56 @@ function openAdminCentralPanel() {
 function renderAdminCentralTable() {
     const tbody = document.getElementById('adminSchoolsTableBody');
     if(!tbody) return;
-    tbody.innerHTML = (appData.schools || []).map(s => {
-        const dirEntry = (s.direction || []).find(d => d.role === 'Directeur / Propriétaire');
-        const dirCode = dirEntry ? dirEntry.secretCode : 'Non généré';
+    const schools = appData.schools || [];
+    tbody.innerHTML = schools.map(s => {
+        let dirCode = "Non généré";
+        if(s.direction && s.direction.length > 0) {
+            const dir = s.direction.find(d => d.role === 'Directeur / Propriétaire' && d.secretCode);
+            if(dir) dirCode = dir.secretCode;
+        }
         return `
             <tr>
-                <td><img src="${s.logoUrl || 'img/logo1.jpg'}" class="school-logo-display" style="width:45px;height:45px;" alt="Logo" onerror="handleLogoFallback(this, 45, 'MD');"></td>
-                <td><b>${escapeHtml(s.name)}</b></td>
-                <td>${escapeHtml(s.province)}<br><small class="text-muted">${escapeHtml(s.subDivision)}</small></td>
+                <td><img src="${s.logoUrl || 'img/logo1.jpg'}" style="width:40px;height:40px;object-fit:contain;border-radius:50%;" onerror="handleLogoFallback(this, 40, 'MD');"></td>
+                <td><b>${escapeHtml(s.name)}</b><br><small class="text-muted">${escapeHtml(s.regime)}</small></td>
+                <td>${escapeHtml(s.province)}<br><small class="text-muted">${escapeHtml(s.subDivision || '')}</small></td>
                 <td><span class="badge ${s.paiementStatut === 'A jour' ? 'bg-success' : 'bg-danger'}">${escapeHtml(s.paiementStatut || 'A jour')}</span></td>
-                <td>
-                    <div>Madras : <code>${escapeHtml(s.secretCode)}</code></div>
-                    <div>Directeur : <code>${escapeHtml(dirCode)}</code></div>
-                </td>
+                <td><div><b>Madras :</b> <code>${escapeHtml(s.secretCode)}</code></div><div><b>Directeur :</b> <code>${escapeHtml(dirCode)}</code></div></td>
                 <td class="no-print">
-                    <button type="button" class="btn btn-sm btn-warning fw-bold mb-1" onclick="toggleSchoolPaymentStatus('${escapeJsAttr(s.id)}')">Changer Statut</button>
+                    <button type="button" class="btn btn-sm btn-warning fw-bold mb-1" onclick="toggleSchoolPaymentStatus('${escapeJsAttr(s.id)}')"><i class="fa fa-sync"></i> Statut</button>
                     <button type="button" class="btn btn-sm btn-danger fw-bold mb-1" onclick="adminDeleteSchool('${escapeJsAttr(s.id)}')"><i class="fa fa-trash"></i> Supprimer</button>
                 </td>
             </tr>
         `;
-    }).join('') || '<tr><td colspan="6" class="text-center text-muted">Aucune Madras.</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="text-center text-muted">Aucune Madras enregistrée.</td></tr>';
 }
 
 function toggleSchoolPaymentStatus(id) {
     const s = appData.schools.find(x => x.id === id);
     if(!s) return;
-    s.paiementStatut = (s.paiementStatut === 'A jour') ? 'Bloqué / Échéance' : 'A jour';
+    s.paiementStatut = (s.paiementStatut === 'A jour') ? 'En retard' : 'A jour';
     saveData();
     renderAdminCentralTable();
     renderSchoolsList();
-    CommicoAlert("Statut mis à jour : " + s.paiementStatut);
+    CommicoAlert("Statut mis à jour pour " + s.name + " : " + s.paiementStatut);
 }
 
 function adminDeleteSchool(id) {
-    CommicoPrompt("Confirmez avec le mot de passe Administrateur Central :", function(pass) {
-        if (pass && pass.trim() === ADMIN_MASTER_PASSWORD) {
-            deleteSchoolPermanentlyById(id);
-            CommicoAlert("Madras supprimée.");
-        } else if(pass !== null) {
-            CommicoAlert("Mot de passe incorrect.");
-        }
-    });
+    deleteSchoolPermanentlyById(id);
+    CommicoAlert("Madras supprimée du registre central.");
+}
+
+function downloadSectionData(sectionName) {
+    const s = appData.schools.find(x => x.id === activeSchoolId);
+    const dataStr = JSON.stringify({ school: s ? s.name : 'COMICO', section: sectionName, data: appData }, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `COMICO_${sectionName}_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 </script>
 </body>
