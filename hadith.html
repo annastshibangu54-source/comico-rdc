@@ -116,9 +116,14 @@
       gap: 6px;
     }
 
-    .btn:hover {
+    .btn:hover:not(:disabled) {
       border-color: var(--primary);
       background: var(--primary-soft);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .btn.active {
@@ -188,44 +193,6 @@
       border-color: var(--primary);
     }
 
-    /* Book Detail Box */
-    .book-detail-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--primary);
-      border-radius: var(--radius);
-      padding: 20px 24px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-      display: none;
-    }
-
-    .book-detail-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
-    .book-detail-title {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--primary);
-    }
-
-    .book-detail-meta {
-      font-size: 0.86rem;
-      color: var(--text-muted);
-      margin-bottom: 10px;
-    }
-
-    .book-detail-desc {
-      font-size: 0.94rem;
-      color: var(--text);
-    }
-
     /* Stats & Theme Chips */
     .meta-bar {
       display: flex;
@@ -236,6 +203,15 @@
       flex-wrap: wrap;
       font-size: 0.9rem;
       color: var(--text-muted);
+    }
+
+    .pager-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
     }
 
     .chips {
@@ -440,21 +416,14 @@
             aria-label="Rechercher un hadith"
           />
           <select id="bookFilter" class="select" aria-label="Choisir un livre">
-            <option value="all">Tous les livres</option>
-            <option value="Sahih al-Boukhari">Sahih al-Boukhari</option>
-            <option value="Sahih Mouslim">Sahih Mouslim</option>
-            <option value="Sunan Abi Dawud">Sunan Abi Dawud</option>
-            <option value="Jami' at-Tirmidhi">Jami' at-Tirmidhi</option>
-            <option value="Sunan an-Nasa'i">Sunan an-Nasa'i</option>
-            <option value="Sunan Ibn Majah">Sunan Ibn Majah</option>
-            <option value="Al-Muwatta">Al-Muwatta (Imam Malik)</option>
-            <option value="Musnad Ahmad">Musnad Ahmad ibn Hanbal</option>
-            <option value="Sunan ad-Darimi">Sunan ad-Darimi</option>
-            <option value="Riyad as-Salihin">Riyad as-Salihin</option>
-            <option value="Kitab al-Kafi">Kitab al-Kafi</option>
-            <option value="Man La Yahduruhu al-Faqih">Man La Yahduruhu al-Faqih</option>
-            <option value="Tahdhib al-Ahkam">Tahdhib al-Ahkam</option>
-            <option value="Al-Istibsar">Al-Istibsar</option>
+            <option value="all">Tous les livres (sélection)</option>
+            <option value="bukhari">Sahih al-Boukhari</option>
+            <option value="muslim">Sahih Mouslim</option>
+            <option value="abudawud">Sunan Abi Dawud</option>
+            <option value="tirmidhi">Jami' at-Tirmidhi</option>
+            <option value="nasai">Sunan an-Nasa'i</option>
+            <option value="ibnmajah">Sunan Ibn Majah</option>
+            <option value="malik">Al-Muwatta (Imam Malik)</option>
           </select>
           <select id="gradeFilter" class="select" aria-label="Filtrer par authenticité">
             <option value="all">Tous les grades</option>
@@ -466,18 +435,15 @@
       </div>
     </section>
 
-    <section class="book-detail-box" id="bookDetailBox" aria-live="polite">
-      <div class="book-detail-top">
-        <span class="book-detail-title" id="bookDetailTitle"></span>
-        <span class="badge sahih" id="bookDetailCategory"></span>
-      </div>
-      <div class="book-detail-meta" id="bookDetailMeta"></div>
-      <p class="book-detail-desc" id="bookDetailDesc"></p>
-    </section>
-
     <div class="meta-bar">
       <span id="resultsCount">Affichage des hadiths</span>
       <span id="studyHint" style="display:none;">Mode mémorisation actif : traduction et explication masquées</span>
+    </div>
+
+    <div class="pager-bar" id="pagerBar" style="display:none;">
+      <button class="btn" id="prevPageBtn" type="button">← Précédent</button>
+      <span id="pageIndicator">Page 1</span>
+      <button class="btn" id="nextPageBtn" type="button">Suivant →</button>
     </div>
 
     <div class="chips" id="themeChips"></div>
@@ -492,101 +458,13 @@
   </footer>
 
   <script>
-    const booksInfo = {
-      "Sahih al-Boukhari": {
-        author: "Imam Muhammad ibn Isma'il al-Boukhari (194–256 H)",
-        category: "Al-Kutub as-Sittah (Livre 1/6)",
-        volume: "Environ 7 275 hadiths (avec répétitions)",
-        description: "Considéré comme l'ouvrage le plus authentique après le Coran. L'Imam al-Boukhari a sélectionné rigoureusement les chaînes de transmission et organisé les chapitres pour guider la compréhension juridique et spirituelle."
-      },
-      "Sahih Mouslim": {
-        author: "Imam Mouslim ibn al-Hajjaj (206–261 H)",
-        category: "Al-Kutub as-Sittah (Livre 2/6)",
-        volume: "Environ 7 500 hadiths (avec répétitions)",
-        description: "Deuxième recueil le plus authentique après Sahih al-Boukhari. Il regroupe les différentes variantes d'un même hadith par thème afin de faciliter la comparaison des chaînes de transmission."
-      },
-      "Sunan Abi Dawud": {
-        author: "Imam Abou Dawoud as-Sijistani (202–275 H)",
-        category: "Al-Kutub as-Sittah (Livre 3/6)",
-        volume: "Environ 5 274 hadiths",
-        description: "Recueil centré sur les hadiths liés à la jurisprudence (fiqh) et aux règles pratiques de la vie quotidienne, incluant aussi des récits jugés acceptables ou faibles avec précision."
-      },
-      "Jami' at-Tirmidhi": {
-        author: "Imam Abou 'Isa at-Tirmidhi (209–279 H)",
-        category: "Al-Kutub as-Sittah (Livre 4/6)",
-        volume: "Environ 3 956 hadiths",
-        description: "Ouvrage complet qui couvre la jurisprudence, le comportement, la biographie prophétique et l'exégèse, tout en précisant le degré de chaque hadith et les positions des savants."
-      },
-      "Sunan an-Nasa'i": {
-        author: "Imam Ahmad ibn Shu'ayb an-Nasa'i (215–303 H)",
-        category: "Al-Kutub as-Sittah (Livre 5/6)",
-        volume: "Environ 5 761 hadiths",
-        description: "Connu pour la grande rigueur de son auteur dans l'évaluation des rapporteurs et l'organisation fine des chapitres relatifs aux actes d'adoration et aux règles religieuses."
-      },
-      "Sunan Ibn Majah": {
-        author: "Imam Ibn Majah al-Qazwini (209–273 H)",
-        category: "Al-Kutub as-Sittah (Livre 6/6)",
-        volume: "Environ 4 341 hadiths",
-        description: "Sixième ouvrage des Kutub as-Sittah, riche en hadiths pratiques et moraux, comprenant plusieurs récits supplémentaires absents des cinq autres recueils."
-      },
-      "Al-Muwatta": {
-        author: "Imam Malik ibn Anas (93–179 H)",
-        category: "Recueil fondateur (Fiqh & Hadith)",
-        volume: "Environ 1 720 à 1 985 récits selon versions",
-        description: "L'un des plus anciens recueils écrits de hadiths et de jurisprudence, reflétant la pratique de Médine, les paroles du Prophète, des Compagnons et des avis juridiques."
-      },
-      "Musnad Ahmad": {
-        author: "Imam Ahmad ibn Hanbal (164–241 H)",
-        category: "Grande encyclopédie (Musnad)",
-        volume: "Près de 27 000 hadiths",
-        description: "Vaste compilation classée non pas par thème juridique, mais par Compagnon rapporteur (en commençant par les dix promis au Paradis), offrant un large éventail de narrations."
-      },
-      "Sunan ad-Darimi": {
-        author: "Imam 'Abd Allah ad-Darimi (181–255 H)",
-        category: "Recueil classique de Sunan",
-        volume: "Environ 3 550 hadiths",
-        description: "Recueil structuré par chapitres thématiques et juridiques, apprécié pour son introduction consacrée à la valeur de la science et à la transmission du savoir."
-      },
-      "Riyad as-Salihin": {
-        author: "Imam Yahya ibn Sharaf an-Nawawi (631–676 H)",
-        category: "Compilation thématique pratique",
-        volume: "1 896 hadiths répartis en 372 chapitres",
-        description: "Ouvrage très répandu réunissant des hadiths authentiques sur la sincérité, l'éthique, l'adoration, les relations sociales et la réforme du cœur pour la vie quotidienne."
-      },
-      "Kitab al-Kafi": {
-        author: "Cheikh Muhammad ibn Ya'qub al-Kulayni (m. 329 H)",
-        category: "Al-Kutub al-Arba'a (Livre 1/4)",
-        volume: "Plus de 16 000 récits",
-        description: "Premier des Quatre Livres majeurs de la tradition chiite duodécimaine, divisé en trois parties : les principes de la foi (Usul), la jurisprudence (Furu') et les lettres/récits divers (Rawda)."
-      },
-      "Man La Yahduruhu al-Faqih": {
-        author: "Cheikh as-Saduq / Ibn Babawayh (306–381 H)",
-        category: "Al-Kutub al-Arba'a (Livre 2/4)",
-        volume: "Environ 5 963 récits",
-        description: "Deuxième des Quatre Livres chiites, conçu comme un guide pratique des règles juridiques et rituelles quotidiennes à destination des croyants et des étudiants."
-      },
-      "Tahdhib al-Ahkam": {
-        author: "Cheikh Muhammad ibn al-Hassan at-Tusi (385–460 H)",
-        category: "Al-Kutub al-Arba'a (Livre 3/4)",
-        volume: "Environ 13 590 récits",
-        description: "Troisième des Quatre Livres chiites, rédigé initialement comme un commentaire juridique de l'ouvrage al-Muqni'a afin d'harmoniser et expliquer les traditions."
-      },
-      "Al-Istibsar": {
-        author: "Cheikh Muhammad ibn al-Hassan at-Tusi (385–460 H)",
-        category: "Al-Kutub al-Arba'a (Livre 4/4)",
-        volume: "Environ 5 511 récits",
-        description: "Quatrième des Quatre Livres chiites, consacré à l'examen des récits apparemment divergents sur les statuts juridiques et aux méthodes pour les concilier."
-      }
-    };
-
-    const hadiths = [
+    const defaultHadiths = [
       {
         id: 1,
-        book: "Sahih al-Boukhari",
         arabic: "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
         translation: "Les actes ne valent que par les intentions, et chacun n’a pour lui que ce qu’il a véritablement eu l’intention d’accomplir.",
         narrator: "Rapporté par Omar ibn al-Khattab (qu'Allah soit satisfait de lui)",
-        collection: "Sahih al-Boukhari (n° 1) — Livre : Sahih al-Boukhari",
+        collection: "Sahih al-Boukhari (n° 1) & Sahih Mouslim (n° 1907)",
         grade: "Sahih",
         theme: "Sincérité & Intention",
         explanation: "Ce hadith fondateur rappelle que la valeur d’une action — qu’il s’agisse d’une adoration ou d’une activité quotidienne utile aux autres — dépend de la sincérité de l’intention tournée vers Allah.",
@@ -594,23 +472,21 @@
       },
       {
         id: 2,
-        book: "Sahih al-Boukhari",
-        arabic: "لَيْسَ الشَّدِيدُ بِالصُّرَعَةِ، إِنَّمَا الشَّدِيدُ الَّذِي يَمْلِكُ نَفْسَهُ عِنْدَ الْغَضَبِ",
-        translation: "Le fort n’est pas celui qui terrasse son adversaire à la lutte, mais le fort est celui qui se maîtrise au moment de la colère.",
-        narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sahih al-Boukhari (n° 6114) — Livre : Sahih al-Boukhari",
+        arabic: "خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ، وَأَنَا خَيْرُكُمْ لِأَهْلِي",
+        translation: "Les meilleurs d’entre vous sont les meilleurs envers leur famille, et je suis le meilleur d’entre vous envers ma famille.",
+        narrator: "Rapporté par Aïcha (qu'Allah soit satisfait d'elle)",
+        collection: "Sunan at-Tirmidhi (n° 3895)",
         grade: "Sahih",
-        theme: "Maîtrise de soi",
-        explanation: "La colère peut entraîner des paroles ou des gestes regrettables. Savoir retenir sa colère protège les relations humaines et témoigne d’une grande force intérieure.",
-        takeaways: ["Gestion de la colère", "Maîtrise de soi", "Sagesse"]
+        theme: "Famille & Foyer",
+        explanation: "La véritable noblesse de caractère se mesure d’abord dans l’intimité du foyer : douceur, écoute, patience, entraide et respect au quotidien.",
+        takeaways: ["Bonté familiale", "Comportement au foyer", "Modèle prophétique"]
       },
       {
         id: 3,
-        book: "Sahih Mouslim",
         arabic: "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيُكْرِمْ جَارَهُ",
         translation: "Que celui qui croit en Allah et au Jour dernier honore son voisin.",
         narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sahih Mouslim (n° 47) — Livre : Sahih Mouslim",
+        collection: "Sahih al-Boukhari (n° 6018) & Sahih Mouslim (n° 47)",
         grade: "Sahih",
         theme: "Cohésion & Voisinage",
         explanation: "Le respect du voisinage est un pilier de la vie communautaire : préserver sa tranquillité, l’aider dans le besoin et entretenir de bonnes relations.",
@@ -618,287 +494,49 @@
       },
       {
         id: 4,
-        book: "Sahih Mouslim",
-        arabic: "تَهَادَوْا تَحَابُّوا",
-        translation: "Offrez-vous des cadeaux, vous vous aimerez les uns les autres.",
+        arabic: "لَيْسَ الشَّدِيدُ بِالصُّرَعَةِ، إِنَّمَا الشَّدِيدُ الَّذِي يَمْلِكُ نَفْسَهُ عِنْدَ الْغَضَبِ",
+        translation: "Le fort n’est pas celui qui terrasse son adversaire à la lutte, mais le fort est celui qui se maîtrise au moment de la colère.",
         narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sahih Mouslim — Livre : Sahih Mouslim",
-        grade: "Hassan",
-        theme: "Miséricorde & Entraide",
-        explanation: "Le geste simple d'offrir renforce l'affection, apaise les cœurs et tisse des liens durables au sein de la famille et de la société.",
-        takeaways: ["Générosité", "Affection fraternelle", "Lien social"]
+        collection: "Sahih al-Boukhari (n° 6114) & Sahih Mouslim (n° 2609)",
+        grade: "Sahih",
+        theme: "Maîtrise de soi",
+        explanation: "La colère peut entraîner des paroles ou des gestes regrettables. Savoir retenir sa colère protège les relations humaines et témoigne d’une grande force intérieure.",
+        takeaways: ["Gestion de la colère", "Maîtrise de soi", "Sagesse"]
       },
       {
         id: 5,
-        book: "Sunan Abi Dawud",
-        arabic: "إِنَّ اللَّهَ يَبْعَثُ لِهَذِهِ الْأُمَّةِ عَلَى رَأْسِ كُلِّ مِائَةِ سَنَةٍ مَنْ يُجَدِّدُ لَهَا دِينَهَا",
-        translation: "Allah envoie à cette communauté, au début de chaque siècle, quelqu’un qui renouvelle pour elle sa religion.",
-        narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sunan Abi Dawud (n° 4291) — Livre : Sunan Abi Dawud",
-        grade: "Sahih",
-        theme: "Réforme & Science",
-        explanation: "Ce hadith met en lumière l’importance de préserver la compréhension authentique de la religion et de raviver la science utile à chaque époque.",
-        takeaways: ["Renouveau (Tajdid)", "Transmission du savoir", "Préservation de la Sounna"]
-      },
-      {
-        id: 6,
-        book: "Sunan Abi Dawud",
-        arabic: "أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ",
-        translation: "Les œuvres les plus aimées d’Allah sont les plus régulières, même si elles sont peu abondantes.",
-        narrator: "Rapporté par Aïcha (qu'Allah soit satisfait d'elle)",
-        collection: "Sunan Abi Dawud — Livre : Sunan Abi Dawud",
-        grade: "Sahih",
-        theme: "Sincérité & Intention",
-        explanation: "La constance quotidienne, même modeste, forme une habitude durable qui structure la vie spirituelle et morale.",
-        takeaways: ["Régularité", "Petits pas durables", "Discipline"]
-      },
-      {
-        id: 7,
-        book: "Jami' at-Tirmidhi",
-        arabic: "خَيْرُكُمْ خَيْرُكُمْ لِأَهْلِهِ، وَأَنَا خَيْرُكُمْ لِأَهْلِي",
-        translation: "Les meilleurs d’entre vous sont les meilleurs envers leur famille, et je suis le meilleur d’entre vous envers ma famille.",
-        narrator: "Rapporté par Aïcha (qu'Allah soit satisfait d'elle)",
-        collection: "Jami' at-Tirmidhi (n° 3895) — Livre : Jami' at-Tirmidhi",
-        grade: "Sahih",
-        theme: "Famille & Foyer",
-        explanation: "La véritable noblesse de caractère se mesure d’abord dans l’intimité du foyer : douceur, écoute, patience, entraide et respect au quotidien.",
-        takeaways: ["Bonté familiale", "Comportement au foyer", "Modèle prophétique"]
-      },
-      {
-        id: 8,
-        book: "Jami' at-Tirmidhi",
-        arabic: "تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ",
-        translation: "Ton sourire face à ton frère est pour toi une aumône.",
-        narrator: "Rapporté par Abou Dharr (qu'Allah soit satisfait de lui)",
-        collection: "Jami' at-Tirmidhi (n° 1956) — Livre : Jami' at-Tirmidhi",
-        grade: "Hassan",
-        theme: "Cohésion & Voisinage",
-        explanation: "Une attitude ouverte et bienveillante coûte peu matériellement mais apaise l'autre et encourage la concorde.",
-        takeaways: ["Sourire", "Bienveillance", "Aumône morale"]
-      },
-      {
-        id: 9,
-        book: "Sunan an-Nasa'i",
-        arabic: "حُبِّبَ إِلَيَّ مِنْ دُنْيَاكُمْ النِّسَاءُ وَالطِّيبُ، وَجُعِلَتْ قُرَّةُ عَيْنِي فِي الصَّلَاةِ",
-        translation: "Parmi les choses de votre bas-monde, ont été rendues aimables à mes yeux les femmes et le parfum, et la fraîcheur de mes yeux a été placée dans la prière.",
-        narrator: "Rapporté par Anas ibn Malik (qu'Allah soit satisfait de lui)",
-        collection: "Sunan an-Nasa'i (n° 3939) — Livre : Sunan an-Nasa'i",
-        grade: "Hassan",
-        theme: "Adoration & Prière",
-        explanation: "La prière n’est pas une simple charge formelle : elle est un moment d’apaisement, de recueillement et de sérénité intérieure pour le croyant.",
-        takeaways: ["Apaisement par la prière", "Recueillement", "Équilibre de vie"]
-      },
-      {
-        id: 10,
-        book: "Sunan an-Nasa'i",
-        arabic: "الْحَيَاءُ وَالْإِيمَانُ قُرِنَا جَمِيعًا",
-        translation: "La pudeur et la foi sont étroitement liées ensemble.",
-        narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sunan an-Nasa'i — Livre : Sunan an-Nasa'i",
-        grade: "Hassan",
-        theme: "Maîtrise de soi",
-        explanation: "La pudeur pousse à la retenue, à la dignité et au respect des limites morales en public comme en privé.",
-        takeaways: ["Pudeur (Haya)", "Dignité", "Éthique"]
-      },
-      {
-        id: 11,
-        book: "Sunan Ibn Majah",
-        arabic: "طَلَبُ الْعِلْمِ فَرِيضَةٌ عَلَى كُلِّ مُسْلِمٍ",
-        translation: "La recherche de la science est une obligation pour chaque musulman.",
-        narrator: "Rapporté par Anas ibn Malik (qu'Allah soit satisfait de lui)",
-        collection: "Sunan Ibn Majah (n° 224) — Livre : Sunan Ibn Majah",
-        grade: "Hassan",
-        theme: "Réforme & Science",
-        explanation: "Apprendre ce qui est nécessaire pour bien pratiquer sa foi, agir avec droiture et servir la société est un devoir fondamental.",
-        takeaways: ["Apprentissage continu", "Science utile", "Devoir de s'instruire"]
-      },
-      {
-        id: 12,
-        book: "Sunan Ibn Majah",
-        arabic: "مَنْ نَفَّسَ عَنْ مُؤْمِنٍ كُرْبَةً مِنْ كُرَبِ الدُّنْيَا نَفَّسَ اللَّهُ عَنْهُ كُرْبَةً مِنْ كُرَبِ يَوْمِ الْقِيَامَةِ",
-        translation: "Celui qui soulage un croyant d'une détresse de ce bas-monde, Allah le soulagera d'une détresse du Jour de la Résurrection.",
-        narrator: "Rapporté par Abou Hourayra (qu'Allah soit satisfait de lui)",
-        collection: "Sunan Ibn Majah — Livre : Sunan Ibn Majah",
+        arabic: "مَنْ لاَ يَرْحَمُ لاَ يُرْحَمُ",
+        translation: "Celui qui ne fait pas miséricorde ne recevra pas de miséricorde.",
+        narrator: "Rapporté par Jarir ibn Abdillah (qu'Allah soit satisfait de lui)",
+        collection: "Sahih al-Boukhari (n° 7376) & Sahih Mouslim (n° 2319)",
         grade: "Sahih",
         theme: "Miséricorde & Entraide",
-        explanation: "Soutenir concrètement une personne en difficulté renforce la solidarité communautaire et appelle la miséricorde divine.",
-        takeaways: ["Entraide", "Soulagement d'autrui", "Solidarité"]
-      },
-      {
-        id: 13,
-        book: "Al-Muwatta",
-        arabic: "تَرَكْتُ فِيكُمْ أَمْرَيْنِ لَنْ تَضِلُّوا مَا تَمَسَّكْتُمْ بِهِمَا: كِتَابَ اللَّهِ وَسُنَّةَ نَبِيِّهِ",
-        translation: "J’ai laissé parmi vous deux choses tant que vous vous y attacherez, vous ne vous égarerez jamais : le Livre d’Allah et la Sounna de Son Prophète.",
-        narrator: "Rapporté par l'imam Malik (qu'Allah lui fasse miséricorde)",
-        collection: "Al-Muwatta — Livre : Al-Muwatta",
-        grade: "Hassan",
-        theme: "Réforme & Science",
-        explanation: "L’attachement au Coran et à la Sounna constitue la boussole qui guide le croyant et préserve l’unité des repères.",
-        takeaways: ["Coran et Sounna", "Guidance", "Droiture"]
-      },
-      {
-        id: 14,
-        book: "Al-Muwatta",
-        arabic: "إِنَّمَا بُعِثْتُ لِأُتَمِّمَ مَكَارِمَ الْأَخْلَاقِ",
-        translation: "Je n'ai été envoyé que pour parfaire les nobles caractères.",
-        narrator: "Rapporté dans Al-Muwatta",
-        collection: "Al-Muwatta — Livre : Al-Muwatta",
-        grade: "Hassan",
-        theme: "Famille & Foyer",
-        explanation: "L'élévation du comportement moral est au cœur du message prophétique et irrigue toutes les dimensions de la vie.",
-        takeaways: ["Noblesse de caractère", "Éthique quotidienne", "Exemplarité"]
-      },
-      {
-        id: 15,
-        book: "Musnad Ahmad",
-        arabic: "مَا مَلَأَ آدَمِيٌّ وِعَاءً شَرًّا مِنْ بَطْنٍ",
-        translation: "Le fils d’Adam n’a jamais rempli de récipient pire que son ventre.",
-        narrator: "Rapporté par Al-Miqdam ibn Ma'dikarib (qu'Allah soit satisfait de lui)",
-        collection: "Musnad Ahmad (n° 17186) — Livre : Musnad Ahmad",
-        grade: "Sahih",
-        theme: "Maîtrise de soi",
-        explanation: "La modération dans ce que l’on consomme favorise la santé du corps, la clarté de l’esprit et la discipline personnelle.",
-        takeaways: ["Modération", "Hygiène de vie", "Discipline"]
-      },
-      {
-        id: 16,
-        book: "Musnad Ahmad",
-        arabic: "ارْحَمُوا مَنْ فِي الْأَرْضِ يَرْحَمْكُمْ مَنْ فِي السَّمَاءِ",
-        translation: "Faites miséricorde à ceux qui sont sur terre, celui qui est au ciel vous fera miséricorde.",
-        narrator: "Rapporté par 'Abd Allah ibn 'Amr (qu'Allah soit satisfait de lui)",
-        collection: "Musnad Ahmad — Livre : Musnad Ahmad",
-        grade: "Sahih",
-        theme: "Miséricorde & Entraide",
-        explanation: "La compassion manifestée envers les êtres vivants est une clé de la miséricorde d'Allah envers le croyant.",
-        takeaways: ["Miséricorde universelle", "Douceur", "Grâce"]
-      },
-      {
-        id: 17,
-        book: "Sunan ad-Darimi",
-        arabic: "إِنَّ مِنْ أَفْضَلِ أَيَّامِكُمْ يَوْمَ الْجُمُعَةِ",
-        translation: "Parmi vos meilleurs jours figure le jour du vendredi.",
-        narrator: "Rapporté par Aws ibn Aws (qu'Allah soit satisfait de lui)",
-        collection: "Sunan ad-Darimi — Livre : Sunan ad-Darimi",
-        grade: "Sahih",
-        theme: "Adoration & Prière",
-        explanation: "Le vendredi occupe une place particulière dans la semaine pour le rassemblement communautaire, l’invocation et le rappel.",
-        takeaways: ["Jour du vendredi", "Vie communautaire", "Rappel"]
-      },
-      {
-        id: 18,
-        book: "Sunan ad-Darimi",
-        arabic: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ",
-        translation: "Quiconque emprunte un chemin à la recherche d'une science, Allah lui facilite un chemin vers le Paradis.",
-        narrator: "Rapporté dans Sunan ad-Darimi",
-        collection: "Sunan ad-Darimi — Livre : Sunan ad-Darimi",
-        grade: "Sahih",
-        theme: "Réforme & Science",
-        explanation: "La démarche d'apprentissage sincère est valorisée et facilitée lorsqu'elle vise le bien et la compréhension juste.",
-        takeaways: ["Quête du savoir", "Facilitation", "Récompense"]
-      },
-      {
-        id: 19,
-        book: "Kitab al-Kafi",
-        arabic: "حُسْنُ الْخُلُقِ يَزِيدُ فِي الرِّزْقِ",
-        translation: "Le bon comportement accroît la subsistance.",
-        narrator: "Rapporté dans Kitab al-Kafi",
-        collection: "Kitab al-Kafi — Livre : Kitab al-Kafi",
-        grade: "Hassan",
-        theme: "Cohésion & Voisinage",
-        explanation: "La droiture, l’honnêteté et la bienveillance dans les rapports humains ouvrent des portes de confiance et de bénédiction.",
-        takeaways: ["Bon caractère", "Confiance mutuelle", "Bénédiction"]
-      },
-      {
-        id: 20,
-        book: "Kitab al-Kafi",
-        arabic: "الْعَقْلُ دَلِيلُ الْمُؤْمِنِ",
-        translation: "La raison est le guide du croyant.",
-        narrator: "Rapporté dans Kitab al-Kafi",
-        collection: "Kitab al-Kafi — Livre : Kitab al-Kafi",
-        grade: "Hassan",
-        theme: "Réforme & Science",
-        explanation: "Le discernement et la réflexion éclairée aident à orienter les choix et à distinguer le bien du nuisible.",
-        takeaways: ["Raison et discernement", "Réflexion", "Sagesse"]
-      },
-      {
-        id: 21,
-        book: "Man La Yahduruhu al-Faqih",
-        arabic: "أَفْضَلُ الْأَعْمَالِ أَحْمَزُهَا",
-        translation: "Les œuvres les plus méritoires sont celles qui demandent le plus d’effort et de constance.",
-        narrator: "Rapporté dans Man La Yahduruhu al-Faqih",
-        collection: "Man La Yahduruhu al-Faqih — Livre : Man La Yahduruhu al-Faqih",
-        grade: "Hassan",
-        theme: "Sincérité & Intention",
-        explanation: "L’engagement sincère et persévérant dans le bien porte des fruits durables dans la vie spirituelle et sociale.",
-        takeaways: ["Persévérance", "Effort sincère", "Constance"]
-      },
-      {
-        id: 22,
-        book: "Man La Yahduruhu al-Faqih",
-        arabic: "صِلَةُ الرَّحِمِ تَعْمُرُ الدِّيَارَ",
-        translation: "Le maintien des liens familiaux fait prospérer les foyers.",
-        narrator: "Rapporté dans Man La Yahduruhu al-Faqih",
-        collection: "Man La Yahduruhu al-Faqih — Livre : Man La Yahduruhu al-Faqih",
-        grade: "Hassan",
-        theme: "Famille & Foyer",
-        explanation: "Prendre des nouvelles de sa famille, soutenir ses proches et préserver l'union renforcent la stabilité du foyer.",
-        takeaways: ["Liens familiaux", "Prospérité du foyer", "Union"]
-      },
-      {
-        id: 23,
-        book: "Tahdhib al-Ahkam",
-        arabic: "الْمُؤْمِنُ مِرْآةُ الْمُؤْمِنِ",
-        translation: "Le croyant est le miroir du croyant.",
-        narrator: "Rapporté dans Tahdhib al-Ahkam",
-        collection: "Tahdhib al-Ahkam — Livre : Tahdhib al-Ahkam",
-        grade: "Hassan",
-        theme: "Miséricorde & Entraide",
-        explanation: "Le conseil sincère, l’entraide fraternelle et l’attention portée à l’autre reflètent une solidarité authentique.",
-        takeaways: ["Fraternité", "Conseil bienveillant", "Solidarité"]
-      },
-      {
-        id: 24,
-        book: "Tahdhib al-Ahkam",
-        arabic: "الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ",
-        translation: "La bonne parole est une aumône.",
-        narrator: "Rapporté dans Tahdhib al-Ahkam",
-        collection: "Tahdhib al-Ahkam — Livre : Tahdhib al-Ahkam",
-        grade: "Hassan",
-        theme: "Cohésion & Voisinage",
-        explanation: "Choisir des mots justes, encourageants et respectueux apaise les tensions et diffuse une ambiance saine.",
-        takeaways: ["Parole bienveillante", "Respect", "Paix sociale"]
-      },
-      {
-        id: 25,
-        book: "Al-Istibsar",
-        arabic: "الدُّعَاءُ سِلَاحُ الْمُؤْمِنِ",
-        translation: "L’invocation est l’arme du croyant.",
-        narrator: "Rapporté dans Al-Istibsar",
-        collection: "Al-Istibsar — Livre : Al-Istibsar",
-        grade: "Hassan",
-        theme: "Adoration & Prière",
-        explanation: "Se tourner vers Allah par l’invocation dans l’épreuve comme dans la facilité nourrit l’espérance et la sérénité.",
-        takeaways: ["Invocation (Dou'a)", "Espérance", "Lien avec Allah"]
-      },
-      {
-        id: 26,
-        book: "Al-Istibsar",
-        arabic: "الصَّبْرُ نِصْفُ الْإِيمَانِ",
-        translation: "La patience est la moitié de la foi.",
-        narrator: "Rapporté dans Al-Istibsar",
-        collection: "Al-Istibsar — Livre : Al-Istibsar",
-        grade: "Hassan",
-        theme: "Maîtrise de soi",
-        explanation: "La patience face aux épreuves et dans l'obéissance stabilise le cœur et aide à traverser les moments difficiles.",
-        takeaways: ["Patience (Sabr)", "Endurance", "Sérénité"]
+        explanation: "La miséricorde envers les créatures — humains, personnes vulnérables, enfants et animaux — attire la miséricorde d’Allah et adoucit les cœurs.",
+        takeaways: ["Miséricorde", "Compassion", "Lien avec Allah"]
       }
     ];
+
+    const bookLabels = {
+      bukhari: "Sahih al-Boukhari",
+      muslim: "Sahih Mouslim",
+      abudawud: "Sunan Abi Dawud",
+      tirmidhi: "Jami' at-Tirmidhi",
+      nasai: "Sunan an-Nasa'i",
+      ibnmajah: "Sunan Ibn Majah",
+      malik: "Al-Muwatta (Imam Malik)"
+    };
+
+    const pageSize = 15;
+    let activeHadiths = [...defaultHadiths];
 
     const state = {
       search: "",
       book: "all",
       theme: "Tous",
       grade: "all",
+      page: 1,
+      loading: false,
+      error: "",
       studyMode: false,
       darkMode: false
     };
@@ -913,28 +551,73 @@
     const toggleStudyBtnEl = document.getElementById("toggleStudyBtn");
     const toggleThemeBtnEl = document.getElementById("toggleThemeBtn");
     const studyHintEl = document.getElementById("studyHint");
-    const bookDetailBoxEl = document.getElementById("bookDetailBox");
-    const bookDetailTitleEl = document.getElementById("bookDetailTitle");
-    const bookDetailCategoryEl = document.getElementById("bookDetailCategory");
-    const bookDetailMetaEl = document.getElementById("bookDetailMeta");
-    const bookDetailDescEl = document.getElementById("bookDetailDesc");
+    const pagerBarEl = document.getElementById("pagerBar");
+    const prevPageBtnEl = document.getElementById("prevPageBtn");
+    const nextPageBtnEl = document.getElementById("nextPageBtn");
+    const pageIndicatorEl = document.getElementById("pageIndicator");
 
-    function renderBookDetail() {
-      if (state.book === "all" || !booksInfo[state.book]) {
-        bookDetailBoxEl.style.display = "none";
+    async function loadBookFromApi(bookKey) {
+      if (bookKey === "all") {
+        activeHadiths = [...defaultHadiths];
+        state.page = 1;
+        state.error = "";
+        renderThemeChips();
+        renderHadiths();
         return;
       }
-      const info = booksInfo[state.book];
-      bookDetailTitleEl.textContent = state.book;
-      bookDetailCategoryEl.textContent = info.category;
-      bookDetailMetaEl.textContent = `${info.author} — ${info.volume}`;
-      bookDetailDescEl.textContent = info.description;
-      bookDetailBoxEl.style.display = "block";
+
+      state.loading = true;
+      state.error = "";
+      state.page = 1;
+      renderHadiths();
+
+      const araUrl = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${bookKey}.json`;
+      const engUrl = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${bookKey}.json`;
+
+      try {
+        const [araRes, engRes] = await Promise.all([fetch(araUrl), fetch(engUrl)]);
+        if (!araRes.ok) throw new Error("Impossible de charger le recueil.");
+        const araData = await araRes.json();
+        const engData = engRes.ok ? await engRes.json() : { hadiths: [] };
+
+        const engMap = new Map();
+        (engData.hadiths || []).forEach(h => {
+          engMap.set(String(h.hadithnumber), h.text || "");
+        });
+
+        const list = araData.hadiths || [];
+        activeHadiths = list.map((h, idx) => {
+          const num = String(h.hadithnumber ?? idx + 1);
+          const engText = engMap.get(num) || "Texte arabe chargé depuis le recueil.";
+          const grades = Array.isArray(h.grades) && h.grades.length > 0 ? h.grades[0].grade : "Sahih";
+          const normalizedGrade = /hasan|hassan/i.test(grades) ? "Hassan" : "Sahih";
+          const sectionTitle = araData.metadata?.section?.[h.reference?.book] || bookLabels[bookKey];
+
+          return {
+            id: Number(h.hadithnumber) || idx + 1,
+            arabic: h.text || "",
+            translation: engText,
+            narrator: `${bookLabels[bookKey]} — Hadith n° ${num}`,
+            collection: `${bookLabels[bookKey]} (n° ${num})`,
+            grade: normalizedGrade,
+            theme: String(sectionTitle).slice(0, 38),
+            explanation: `Extrait du recueil ${bookLabels[bookKey]} (hadith n° ${num}).`,
+            takeaways: [bookLabels[bookKey], `Hadith n° ${num}`]
+          };
+        });
+      } catch (err) {
+        state.error = "Connexion au recueil impossible pour le moment. Vérifiez votre accès internet.";
+        activeHadiths = [];
+      } finally {
+        state.loading = false;
+        renderThemeChips();
+        renderHadiths();
+      }
     }
 
     function getThemes() {
-      const unique = Array.from(new Set(hadiths.map(h => h.theme)));
-      return ["Tous", ...unique];
+      const unique = Array.from(new Set(activeHadiths.map(h => h.theme)));
+      return ["Tous", ...unique.slice(0, 12)];
     }
 
     function renderThemeChips() {
@@ -952,6 +635,7 @@
       themeChipsEl.querySelectorAll(".chip").forEach(btn => {
         btn.addEventListener("click", () => {
           state.theme = btn.dataset.theme;
+          state.page = 1;
           renderThemeChips();
           renderHadiths();
         });
@@ -960,12 +644,10 @@
 
     function getFilteredHadiths() {
       const q = state.search.trim().toLowerCase();
-      return hadiths.filter(item => {
-        const matchesBook = state.book === "all" || item.book === state.book;
+      return activeHadiths.filter(item => {
         const matchesTheme = state.theme === "Tous" || item.theme === state.theme;
         const matchesGrade = state.grade === "all" || item.grade === state.grade;
         const searchableText = [
-          item.book,
           item.arabic,
           item.translation,
           item.narrator,
@@ -976,16 +658,44 @@
         ].join(" ").toLowerCase();
 
         const matchesQuery = !q || searchableText.includes(q);
-        return matchesBook && matchesTheme && matchesGrade && matchesQuery;
+        return matchesTheme && matchesGrade && matchesQuery;
       });
     }
 
     function renderHadiths() {
-      renderBookDetail();
+      if (state.loading) {
+        pagerBarEl.style.display = "none";
+        resultsCountEl.textContent = "Chargement des hadiths du livre...";
+        hadithListEl.innerHTML = `<div class="empty-state"><p>Chargement en cours...</p></div>`;
+        return;
+      }
+
+      if (state.error) {
+        pagerBarEl.style.display = "none";
+        resultsCountEl.textContent = "0 hadith affiché";
+        hadithListEl.innerHTML = `<div class="empty-state"><p>${escapeHtml(state.error)}</p></div>`;
+        return;
+      }
+
       const filtered = getFilteredHadiths();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * pageSize;
+      const pageItems = filtered.slice(start, start + pageSize);
+
       resultsCountEl.textContent = `${filtered.length} hadith${filtered.length > 1 ? "s" : ""} trouvé${filtered.length > 1 ? "s" : ""}`;
 
-      if (filtered.length === 0) {
+      if (filtered.length > pageSize) {
+        pagerBarEl.style.display = "flex";
+        pageIndicatorEl.textContent = `Page ${state.page} / ${totalPages}`;
+        prevPageBtnEl.disabled = state.page <= 1;
+        nextPageBtnEl.disabled = state.page >= totalPages;
+      } else {
+        pagerBarEl.style.display = "none";
+      }
+
+      if (pageItems.length === 0) {
         hadithListEl.innerHTML = `
           <div class="empty-state">
             <p>Aucun hadith ne correspond à votre recherche ou à vos filtres.</p>
@@ -996,12 +706,11 @@
 
       const hiddenClass = state.studyMode ? "hidden-study" : "";
 
-      hadithListEl.innerHTML = filtered.map(h => `
+      hadithListEl.innerHTML = pageItems.map(h => `
         <article class="hadith-card" data-id="${h.id}">
           <div class="card-top">
             <span class="source-info">${escapeHtml(h.collection)}</span>
             <div class="badges">
-              <span class="badge">${escapeHtml(h.book)}</span>
               <span class="badge sahih">${escapeHtml(h.grade)}</span>
               <span class="badge">${escapeHtml(h.theme)}</span>
             </div>
@@ -1036,7 +745,7 @@
 
       hadithListEl.querySelectorAll(".copy-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-          const item = hadiths.find(x => x.id === Number(btn.dataset.copyId));
+          const item = activeHadiths.find(x => x.id === Number(btn.dataset.copyId));
           if (!item) return;
           const formatted = `${item.arabic}\n\n« ${item.translation} »\n— ${item.narrator} (${item.collection})`;
           navigator.clipboard?.writeText(formatted);
@@ -1066,17 +775,37 @@
 
     searchInputEl.addEventListener("input", (e) => {
       state.search = e.target.value;
+      state.page = 1;
       renderHadiths();
     });
 
     bookFilterEl.addEventListener("change", (e) => {
       state.book = e.target.value;
-      renderHadiths();
+      state.theme = "Tous";
+      loadBookFromApi(state.book);
     });
 
     gradeFilterEl.addEventListener("change", (e) => {
       state.grade = e.target.value;
+      state.page = 1;
       renderHadiths();
+    });
+
+    prevPageBtnEl.addEventListener("click", () => {
+      if (state.page > 1) {
+        state.page -= 1;
+        renderHadiths();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    nextPageBtnEl.addEventListener("click", () => {
+      const totalPages = Math.max(1, Math.ceil(getFilteredHadiths().length / pageSize));
+      if (state.page < totalPages) {
+        state.page += 1;
+        renderHadiths();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     });
 
     resetBtnEl.addEventListener("click", () => {
@@ -1084,9 +813,11 @@
       state.book = "all";
       state.theme = "Tous";
       state.grade = "all";
+      state.page = 1;
       searchInputEl.value = "";
       bookFilterEl.value = "all";
       gradeFilterEl.value = "all";
+      activeHadiths = [...defaultHadiths];
       renderThemeChips();
       renderHadiths();
     });
