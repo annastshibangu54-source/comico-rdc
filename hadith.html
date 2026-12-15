@@ -528,6 +528,7 @@
 
     const pageSize = 15;
     let activeHadiths = [...defaultHadiths];
+    const translationCache = new Map();
 
     const state = {
       search: "",
@@ -556,6 +557,40 @@
     const nextPageBtnEl = document.getElementById("nextPageBtn");
     const pageIndicatorEl = document.getElementById("pageIndicator");
 
+    async function translateToFrench(text) {
+      const clean = (text || "").trim();
+      if (!clean) return "";
+      if (translationCache.has(clean)) {
+        return translationCache.get(clean);
+      }
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 480))}&langpair=en|fr`;
+        const res = await fetch(url);
+        if (!res.ok) return clean;
+        const data = await res.json();
+        const translated = data?.responseData?.translatedText || clean;
+        translationCache.set(clean, translated);
+        return translated;
+      } catch {
+        return clean;
+      }
+    }
+
+    async function localizeVisiblePageToFrench(items) {
+      const pending = items.filter(item => item.needsFrench && !item.translationFr);
+      if (pending.length === 0) return;
+
+      await Promise.all(
+        pending.map(async (item) => {
+          item.translationFr = await translateToFrench(item.translationEn);
+        })
+      );
+
+      if (state.book !== "all" && !state.loading) {
+        renderHadiths(false);
+      }
+    }
+
     async function loadBookFromApi(bookKey) {
       if (bookKey === "all") {
         activeHadiths = [...defaultHadiths];
@@ -572,23 +607,40 @@
       renderHadiths();
 
       const araUrl = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${bookKey}.json`;
+      const fraUrl = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/fra-${bookKey}.json`;
       const engUrl = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${bookKey}.json`;
 
       try {
-        const [araRes, engRes] = await Promise.all([fetch(araUrl), fetch(engUrl)]);
+        const [araRes, fraRes, engRes] = await Promise.all([
+          fetch(araUrl),
+          fetch(fraUrl).catch(() => null),
+          fetch(engUrl).catch(() => null)
+        ]);
+
         if (!araRes.ok) throw new Error("Impossible de charger le recueil.");
         const araData = await araRes.json();
-        const engData = engRes.ok ? await engRes.json() : { hadiths: [] };
+        const fraData = fraRes && fraRes.ok ? await fraRes.json() : { hadiths: [] };
+        const engData = engRes && engRes.ok ? await engRes.json() : { hadiths: [] };
+
+        const fraMap = new Map();
+        (fraData.hadiths || []).forEach(h => {
+          if (h.text && h.text.trim()) {
+            fraMap.set(String(h.hadithnumber), h.text.trim());
+          }
+        });
 
         const engMap = new Map();
         (engData.hadiths || []).forEach(h => {
-          engMap.set(String(h.hadithnumber), h.text || "");
+          if (h.text && h.text.trim()) {
+            engMap.set(String(h.hadithnumber), h.text.trim());
+          }
         });
 
         const list = araData.hadiths || [];
         activeHadiths = list.map((h, idx) => {
           const num = String(h.hadithnumber ?? idx + 1);
-          const engText = engMap.get(num) || "Texte arabe chargé depuis le recueil.";
+          const hasFrench = fraMap.has(num);
+          const engText = engMap.get(num) || "";
           const grades = Array.isArray(h.grades) && h.grades.length > 0 ? h.grades[0].grade : "Sahih";
           const normalizedGrade = /hasan|hassan/i.test(grades) ? "Hassan" : "Sahih";
           const sectionTitle = araData.metadata?.section?.[h.reference?.book] || bookLabels[bookKey];
@@ -596,7 +648,10 @@
           return {
             id: Number(h.hadithnumber) || idx + 1,
             arabic: h.text || "",
-            translation: engText,
+            translation: hasFrench ? fraMap.get(num) : "",
+            translationEn: engText,
+            translationFr: hasFrench ? fraMap.get(num) : "",
+            needsFrench: !hasFrench && Boolean(engText),
             narrator: `${bookLabels[bookKey]} — Hadith n° ${num}`,
             collection: `${bookLabels[bookKey]} (n° ${num})`,
             grade: normalizedGrade,
@@ -645,11 +700,12 @@
     function getFilteredHadiths() {
       const q = state.search.trim().toLowerCase();
       return activeHadiths.filter(item => {
+        const displayTrans = item.translationFr || item.translation || item.translationEn || "";
         const matchesTheme = state.theme === "Tous" || item.theme === state.theme;
         const matchesGrade = state.grade === "all" || item.grade === state.grade;
         const searchableText = [
           item.arabic,
-          item.translation,
+          displayTrans,
           item.narrator,
           item.collection,
           item.theme,
@@ -662,7 +718,7 @@
       });
     }
 
-    function renderHadiths() {
+    function renderHadiths(triggerFrenchLocalization = true) {
       if (state.loading) {
         pagerBarEl.style.display = "none";
         resultsCountEl.textContent = "Chargement des hadiths du livre...";
@@ -706,7 +762,9 @@
 
       const hiddenClass = state.studyMode ? "hidden-study" : "";
 
-      hadithListEl.innerHTML = pageItems.map(h => `
+      hadithListEl.innerHTML = pageItems.map(h => {
+        const textFr = h.translationFr || h.translation || (h.needsFrench ? "Traduction en français en cours..." : "Texte arabe du hadith.");
+        return `
         <article class="hadith-card" data-id="${h.id}">
           <div class="card-top">
             <span class="source-info">${escapeHtml(h.collection)}</span>
@@ -718,7 +776,7 @@
 
           <div class="arabic-text">${escapeHtml(h.arabic)}</div>
 
-          <p class="translation ${hiddenClass}">${escapeHtml(h.translation)}</p>
+          <p class="translation ${hiddenClass}">${escapeHtml(textFr)}</p>
           <p class="narrator ${hiddenClass}">${escapeHtml(h.narrator)}</p>
 
           <div class="explanation-box ${hiddenClass}">
@@ -741,13 +799,19 @@
             ` : ""}
           </div>
         </article>
-      `).join("");
+      `;
+      }).join("");
+
+      if (triggerFrenchLocalization) {
+        localizeVisiblePageToFrench(pageItems);
+      }
 
       hadithListEl.querySelectorAll(".copy-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           const item = activeHadiths.find(x => x.id === Number(btn.dataset.copyId));
           if (!item) return;
-          const formatted = `${item.arabic}\n\n« ${item.translation} »\n— ${item.narrator} (${item.collection})`;
+          const textToCopy = item.translationFr || item.translation || "";
+          const formatted = `${item.arabic}\n\n« ${textToCopy} »\n— ${item.narrator} (${item.collection})`;
           navigator.clipboard?.writeText(formatted);
           const original = btn.textContent;
           btn.textContent = "Copié ✓";
