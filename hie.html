@@ -1,0 +1,2960 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Système de Gestion Institutionnelle & Organigramme — COMICO RDC</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Amiri pour l'en-tête institutionnel islamique -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            arabic: ['Amiri', 'serif'],
+          },
+          colors: {
+            emeraldInst: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+              950: '#022c22',
+            },
+            goldInst: {
+              100: '#fef3c7',
+              200: '#fde68a',
+              400: '#fbbf24',
+              500: '#d4af37',
+              600: '#b48a1e',
+              700: '#8c6914',
+            },
+            offWhite: '#f8faf9',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Styles complémentaires pour l'esthétique institutionnelle et les impressions */
+    body {
+      background-color: #f8faf9;
+      color: #1e293b;
+    }
+    .arabic-text {
+      font-family: 'Amiri', serif;
+      direction: rtl;
+    }
+    /* Personnalisation discrète de la barre de défilement */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #065f46;
+      border-radius: 9999px;
+    }
+    .card-hover {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(6, 95, 70, 0.12);
+    }
+    .tab-active {
+      background-color: #065f46;
+      color: #ffffff;
+      border-color: #d4af37;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emeraldInst-800 selection:text-white">
+
+  <!-- Notification Toast (Remplace strictement alert() et confirm()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modale de confirmation personnalisée (Sans confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-goldInst-500/40">
+      <h3 id="confirm-title" class="text-lg font-bold text-emeraldInst-900 mb-2">Confirmation requise</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-100 transition">Annuler</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale de détail complet d'un poste / organe -->
+  <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border-2 border-goldInst-500">
+      <div class="bg-emeraldInst-900 text-white px-6 py-4 rounded-t-xl flex items-center justify-between gap-4">
+        <div>
+          <span id="modal-level-badge" class="inline-block text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-goldInst-500 text-emeraldInst-950 mb-1">Niveau</span>
+          <h3 id="modal-title" class="text-lg sm:text-xl font-bold leading-snug">Titre du poste</h3>
+          <p id="modal-organ" class="text-xs text-emeraldInst-100 mt-0.5">Organe de rattachement</p>
+        </div>
+        <button onclick="closeDetailModal()" class="p-2 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white transition" aria-label="Fermer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        <!-- Contenu injecté dynamiquement -->
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 rounded-b-2xl flex flex-wrap items-center justify-between gap-2">
+        <button id="modal-assign-btn" class="px-4 py-2 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+          Nommer / Affecter un titulaire à ce poste
+        </button>
+        <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-100 transition">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- En-tête Institutionnel Officiel (Conforme à l'Article 3 : Symboles, Devise, Carte RDC & Coran ouvert) -->
+  <header class="bg-gradient-to-r from-emeraldInst-950 via-emeraldInst-900 to-emeraldInst-800 text-white border-b-4 border-goldInst-500 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Emblème SVG officiel COMICO + Titres -->
+        <div class="flex items-center gap-4">
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-goldInst-500 p-1.5 flex-shrink-0 flex items-center justify-center shadow-inner">
+            <!-- SVG Symbolique : Carte de la RDC avec Coran ouvert au centre (Art. 3) -->
+            <svg viewBox="0 0 100 100" class="w-full h-full" aria-label="Symbole officiel COMICO RDC">
+              <!-- Contour stylisé de la RD Congo -->
+              <path d="M22,38 L35,30 L42,18 L58,15 L74,22 L80,35 L76,54 L84,68 L72,82 L60,76 L52,85 L42,74 L38,60 L20,58 L12,52 Z" fill="#065f46" stroke="#d4af37" stroke-width="2.5"/>
+              <!-- Coran ouvert au centre -->
+              <path d="M32,44 Q41,40 50,45 Q59,40 68,44 L68,62 Q59,58 50,63 Q41,58 32,62 Z" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>
+              <line x1="50" y1="45" x2="50" y2="63" stroke="#b48a1e" stroke-width="1.5"/>
+              <line x1="36" y1="49" x2="46" y2="49" stroke="#065f46" stroke-width="1.2"/>
+              <line x1="36" y1="53" x2="46" y2="53" stroke="#065f46" stroke-width="1.2"/>
+              <line x1="54" y1="49" x2="64" y2="49" stroke="#065f46" stroke-width="1.2"/>
+              <line x1="54" y1="53" x2="64" y2="53" stroke="#065f46" stroke-width="1.2"/>
+              <!-- Croissant et étoile dorés au sommet -->
+              <circle cx="50" cy="10" r="3" fill="#fbbf24"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-goldInst-200">
+              <span class="arabic-text text-base font-bold">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span>
+              <span class="hidden sm:inline">•</span>
+              <span class="uppercase tracking-wider font-semibold">Ordonnance n°72/194 du 28 Mars 1972</span>
+            </div>
+            <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-white mt-0.5">
+              Communauté Islamique en République Démocratique du Congo « COMICO »
+            </h1>
+            <p class="text-xs sm:text-sm text-emeraldInst-100 mt-0.5">
+              Système de Gestion Institutionnelle & Organigramme Intégral (Règlement Intérieur — Art. 1 à 82)
+            </p>
+            <p class="text-[11px] text-goldInst-300 italic mt-1">
+              Devise : « LA ILLAHA ILA LLAHOU, MUHAMMAD RASOULOULLAH » — Il n'y a de divinité en dehors de Dieu, et Muhammad est son Envoyé et le Dernier des Prophètes.
+            </p>
+          </div>
+        </div>
+
+        <!-- Barre de Recherche Globale Instantanée -->
+        <div class="w-full lg:w-96 flex-shrink-0">
+          <label for="global-search" class="sr-only">Recherche globale instantanée</label>
+          <div class="relative">
+            <input
+              type="text"
+              id="global-search"
+              placeholder="Rechercher poste, organe, Fatwa, OHADA, zakat, 30 ans..."
+              class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-slate-900 placeholder-slate-400 text-sm border-2 border-goldInst-500 focus:outline-none focus:ring-2 focus:ring-goldInst-400 shadow"
+            />
+            <svg class="w-5 h-5 text-emeraldInst-700 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <button id="clear-search-btn" onclick="clearGlobalSearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 p-1" title="Effacer la recherche">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div id="search-status" class="text-[11px] text-emeraldInst-100 mt-1 hidden"></div>
+        </div>
+      </div>
+
+      <!-- Navigation Principale par Onglets -->
+      <nav class="mt-4 pt-3 border-t border-emeraldInst-700/70 flex flex-wrap gap-2" aria-label="Modules principaux">
+        <button onclick="switchTab('organigramme')" id="nav-organigramme" class="nav-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-transparent transition flex items-center gap-2">
+          <span>1. Organigramme & Attributions (A → G)</span>
+        </button>
+        <button onclick="switchTab('nominations')" id="nav-nominations" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
+          <span>2. Nominations, Mandats & Éligibilité</span>
+        </button>
+        <button onclick="switchTab('actes')" id="nav-actes" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
+          <span>3. Actes Administratifs, Sessions & Discipline</span>
+        </button>
+        <button onclick="switchTab('registres')" id="nav-registres" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
+          <span>4. Registres Mosquée, Associations & Cotisations</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Bandeau Résultats de Recherche Globale (affiché uniquement lorsqu'une recherche est active) -->
+  <section id="global-search-results" class="hidden bg-amber-50 border-b-2 border-goldInst-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-emeraldInst-900 flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-goldInst-500"></span>
+          Résultats de la recherche globale dans l'ensemble du système COMICO
+        </h2>
+        <button onclick="clearGlobalSearch()" class="text-xs font-semibold text-emeraldInst-800 hover:underline">Fermer les résultats</button>
+      </div>
+      <div id="global-search-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1"></div>
+    </div>
+  </section>
+
+  <!-- Contenu Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 1 : TABLEAU DE BORD & ORGANIGRAMME HIÉRARCHIQUE INTÉGRAL       -->
+    <!-- ===================================================================== -->
+    <div id="tab-organigramme" class="module-tab space-y-6">
+      <!-- Indicateurs Clés de la Structure -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Conseil Supérieur</div>
+          <div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">223 Membres</div>
+          <div class="text-[11px] text-goldInst-700 font-semibold">80% Érudits / 20% Non</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Exécutif National</div>
+          <div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">1 + 6 Adjoints</div>
+          <div class="text-[11px] text-slate-500">Imam Nat. & 6 Départements</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Secrétariat Général</div>
+          <div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">15 Sec. Nat.</div>
+          <div class="text-[11px] text-slate-500">9 Sec. Exéc. en Province</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Structures Spéciales</div>
+          <div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">3 Comités</div>
+          <div class="text-[11px] text-slate-500">CONAFEM, CONAJI, CONAPVH</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Comité de Mosquée</div>
+          <div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">9 Postes Clés</div>
+          <div class="text-[11px] text-slate-500">Réunion chaque dimanche</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs text-slate-500 font-medium">Postes Répertoriés</div>
+          <div id="kpi-total-roles" class="text-xl font-extrabold text-goldInst-600 mt-0.5">0</div>
+          <div id="kpi-assigned-roles" class="text-[11px] text-emeraldInst-700 font-semibold">0 titulaires nommés</div>
+        </div>
+      </div>
+
+      <!-- Principes Fondamentaux (Art. 4) & Filtres de Niveau Hiérarchique -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-950">Architecture Hiérarchique Intégrale (Du Sommet National à la Mosquée)</h2>
+            <p class="text-xs text-slate-500">Cliquez sur n'importe quel organe, département ou poste pour consulter toutes ses attributions statutaires, règles de fonctionnement et nommer un titulaire.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="expandAllSections(true)" class="px-3 py-1.5 rounded-xl bg-emeraldInst-50 text-emeraldInst-800 border border-emeraldInst-200 text-xs font-semibold hover:bg-emeraldInst-100 transition">Tout déplier</button>
+            <button onclick="expandAllSections(false)" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold hover:bg-slate-200 transition">Tout replier</button>
+          </div>
+        </div>
+
+        <!-- Filtres par section A -> G -->
+        <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100" id="level-filters">
+          <button onclick="filterOrgSection('ALL')" data-filter="ALL" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-emeraldInst-800 text-white transition">Tous les niveaux (A → G)</button>
+          <button onclick="filterOrgSection('A')" data-filter="A" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">A. Instances Nationales</button>
+          <button onclick="filterOrgSection('B')" data-filter="B" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">B. Structures Spécialisées</button>
+          <button onclick="filterOrgSection('C')" data-filter="C" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">C. Bureau Permanent (BP)</button>
+          <button onclick="filterOrgSection('D')" data-filter="D" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">D. Instances Provinciales</button>
+          <button onclick="filterOrgSection('E')" data-filter="E" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">E. Instances Locales</button>
+          <button onclick="filterOrgSection('F')" data-filter="F" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">F. Comité de la Mosquée (9 postes)</button>
+          <button onclick="filterOrgSection('G')" data-filter="G" class="filter-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-emeraldInst-50 transition">G. Autres Catégories de Personnel</button>
+        </div>
+      </div>
+
+      <!-- Conteneur dynamique de l'Organigramme complet -->
+      <div id="org-tree-container" class="space-y-6"></div>
+
+      <!-- Rappel des 8 Principes Directeurs (Article 4) & 7 Obligations des Musulmans (Article 17) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-800 mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-goldInst-500"></span>
+            Les 8 Principes de Fonctionnement des Organes (Article 4)
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
+            <li>Strict respect des Prescrits du Saint Coran et de la Sounna du Prophète Muhammad (Paix et salut sur lui) conformément à la législation en vigueur en RDC ;</li>
+            <li>La Piété et l'Intégrité dans le chef de ses Membres ;</li>
+            <li>L'Amour et la Serviabilité entre ses Membres et vis-à-vis des Tiers ;</li>
+            <li>L'Égalité de tous devant les Droits et Obligations ;</li>
+            <li>L'obéissance à l'Autorité établie ;</li>
+            <li>L'Amour de la Patrie et la Culture de la Paix ;</li>
+            <li>Le Sens de l'Humanisme ;</li>
+            <li>La convivialité avec les autres confessions religieuses, etc.</li>
+          </ol>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-800 mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-goldInst-500"></span>
+            Les 7 Obligations des Musulmans envers la Communauté (Article 17)
+          </h3>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
+            <li>S'acquitter de leurs devoirs religieux en rapport avec la solidarité islamique et le développement de la Communauté ;</li>
+            <li>Participer moralement, matériellement et financièrement aux projets d'expansion de l'Islam et de développement des Communautés de Base ;</li>
+            <li>Respecter rigoureusement les textes légaux régissant la Communauté Islamique ;</li>
+            <li>Respecter la Hiérarchisation des Organes et de leurs Animateurs, sous réserve du Saint Coran et de la Sounna ;</li>
+            <li>Protéger et défendre dans leur comportement et relations les dogmes, principes et intérêts islamiques ;</li>
+            <li>Verser régulièrement la cotisation mensuelle de 1 Franc fiscal (en Francs congolais) ;</li>
+            <li>Dénoncer auprès des Autorités de la COMICO tout cas de déviance sociale.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 2 : NOMINATIONS, MANDATS & VALIDATEUR D'ÉLIGIBILITÉ (ART 71-80)-->
+    <!-- ===================================================================== -->
+    <div id="tab-nominations" class="module-tab hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Formulaire d'Affectation & Vérificateur d'Éligibilité (5 colonnes) -->
+        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Nomination & Contrôle d'Éligibilité</h2>
+            <p class="text-xs text-slate-500">Vérification automatique selon les Articles 71, 72 et 80 du Règlement Intérieur.</p>
+          </div>
+
+          <form id="nomination-form" class="space-y-3 text-xs sm:text-sm">
+            <input type="hidden" id="nom-edit-id" value="" />
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Poste / Fonction de l'Organigramme *</label>
+              <select id="nom-role-id" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none"></select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nom & Post-nom du Titulaire *</label>
+                <input type="text" id="nom-fullname" required placeholder="Ex: Cheikh Moussa Kabongo" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Juridiction / Entité *</label>
+                <input type="text" id="nom-jurisdiction" required placeholder="Ex: National / Kinshasa / Mosquée Centrale" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Critères d'éligibilité (Art. 71 & 72) -->
+            <div class="bg-emeraldInst-50/70 p-3.5 rounded-xl border border-emeraldInst-200 space-y-2.5">
+              <div class="text-xs font-bold text-emeraldInst-900 uppercase tracking-wide">Paramètres d'Éligibilité Statutaire</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">Âge du candidat *</label>
+                  <input type="number" id="nom-age" min="18" max="110" value="42" required class="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">Années de vie musulmane *</label>
+                  <input type="number" id="nom-islam-years" min="0" max="90" value="20" required class="w-full p-2 rounded-lg border border-slate-300 bg-white" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Niveau d'études / Diplôme *</label>
+                <select id="nom-diploma" class="w-full p-2 rounded-lg border border-slate-300 bg-white">
+                  <option value="LICENCE_ISLAM">Licence en Science Islamique (ou supérieur)</option>
+                  <option value="DIPLOME_ISLAM">Diplôme en Science Islamique</option>
+                  <option value="GRADUAT">Diplôme de Graduat (ou équivalent)</option>
+                  <option value="DIPLOME_ETAT">Diplôme d'État (ou équivalent)</option>
+                  <option value="AUTRE">Autre niveau</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="nom-married" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" />
+                  <span>Marié religieusement</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="nom-probity" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" />
+                  <span>Facultés & probité morale</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="nom-kinshasa" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" />
+                  <span>Domicile à Kinshasa</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="nom-dues" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" />
+                  <span>Cotisations & cooptation OK</span>
+                </label>
+              </div>
+
+              <div class="pt-1 border-t border-emeraldInst-200/80">
+                <label class="flex items-center gap-2 cursor-pointer text-xs text-red-700 font-medium">
+                  <input type="checkbox" id="nom-security-role" class="rounded text-red-600 focus:ring-red-500" />
+                  <span>Exerce des responsabilités dans l'Armée, la Police ou les Services de Sécurité</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Gestion du Mandat (Art. 80 : 5 ans renouvelable 1 fois, exception Imams des Mosquées) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Date de prise de fonction *</label>
+                <input type="date" id="nom-start-date" required class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Numéro de mandat (Art. 80) *</label>
+                <select id="nom-term-number" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="1">1er Mandat (5 ans)</option>
+                  <option value="2">2e Mandat (Renouvellement unique - 5 ans)</option>
+                  <option value="ILLIMITE">Exception Statutaire (Imam de Mosquée)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Résultat temps réel du contrôle d'éligibilité -->
+            <div id="eligibility-feedback" class="p-3 rounded-xl text-xs border"></div>
+
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition shadow-sm">
+                Enregistrer la Nomination
+              </button>
+              <button type="button" onclick="resetNominationForm()" class="py-2.5 px-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium transition">
+                Réinitialiser
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tableau des Titulaires Nommés & Suivi des Mandats (7 colonnes) -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Registre des Animateurs & Titulaires Affectés</h2>
+              <p class="text-xs text-slate-500">Mandat légal : 5 ans renouvelable une seule fois (Art. 80), sauf Imams des Mosquées.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="exportDataJSON()" class="px-3 py-1.5 rounded-xl bg-goldInst-500 hover:bg-goldInst-600 text-emeraldInst-950 text-xs font-bold transition">Exporter JSON</button>
+              <button onclick="resetAllStorage()" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">Réinitialiser Défaut</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs uppercase">
+                  <th class="py-2.5 px-3">Titulaire & Juridiction</th>
+                  <th class="py-2.5 px-3">Poste / Organe</th>
+                  <th class="py-2.5 px-3">Mandat & Échéance</th>
+                  <th class="py-2.5 px-3">Éligibilité</th>
+                  <th class="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="nominations-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Référentiel complet des critères d'éligibilité (Art. 71 & 72) -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900 mb-3">Référentiel Statutaire d'Éligibilité & Incompatibilités (Articles 71 & 72)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-emeraldInst-800 mb-1.5">1. Conseil Supérieur de l'Islam</div>
+            <ul class="space-y-1 text-slate-600 list-disc list-inside">
+              <li>Facultés physiques et mentales</li>
+              <li>Probité morale et intellectuelle</li>
+              <li>Âge minimum : <strong>30 ans</strong>, marié religieusement</li>
+              <li>Minimum <strong>Diplôme d'État</strong> ou équivalent</li>
+              <li>Expérience d'encadrement des fidèles</li>
+              <li>Connaissance assidue de l'Islam (Sheikh)</li>
+              <li>Expérience professionnelle éprouvée</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-emeraldInst-800 mb-1.5">2. Conseil des Oulémas</div>
+            <ul class="space-y-1 text-slate-600 list-disc list-inside">
+              <li>Facultés physiques et mentales</li>
+              <li>Connaissance assidue de l'Islam + <strong>Licence en science islamique</strong></li>
+              <li>Probité morale et intellectuelle</li>
+              <li>Âge minimum : <strong>40 ans</strong>, marié religieusement</li>
+              <li>Maîtrise des questions nationales & internationales</li>
+              <li>Référence provinciale islamique</li>
+              <li><strong>Moufti :</strong> incompatible Armée/Police/Sécurité</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-emeraldInst-800 mb-1.5">3. Imamat National</div>
+            <ul class="space-y-1 text-slate-600 list-disc list-inside">
+              <li>Facultés physiques et mentales</li>
+              <li>Connaissance assidue + <strong>Diplôme en science islamique</strong></li>
+              <li>Probité morale et intellectuelle</li>
+              <li>Âge minimum : <strong>40 ans</strong>, marié religieusement</li>
+              <li>Maîtrise des enjeux majeurs nationaux/internationaux</li>
+              <li><strong>Élire domicile à Kinshasa</strong></li>
+              <li>Incompatible Armée/Police/Sécurité</li>
+            </ul>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="font-bold text-emeraldInst-800 mb-1.5">4. Autres Postes de Responsabilités</div>
+            <ul class="space-y-1 text-slate-600 list-disc list-inside">
+              <li>Facultés, probité, référence provinciale islamique</li>
+              <li>Minimum <strong>Diplôme de Graduat</strong> (ou équivalent)</li>
+              <li>Au moins <strong>5 ans ininterrompus</strong> de vie musulmane</li>
+              <li>Âge minimum : <strong>25 ans</strong>, marié religieusement</li>
+              <li>Profession, métier ou qualité d'étudiant</li>
+              <li>Connaissances religieuses, dévouement, cotisations à jour & cooptation</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 3 : ACTES ADMINISTRATIFS, SESSIONS & DISCIPLINE (ART 77-82)    -->
+    <!-- ===================================================================== -->
+    <div id="tab-actes" class="module-tab hidden space-y-6">
+      <!-- Hiérarchie des 10 Actes Administratifs (Art. 77 & 78) -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Hiérarchie Officielle des Actes Administratifs (Articles 77 & 78)</h2>
+            <p class="text-xs text-slate-500">Principe de primauté (Art. 78) : <strong>Une décision prise par l'organe immédiatement supérieur prime sur celle de l'organe inférieur.</strong></p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-bold">Art. 57 : Aucune FATWA au niveau provincial</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-emeraldInst-950 text-white border-l-4 border-goldInst-500">
+            <div class="text-goldInst-400 font-bold">1. Conseil Supérieur de l'Islam</div>
+            <div class="font-semibold mt-0.5">Statue par : « Résolution »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-900 text-white border-l-4 border-goldInst-500">
+            <div class="text-goldInst-400 font-bold">2. Conseil National des Oulémas</div>
+            <div class="font-semibold mt-0.5">Statue par : « FATWA » (avis 2/3)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-800 text-white border-l-4 border-goldInst-500">
+            <div class="text-goldInst-400 font-bold">3. Imamat National</div>
+            <div class="font-semibold mt-0.5">Statue par : « Décisions organiques »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-700 text-white border-l-4 border-goldInst-400">
+            <div class="text-goldInst-200 font-bold">4. Bureau d'Études & Surveillance</div>
+            <div class="font-semibold mt-0.5">Statue par : « Rapport circonstancié »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600">
+            <div class="text-emeraldInst-800 font-bold">5. Conseil de l'Islam Provincial</div>
+            <div class="font-semibold mt-0.5">« Résolutions provinciales »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600">
+            <div class="text-emeraldInst-800 font-bold">6. Conseil Provincial des Oulémas</div>
+            <div class="font-semibold mt-0.5">« Résolutions / Rapport circonstancié »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600">
+            <div class="text-emeraldInst-800 font-bold">7. Imamat Provincial</div>
+            <div class="font-semibold mt-0.5">« Décisions organiques »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600">
+            <div class="text-slate-700 font-bold">8. Conseil Villes / Territoires / Com.</div>
+            <div class="font-semibold mt-0.5">« Résolution de la base »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600">
+            <div class="text-slate-700 font-bold">9. Imamat Local</div>
+            <div class="font-semibold mt-0.5">« Avis de la Base »</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600">
+            <div class="text-slate-700 font-bold">10. Comité de Mosquée</div>
+            <div class="font-semibold mt-0.5">« Décision de la Mosquée »</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Générateur d'Actes Officiels & Suivi Disciplinaire -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Générateur d'Actes (6 colonnes) -->
+        <div class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-emeraldInst-900 border-b border-slate-100 pb-2">Générateur & Registre d'Actes Administratifs</h3>
+          <form id="act-form" class="space-y-3 text-xs sm:text-sm">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Organe Émetteur *</label>
+              <select id="act-organ" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
+                <option value="CSI|Résolution|1">1. Conseil Supérieur de l'Islam → Résolution</option>
+                <option value="CNO|FATWA|2">2. Conseil National des Oulémas (Moufti) → FATWA</option>
+                <option value="IMAMAT_NAT|Décision organique|3">3. Imamat National → Décision organique</option>
+                <option value="BES|Rapport circonstancié|4">4. Bureau d'Études et de Surveillance → Rapport circonstancié</option>
+                <option value="CPI|Résolution provinciale|5">5. Conseil Provincial de l'Islam → Résolution provinciale</option>
+                <option value="CPO|Résolution / Rapport circonstancié|6">6. Conseil Provincial des Oulémas → Résolution (Sans Fatwa)</option>
+                <option value="IMAMAT_PROV|Décision organique|7">7. Imamat Provincial → Décision organique</option>
+                <option value="CONSEIL_LOCAL|Résolution de la base|8">8. Conseil de Ville / Territoire / Commune → Résolution de la base</option>
+                <option value="IMAMAT_LOCAL|Avis de la Base|9">9. Imamat Local → Avis de la Base</option>
+                <option value="MOSQUEE|Décision de la Mosquée|10">10. Comité de Mosquée → Décision de la Mosquée</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Référence / Numéro *</label>
+                <input type="text" id="act-ref" required placeholder="Ex: COMICO/IN/DO/001/2026" class="w-full p-2.5 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Signataire habilité *</label>
+                <input type="text" id="act-signatory" required placeholder="Ex: Imam National / Moufti" class="w-full p-2.5 rounded-xl border border-slate-300" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Objet & Dispositif de l'Acte *</label>
+              <textarea id="act-subject" rows="3" required placeholder="Contenu de la résolution, fatwa, décision organique ou rapport circonstancié..." class="w-full p-2.5 rounded-xl border border-slate-300"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">
+              Émettre & Archiver l'Acte Officiel
+            </button>
+          </form>
+
+          <div class="space-y-2 pt-2 border-t border-slate-100 max-h-72 overflow-y-auto" id="acts-list"></div>
+        </div>
+
+        <!-- Régime Disciplinaire (Art. 43, 44, 61, 79, 82) & Calendrier Statutaire (6 colonnes) -->
+        <div class="lg:col-span-6 space-y-6">
+          <!-- Suivi Disciplinaire -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-base font-bold text-red-900 border-b border-slate-100 pb-2">Régime Disciplinaire & Suspensions (Articles 43, 44, 61, 79, 82)</h3>
+            <form id="discipline-form" class="space-y-3 text-xs sm:text-sm">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Autorité disciplinaire *</label>
+                  <select id="disc-authority" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="IMAM_NAT">Imam National (Max 90 jours — après avis/approbation Conseil des Oulémas)</option>
+                    <option value="SG">Secrétaire Général (Max 3 mois — animateurs subalternes)</option>
+                    <option value="IMAM_PROV">Imam Provincial (Max 90 jours — après approbation Conseil Prov. Oulémas)</option>
+                    <option value="CSI_DECHEANCE">Conseil Supérieur de l'Islam (Déchéance — session extra. sous 1 mois)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Animateur / Cadre concerné *</label>
+                  <input type="text" id="disc-target" required placeholder="Nom et fonction" class="w-full p-2 rounded-xl border border-slate-300" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Motif (Art. 79 / 82) *</label>
+                  <select id="disc-reason" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="Manquement grave / Flagrant délit">Manquement grave / Flagrant délit</option>
+                    <option value="Violation flagrante des Statuts et RI">Violation flagrante des Statuts et RI</option>
+                    <option value="Actes inciviques et immoraux">Actes inciviques et immoraux</option>
+                    <option value="Trahison">Trahison</option>
+                    <option value="Incapacité notoire dans l'exercice de fonction">Incapacité notoire dans l'exercice de fonction</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Durée (jours, max 90j) *</label>
+                  <input type="number" id="disc-days" min="1" max="90" value="30" required class="w-full p-2 rounded-xl border border-slate-300" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2 px-4 rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold transition">
+                Enregistrer la Mesure Disciplinaire
+              </button>
+            </form>
+            <div id="discipline-list" class="space-y-2 max-h-44 overflow-y-auto pt-2 border-t border-slate-100"></div>
+          </div>
+
+          <!-- Calendrier Statutaire des Sessions & Réunions -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900 mb-3">Calendrier Statutaire Obligatoire des Réunions & Sessions</h3>
+            <div class="space-y-2 text-xs text-slate-700">
+              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Conseil Supérieur de l'Islam (Art. 22-23)</span>
+                <span class="text-right">Tous les <strong>5 ans en février</strong> (convoc. 45j avant ; extra. 20j ou urgence tél.)</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Conseil National des Oulémas (Art. 32)</span>
+                <span class="text-right"><strong>2e quinzaine de Muharram</strong> (1er mois lunaire) + extra. sur rapports</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Conseil Provincial des Oulémas (Art. 57)</span>
+                <span class="text-right"><strong>1re quinzaine de Zoulqada</strong> (calendrier lunaire)</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Imamat Provincial (Art. 60)</span>
+                <span class="text-right">Réunion hebdomadaire <strong>chaque lundi</strong></span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Conseil Ville / Territoire / Commune (Art. 63 & 68)</span>
+                <span class="text-right"><strong>1re quinzaine de chaque semestre</strong> (Conseil Imams : dernier trimestre)</span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2">
+                <span class="font-bold text-emeraldInst-900">Comité de la Mosquée (Art. 14 & 69)</span>
+                <span class="text-right">Réunion <strong>chaque dimanche</strong> ; Recensement annuel <strong>1er oct. – 31 déc.</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODULE 4 : REGISTRES MOSQUÉE, ASSOCIATIONS & COTISATIONS (ART 6-19)   -->
+    <!-- ===================================================================== -->
+    <div id="tab-registres" class="module-tab hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Calculateur de Cotisations & Droits d'Intégration (Article 15) -->
+        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-2">
+            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Barème & Calculateur de Cotisations (Article 15)</h2>
+            <p class="text-xs text-slate-500">Conversion officielle des Francs Fiscaux (FF) en Francs Congolais (FC).</p>
+          </div>
+
+          <div class="bg-amber-50 p-3 rounded-xl border border-goldInst-400 flex items-center justify-between gap-3">
+            <label for="ff-rate" class="text-xs font-bold text-emeraldInst-950">Taux du 1 Franc Fiscal en FC :</label>
+            <input type="number" id="ff-rate" value="2850" min="1" class="w-32 p-1.5 rounded-lg border border-goldInst-600 bg-white text-right font-bold text-sm text-emeraldInst-900" oninput="calculateDues()" />
+          </div>
+
+          <div class="space-y-3 text-xs sm:text-sm">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Catégorie de Contributeur (Art. 15)</label>
+              <select id="dues-category" onchange="calculateDues()" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">
+                <option value="MEMBRE_DROIT|1|0">Membre de droit / Musulman (1 FF / mois)</option>
+                <option value="ERUDIT_DELEGUE|10|0">Érudit Musulman ou non-Érudit Délégué (10 FF / mois)</option>
+                <option value="ANIMATEUR|20|0">Animateur des Organes (20 FF / mois)</option>
+                <option value="ASSOC_LOCAL_INT|5|30">Association Intégrée — Niveau Local/Ville/Terr./Com. (Droit: 30 FF + 5 FF/mois intérieur)</option>
+                <option value="ASSOC_LOCAL_KIN|10|30">Association Intégrée — Niveau Local Kinshasa (Droit: 30 FF + 10 FF/mois Kinshasa)</option>
+                <option value="ASSOC_PROV_INT|5|50">Association Intégrée — Niveau Provincial Intérieur (Droit: 50 FF + 5 FF/mois)</option>
+                <option value="ASSOC_PROV_KIN|10|50">Association Intégrée — Niveau Provincial Kinshasa (Droit: 50 FF + 10 FF/mois)</option>
+                <option value="ASSOC_NAT_INT|5|100">Association Intégrée — Niveau National Intérieur (Droit: 100 FF + 5 FF/mois)</option>
+                <option value="ASSOC_NAT_KIN|10|100">Association Intégrée — Niveau National Kinshasa (Droit: 100 FF + 10 FF/mois)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nombre de membres / entités</label>
+                <input type="number" id="dues-count" value="1" min="1" oninput="calculateDues()" class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nombre de mois</label>
+                <input type="number" id="dues-months" value="12" min="1" max="60" oninput="calculateDues()" class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input type="checkbox" id="dues-include-init" checked onchange="calculateDues()" class="rounded text-emeraldInst-700" />
+              <label for="dues-include-init" class="text-xs text-slate-700">Inclure le droit d'intégration unique (pour Associations intégrées)</label>
+            </div>
+
+            <div id="dues-result" class="p-4 rounded-2xl bg-emeraldInst-900 text-white space-y-1"></div>
+          </div>
+
+          <!-- Récapitulatif tabulaire du barème Art. 15 -->
+          <div class="text-xs border-t border-slate-100 pt-3">
+            <div class="font-bold text-slate-700 mb-1.5">Grille Officielle (Article 15) :</div>
+            <ul class="space-y-1 text-slate-600">
+              <li>• <strong>Membre de droit :</strong> 1 FF / mois</li>
+              <li>• <strong>Érudit & non-Érudit Délégué :</strong> 10 FF / mois</li>
+              <li>• <strong>Animateurs des organes :</strong> 20 FF / mois</li>
+              <li>• <strong>Droit d'intégration Associations :</strong> 30 FF (Ville/Terr./Com.), 50 FF (Provincial), 100 FF (National)</li>
+              <li>• <strong>Cotisation mensuelle Associations :</strong> 5 FF (Intérieur) / 10 FF (Kinshasa)</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Registres Obligatoires de la Mosquée (Articles 12, 13, 14, 16, 70.2) -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Registres Obligatoires & Recensement de la Mosquée (Art. 12–16 & 70)</h2>
+              <p class="text-xs text-slate-500">Tenus par le Comité de Mosquée / Imam Adjoint. Statistiques trimestrielles & recensement annuel (1er oct. – 31 déc.).</p>
+            </div>
+          </div>
+
+          <form id="register-form" class="space-y-3 text-xs sm:text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Type de Registre (Art. 12-13) *</label>
+                <select id="reg-type" required class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="Fiche Individuelle (Recensement)">Fiche Individuelle (Érudit / Non-Érudit)</option>
+                  <option value="Nouveau Converti">Registre des Nouveaux Convertis</option>
+                  <option value="Naissance">Registre des Naissances</option>
+                  <option value="Mariage">Registre des Mariages</option>
+                  <option value="Divorce">Registre des Divorces</option>
+                  <option value="Décès">Registre des Décès</option>
+                  <option value="Mouvement (Arrivée/Départ)">Mouvements (Arrivées / Départs)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Nom, Post-nom & Prénom *</label>
+                <input type="text" id="reg-name" required placeholder="Identité complète" class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Qualité / Catégorie *</label>
+                <select id="reg-quality" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="Membre de droit">Membre de droit</option>
+                  <option value="Érudit Musulman (Sheikh/Imam)">Érudit Musulman (Sheikh / Imam)</option>
+                  <option value="Non-Érudit Délégué">Non-Érudit Délégué</option>
+                  <option value="Nouveau Converti">Nouveau Converti</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Date & Lieu Naiss.</label>
+                <input type="text" id="reg-birth" placeholder="12/05/1988 Kinshasa" class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Groupe Sanguin (Art. 70)</label>
+                <select id="reg-blood" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                  <option value="O+">O+</option><option value="O-">O-</option>
+                  <option value="A+">A+</option><option value="A-">A-</option>
+                  <option value="B+">B+</option><option value="B-">B-</option>
+                  <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Cursus / Spécialité (Art. 13)</label>
+                <input type="text" id="reg-studies" placeholder="Ex: Licence Droit / Théologie" class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Profession / Téléphone</label>
+                <input type="text" id="reg-job" placeholder="Enseignant / +243..." class="w-full p-2 rounded-xl border border-slate-300" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Détails complémentaires (Parents, Témoins, Imam Officiant, N° Acte, Adresse, Cause) *</label>
+              <input type="text" id="reg-details" required placeholder="Ex: Domicile Bandalungwa ; Imam Officiant Cheikh Ali ; Acte n°..." class="w-full p-2 rounded-xl border border-slate-300" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">
+              Inscrire au Registre Officiel de la Mosquée
+            </button>
+          </form>
+
+          <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-100 pt-2">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase">
+                  <th class="py-2 px-2">Registre</th>
+                  <th class="py-2 px-2">Identité & Qualité</th>
+                  <th class="py-2 px-2">Cursus / Gr. Sang.</th>
+                  <th class="py-2 px-2">Détails & Adresse</th>
+                  <th class="py-2 px-2 text-right">Suppr.</th>
+                </tr>
+              </thead>
+              <tbody id="registers-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gestion des Associations Islamiques Intégrées & 21 Clauses de Convention (Articles 6 à 11, 18 & 19) -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Associations Islamiques Intégrées & Convention d'Affiliation (Articles 6 à 11 & 18–19)</h2>
+            <p class="text-xs text-slate-500">Voix consultative et contribution au développement. Entrée en vigueur après approbation hiérarchique et <strong>avis favorable de l'Imamat National</strong>.</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-emeraldInst-50 text-emeraldInst-900 border border-emeraldInst-200 text-xs font-semibold">Art. 11 & 18 : Exclusivité du culte et des mosquées à la COMICO</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Formulaire d'affiliation -->
+          <div class="lg:col-span-5 space-y-3">
+            <form id="assoc-form" class="space-y-3 text-xs sm:text-sm">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Dénomination de l'Association *</label>
+                <input type="text" id="assoc-name" required placeholder="Ex: Fondation Islamique Al-Khair RDC" class="w-full p-2.5 rounded-xl border border-slate-300" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Catégorie (Art. 6) *</label>
+                  <select id="assoc-cat" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="Jeunesse (CONAJI)">Association de la Jeunesse (CONAJI)</option>
+                    <option value="Femmes (CONAFEM)">Association des Femmes (CONAFEM)</option>
+                    <option value="Personnes Vivant avec Handicap (CONAPVH)">Personnes Vivant avec Handicap (CONAPVH)</option>
+                    <option value="Scientifiques">Association des Scientifiques</option>
+                    <option value="ONG (Culturel/Social/Éducatif/Santé/Dév.)">ONG (Culturel, Social, Éducatif, Santé, Dév.)</option>
+                    <option value="Fondation Islamique Étrangère">Fondation Islamique Étrangère en RDC</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Échelon d'Affiliation (Art. 7 & 15) *</label>
+                  <select id="assoc-level" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="National (Droit 100 FF)">Niveau National (Droit 100 FF)</option>
+                    <option value="Provincial (Droit 50 FF)">Niveau Provincial (Droit 50 FF)</option>
+                    <option value="Ville / Territoire / Commune (Droit 30 FF)">Ville / Territoire / Commune (Droit 30 FF)</option>
+                    <option value="Mosquée">Échelon de la Mosquée</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Checklist des 5 conditions impératives d'affiliation (Art. 9) -->
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                <div class="font-bold text-emeraldInst-900">Conditions Impératives d'Affiliation (Article 9) :</div>
+                <label class="flex items-center gap-2"><input type="checkbox" id="c-siege" checked /> <span>1. Siège ou succursale dans la juridiction concernée</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="c-demande" checked /> <span>2. Demande formulée auprès du Comité Dirigeant</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="c-plan" checked /> <span>3. Plan d'Action détaillé et chiffré + sources de financement</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="c-conv" checked /> <span>4. Convention d'affiliation signée (21 clauses Art. 8 & 19)</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="c-avis" checked /> <span>5. Approbation hiérarchique + Avis favorable Imamat National</span></label>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">
+                Enregistrer l'Association Intégrée
+              </button>
+            </form>
+          </div>
+
+          <!-- Liste des associations + Référentiel des 21 clauses obligatoires (Art. 8) -->
+          <div class="lg:col-span-7 space-y-4">
+            <div id="associations-list" class="space-y-2 max-h-52 overflow-y-auto"></div>
+
+            <div class="bg-emeraldInst-50/60 p-3.5 rounded-xl border border-emeraldInst-200 text-xs">
+              <div class="font-bold text-emeraldInst-950 mb-1.5">Les 21 Clauses Obligatoires du Contrat / Accord / Convention d'Affiliation (Articles 8 & 19) :</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
+                <div>1. Désignation et Identification des Parties</div>
+                <div>12. Propriété des équipements et fournitures</div>
+                <div>2. Préambule</div>
+                <div>13. Représentants autorisés</div>
+                <div>3. Objet de l'Accord (Cadre, Domaine, Objectifs)</div>
+                <div>14. Points focaux</div>
+                <div>4. Droits et Obligations des Parties (y compris business plan)</div>
+                <div>15. Dates d'entrée en vigueur</div>
+                <div>5. Mode de financement des activités</div>
+                <div>16. Délais d'exécution du Contrat/Convention</div>
+                <div>6. Périodicité rapports d'activités & évaluations</div>
+                <div>17. Droits applicables</div>
+                <div>7. Dépôt trimestriel, semestriel & annuel bilan/balance</div>
+                <div>18. Avenants</div>
+                <div>8. Modalités d'Audit interne et/ou externe</div>
+                <div>19. Mode règlement différends (Coran, Sounna & Loi RDC)</div>
+                <div>9. Gestion des Projets ou programmes</div>
+                <div>20. Conditions de résiliation</div>
+                <div>10. Règles de passation des marchés</div>
+                <div>21. Fin de l'Accord + Cotisation mensuelle fixée (Art. 19)</div>
+                <div class="sm:col-span-2">11. Surveillance des travaux et conformité à la réception</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Pied de Page Officiel (Conforme à l'Article 3 : coordonnées du Siège) -->
+  <footer class="bg-emeraldInst-950 text-emeraldInst-100 border-t-2 border-goldInst-500 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div>
+        <strong class="text-white">Communauté Islamique en République Démocratique du Congo « COMICO »</strong> — Siège Social & Administratif : Kinshasa, RD Congo.
+      </div>
+      <div class="text-goldInst-300">
+        Règlement Intérieur Officiel • Gestion Hiérarchique Intégrale (A → G)
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIQUE JAVASCRIPT COMPLÈTE (DONNÉES STATUTAIRES + CRUD + VALIDATION) -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * BASE DE DONNÉES STATUTAIRE INTÉGRALE DE L'ORGANIGRAMME COMICO (SECTIONS A à G)
+     * Aucun poste, organe, département ou attribution n'est omis.
+     */
+    const ORG_STRUCTURE = [
+      {
+        sectionCode: 'A',
+        sectionTitle: 'A. INSTANCES NATIONALES',
+        sectionSubtitle: 'Organes délibérants, d’orientation spirituelle, de contrôle, exécutifs et administratifs au sommet national (Articles 20 à 44)',
+        badgeColor: 'bg-emeraldInst-900 text-white',
+        organs: [
+          {
+            id: 'ORG_CSI',
+            name: 'Conseil Supérieur de l’Islam (CSI)',
+            articles: 'Articles 20 à 31, 71, 77, 79',
+            actType: 'Résolution',
+            summary: 'Organe délibérant suprême composé de 223 membres (quota statutaire de 80 % d’Érudits Musulmans Délégués et 20 % de Musulmans non-Érudits). Fonctionne en Plénière, Bureau du Conseil et Commissions.',
+            functioning: [
+              'Composition : 223 membres (80 % Érudits délégués / 20 % non-Érudits délégués — Art. 20 & 24).',
+              'Sessions : Session ordinaire une fois tous les 5 ans au mois de février (convocation au moins 45 jours avant par le Président du Bureau du Conseil des Oulémas). Session extraordinaire chaque fois que le besoin se fait sentir sur initiative du Président du Bureau du Conseil des Oulémas ou des 2/3 (ou 1/3 selon Art. 25/27) des membres (convocation 20 jours avant, ou par appel téléphonique en urgence extrême).',
+              'Huis clos & Quorum : Séances à huis clos (Art. 28). Siège valablement si plus de la moitié des délégués sont présents (Art. 25) ou quorum/majorité légale de 2/3 (Art. 26 & 27). Décisions prises à la majorité simple des voix des membres présents et votants sous forme de « Résolution ».',
+              'Pouvoir de désignation et révocation (Art. 79) : Désigne et relève les personnes chargées de l’Administration et de la Direction de la COMICO (Loi 004/2001). En cas de faute lourde (actes inciviques/immoraux, trahison, violation flagrante des textes, incapacité notoire), activation de la procédure de déchéance et convocation d’une session extraordinaire dans le mois.'
+            ],
+            roles: [
+              {
+                id: 'CSI_BUREAU_PROV',
+                title: 'Bureau Provisoire du CSI (Doyen des Oulémas Président & Cadet des Oulémas Secrétaire-Rapporteur)',
+                eligibilityType: 'CSI',
+                mandateRule: 'Temporaire (jusqu’à l’épuisement de sa mission d’installation)',
+                attributions: [
+                  'Présidé d’office par le Doyen des Oulémas avec le Cadet des Oulémas comme Secrétaire-Rapporteur (Art. 28).',
+                  'Valider les mandats des Érudits et non-Érudits Délégués au Conseil Supérieur de l’Islam (Art. 26).',
+                  'Établir les Procès-Verbaux de constat du quorum statutaire ou de la majorité légale de 2/3 des délégués.',
+                  'Organiser la désignation et/ou l’élection des Membres du Bureau Définitif.',
+                  'Élaborer le Règlement Intérieur du Conseil Supérieur de l’Islam.',
+                  'Fixer le programme et les budgets des assises.',
+                  'Terminer son mandat à l’épuisement de sa mission.'
+                ]
+              },
+              {
+                id: 'CSI_PRESIDENT',
+                title: 'Président du Bureau Définitif du Conseil Supérieur de l’Islam',
+                eligibilityType: 'CSI',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Coordonner et diriger toutes les activités du Conseil Supérieur de l’Islam (Art. 29 & 31).',
+                  'Ouvrir ou suspendre la plénière du Conseil Supérieur de l’Islam.',
+                  'Assurer la police des débats.',
+                  'Gérer le Bureau Définitif, le Secrétariat Technique, les Services du Protocole, de Sécurité et le Personnel d’appoint.',
+                  'Signer les documents comptables et ordonner les dépenses.',
+                  'Signer les correspondances engageant le Conseil Supérieur de l’Islam.',
+                  'Veiller à la protection, sécurité et encadrement de tous les participants au Conseil Supérieur de l’Islam.',
+                  'Représenter le Conseil Supérieur de l’Islam vis-à-vis des tiers, épuiser l’ordre du jour, faire le rapport au Ministre de Tutelle et délivrer les brevets et notifications aux participants.'
+                ]
+              },
+              {
+                id: 'CSI_VICE_PRESIDENT',
+                title: 'Vice-Président du Bureau Définitif du Conseil Supérieur de l’Islam',
+                eligibilityType: 'CSI',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assister le Président du Bureau Définitif et le remplacer en cas d’empêchement ou d’absence (Art. 31).',
+                  'S’occuper des finances et de l’administration du Conseil Supérieur de l’Islam.'
+                ]
+              },
+              {
+                id: 'CSI_SEC_RAPP',
+                title: 'Secrétaire-Rapporteur du Bureau Définitif du CSI',
+                eligibilityType: 'CSI',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gérer les archives et les documents administratifs en rapport avec le Conseil Supérieur de l’Islam (Art. 31).',
+                  'Veiller sur le Secrétariat Technique.',
+                  'Lire les Procès-Verbaux et comptes rendus à la plénière.',
+                  'Rédiger le Rapport Final des assises du Conseil Supérieur de l’Islam.'
+                ]
+              },
+              {
+                id: 'CSI_SEC_RAPP_ADJ',
+                title: 'Secrétaire-Rapporteur Adjoint du Bureau Définitif du CSI',
+                eligibilityType: 'CSI',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assister son titulaire (le Secrétaire-Rapporteur) et le remplacer en cas d’empêchement ou d’absence (Art. 31).',
+                  'Assurer toutes les autres tâches lui confiées par son titulaire.'
+                ]
+              },
+              {
+                id: 'CSI_QUESTEUR',
+                title: 'Questeur du Bureau Définitif du CSI',
+                eligibilityType: 'CSI',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Garder tous les fonds et établir la trésorerie du Conseil Supérieur de l’Islam (Art. 31).',
+                  'Encaisser toutes les recettes et exécuter les dépenses ordonnancées par le Président du Bureau du Conseil sur base des pièces justificatives.',
+                  'Mettre à jour la situation comptable à la portée des Membres du Bureau.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_OULEMAS',
+            name: 'Conseil des Oulémas (Autorité Spirituelle & Juridique)',
+            articles: 'Articles 32 à 36, 42, 71, 72, 77, 81',
+            actType: 'FATWA (avis des 2/3 des membres)',
+            summary: 'Autorité doctrinale, spirituelle et jurisprudentielle. Son Bureau est permanent pour recevoir les rapports de l’Imamat National et du Bureau d’Études et de Surveillance.',
+            functioning: [
+              'Bureau permanent : Reçoit les rapports hebdomadaires, trimestriels et semestriels de l’Imamat National et du Bureau d’Études et de Surveillance. En cas d’inadéquation constatée, convoque une session extraordinaire pour statuer (Art. 32).',
+              'Session ordinaire : Convoquée à la deuxième quinzaine du 1er mois du calendrier lunaire (Muharram).',
+              'Acte décisionnel (FATWA) : Toute décision prise par le Conseil des Oulémas est coulée dans une résolution dénommée « FATWA », requérant l’avis des 2/3 des membres constituant le Conseil (Art. 33 & 77).',
+              'Commissions non permanentes (Art. 42) : Pouvoir de créer des commissions pour des cas spécifiques dans 6 domaines : (1) Juridico-administrative ; (2) Culte et affaires religieuses ; (3) Contentieux et gestion de conflits ; (4) Économico-financière ; (5) Socio-culturel ; (6) Logistique et communication.'
+            ],
+            roles: [
+              {
+                id: 'OULEMAS_MOUFTI',
+                title: 'Président du Conseil des Oulémas / Le MOUFTI',
+                eligibilityType: 'OULEMAS',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80) — Incompatible Armée/Police/Sécurité',
+                attributions: [
+                  'Juriste consulte connaissant parfaitement les exigences du réel vécu et capable d’y adapter les jugements religieux afin de sauvegarder l’âme, la raison, la foi, la dignité de l’homme et la propriété en conformité avec la législation congolaise (Art. 34).',
+                  'Chef religieux donnant les orientations spirituelles dans tous les domaines de la vie : « Il règne mais ne gouverne pas » (Art. 35).',
+                  'Signer toutes les Fatwas (ordonnances religieuses) émanant du Conseil des Oulémas (Art. 36).',
+                  'Convoquer le Conseil Supérieur de l’Islam en session ordinaire et extraordinaire (Art. 22, 23, 25, 27).',
+                  'Représenter les musulmans dans les forums internationaux islamiques (Art. 81).',
+                  'Fonction strictement incompatible avec toute responsabilité dans l’armée, la police et les services de sécurité (Art. 72).'
+                ]
+              },
+              {
+                id: 'OULEMAS_VP',
+                title: 'Vice-Président du Conseil des Oulémas',
+                eligibilityType: 'OULEMAS',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gestionnaire des Finances, de l’administration et des ressources humaines sous la direction du Moufti (Art. 36).',
+                  'Remplacer le Moufti en cas d’absence ou d’empêchement.'
+                ]
+              },
+              {
+                id: 'OULEMAS_SR',
+                title: 'Secrétaire-Rapporteur du Conseil des Oulémas',
+                eligibilityType: 'OULEMAS',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  '« Patron de l’administration » du Conseil des Oulémas (Art. 36).',
+                  'Signer les correspondances administratives (autres que les Fatwas).',
+                  'Préparer la tenue des réunions et rédiger les procès-verbaux.',
+                  'Veiller au respect du manuel des procédures administratives et financières.'
+                ]
+              },
+              {
+                id: 'OULEMAS_SRA',
+                title: 'Secrétaire-Rapporteur Adjoint du Conseil des Oulémas',
+                eligibilityType: 'OULEMAS',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Remplacer son titulaire (le Secrétaire-Rapporteur) en cas d’absence ou d’empêchement (Art. 36).',
+                  'Tenir les archives du Conseil des Oulémas.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_BES',
+            name: 'Bureau d’Études et de Surveillance (BES — Audit & Certification)',
+            articles: 'Articles 37 à 41, 77, 80',
+            actType: 'Rapport circonstancié (national, provincial ou de la base)',
+            summary: 'Instrument de contrôle et de gestion rattaché au Conseil des Oulémas ayant le pouvoir le plus étendu dans la certification des opérations financières et actes administratifs sur la gestion courante par l’Imamat National.',
+            functioning: [
+              'Rattachement et missions : Rattaché au Conseil des Oulémas, diligente ses missions en fonction des principaux risques susceptibles d’empêcher d’atteindre les objectifs de la COMICO (Art. 37-39).',
+              'Assurance et conseil : Donne une assurance sur le degré de maîtrise des opérations dans la gestion des ressources humaines et financières et apporte conseil pour créer de la valeur ajoutée (Art. 39).',
+              'Séquence des réunions : Assujettie aux besoins de demande d’audit interne émis par la hiérarchie pour mettre en place le plan opérationnel (Art. 40).',
+              'Rapports : Soumet des rapports hebdomadaires, trimestriels et semestriels au Conseil des Oulémas (Art. 38 & 41).'
+            ],
+            roles: [
+              {
+                id: 'BES_PRESIDENT',
+                title: 'Président (Coordinateur) du Bureau d’Études et de Surveillance',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Coordinateur du Bureau d’Études et de Surveillance ; préside les réunions (Art. 41).',
+                  'Gérer les ressources financières et administratives du Bureau.',
+                  'Matérialiser par note de service de décision les résolutions et orientations de la hiérarchie et expliciter les rapports venant de la base et des services administratifs et techniques.',
+                  'Élaborer le budget sectoriel à compiler au projet budgétaire global.',
+                  'Établir le rapport du BES soumis hebdomadairement, trimestriellement et semestriellement à la hiérarchie.',
+                  'Diligenter, avec l’autorisation du Conseil des Oulémas, des audits et opérations de contrôle et transmettre un rapport sur les résultats.',
+                  'Se référer au Conseil des Oulémas pour les avis juridiques sur le code islamique en rapport avec leur mission.'
+                ]
+              },
+              {
+                id: 'BES_VP',
+                title: 'Vice-Président du Bureau d’Études et de Surveillance',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Collaborateur direct du Président du Bureau d’Études et de Surveillance (Art. 41).',
+                  'Remplacer son titulaire en cas d’absence ou d’empêchement.'
+                ]
+              },
+              {
+                id: 'BES_SR',
+                title: 'Secrétaire-Rapporteur du BES (+ Bureaux Administration & Comptabilité)',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assurer l’administration du Bureau d’Études et de Surveillance (Art. 41).',
+                  'Recevoir, aiguiller à l’interne et expédier les correspondances.',
+                  'Préparer la tenue des réunions et élaborer procès-verbaux, comptes rendus et rapports de fonctionnement.',
+                  'Veiller au respect du manuel de procédures administratives et financières en constituant deux bureaux : (1) le Bureau chargé de l’administration et (2) le Bureau chargé de la comptabilité (personnel engagé sur base de critères établis et attributions définies par note de service du Conseil des Oulémas).'
+                ]
+              },
+              {
+                id: 'BES_SRA',
+                title: 'Secrétaire-Rapporteur Adjoint du BES',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Collaborer avec son titulaire et le remplacer en cas d’absence ou d’empêchement (Art. 41).',
+                  'Tenir les archives en collaboration avec l’administration permanente.'
+                ]
+              },
+              {
+                id: 'BES_CONSEILLERS_COMM',
+                title: 'Conseillers du BES : Représentants des 7 Communautés Musulmanes Intégrées',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80) — Proposés par leurs communautés et investis par le Conseil des Oulémas',
+                attributions: [
+                  'Personnalités musulmanes neutres ayant qualité de Conseillers au BES (Art. 37 & 41), tenant compte de leur intégration et de leur contribution culturelle, économique, technique et de développement.',
+                  'Comprend obligatoirement : (1) Représentant de la Communauté Islamique Indo-Pakistanaise ; (2) Représentant de la Communauté Libanaise ; (3) Représentant de la Communauté Islamique Soudano-Tchadienne ; (4) Représentant de la Communauté Islamique Ouest-Africaine ; (5) Représentant de la Communauté Islamique Turque ; (6) Représentant d’une Association Islamique Saoudienne ; (7) Représentant de la Communauté Islamique Arabo-Maghrébine.'
+                ]
+              },
+              {
+                id: 'BES_EXPERTS_AUDITEURS',
+                title: 'Conseillers du BES : Trois (3) Experts Auditeurs Musulmans (2 Hommes et 1 Femme)',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Trois Experts Auditeurs Musulmans dont obligatoirement deux (2) Hommes et une (1) Femme (Art. 37).',
+                  'Apporter l’expertise technique d’audit financier, administratif et de gestion des risques au sein du Bureau d’Études et de Surveillance en qualité de Conseillers.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_IMAMAT_NAT',
+            name: 'Imamat National (Organe Exécutif Central & 6 Départements)',
+            articles: 'Articles 43, 71, 72, 77, 80, 81, 82',
+            actType: 'Décisions organiques',
+            summary: 'Organe exécutif national composé de l’Imam National et de 6 Imams Nationaux Adjoints chefs de départements sectoriels.',
+            functioning: [
+              'Actes et rapports : Statue par « Décisions organiques » (Art. 77) et transmet des rapports hebdomadaires, trimestriels et semestriels au Bureau du Conseil des Oulémas (Art. 32).',
+              'Règle commune aux 6 Imams Nationaux Adjoints : Chacun est le répondant de l’Imam National dans son domaine, Chef de Département, conçoit/planifie/gère la politique sectorielle de la COMICO, exploite les rapports de la base liés à son secteur et élabore les prévisions budgétaires sectorielles à compiler au projet global (Art. 43).'
+            ],
+            roles: [
+              {
+                id: 'IMAM_NATIONAL',
+                title: 'Imam National (Chef de l’Exécutif & Représentant Légal)',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80) — Domicile Kinshasa — Incompatible Armée/Police/Sécurité',
+                attributions: [
+                  'Détient la signature sociale de la Communauté et la pose sur tous les documents engageant celle-ci vis-à-vis des tiers, sauf en matière religieuse (Art. 43.1).',
+                  'Coordonner toutes les activités de l’Islam sur l’ensemble du territoire national.',
+                  'Représenter les Musulmans aux manifestations officielles et publiques et vis-à-vis des tiers dans le pays (Art. 43.1 & 81).',
+                  'Présider les réunions de l’Imamat National et instruire ses collaborateurs par Notes de Service et Notes Circulaires.',
+                  'Ester en justice ou déléguer le pouvoir aux Comités Islamiques Provinciaux pour tout problème concernant la Communauté après avis du Conseil des Oulémas.',
+                  'Suspendre, après approbation du Conseil des Oulémas, pour une durée ne dépassant pas 90 jours, tout Membre de l’Imamat National ou du Secrétariat Général coupable d’un manquement grave (et tout animateur d’organe inférieur/cadre selon Art. 82).',
+                  'Coordonner toutes les activités de coopération sous-régionale, régionale et internationale, superviser et conclure les négociations, accords de partenariat et d’assistance au niveau national et international et rendre compte au Conseil des Oulémas et à l’Imamat National.',
+                  'Désigner un intérimaire parmi ses adjoints en cas d’empêchement ou d’absence.'
+                ]
+              },
+              {
+                id: 'INA_CULTE',
+                title: '1. Imam National Adjoint en charge de Culte et Affaires Religieuses',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Répondant de l’Imam National dans son domaine et Chef de Département coordonnant les Secrétaires Nationaux de Culte et Affaires Religieuses, y compris Genre, Famille et Enfant (Art. 43.2).',
+                  'Désigner, après approbation de l’Imamat National, le Point focal de la Communauté dans cette structure.',
+                  'Préparer la publication des programmes relatifs à l’avancement de l’Islam dans ce domaine.',
+                  'Organiser la formation tant religieuse que morale des Musulmans en procédant à l’identification des Mosquées et Madrassats fonctionnelles et opérationnelles sur toute l’étendue de la République.',
+                  'Mettre en place une structure, après approbation de l’Imamat National, pour l’identification de tous les Oulémas (Sheikhs et Imams) via un Ordre des Érudits Musulmans.',
+                  'Élaborer les prévisions budgétaires sectorielles compilées en projet de prévisions budgétaires globales.',
+                  'Suivre au niveau de la base la sélection des données statistiques fiables sur le nombre des Musulmans.',
+                  'Exécuter et faire exécuter les orientations/décisions de la hiérarchie et synthétiser les rapports des organes inférieurs.'
+                ]
+              },
+              {
+                id: 'INA_EDUCATION',
+                title: '2. Imam National Adjoint en charge de l’Éducation et Formation des Cadres',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Chef du Département de l’Éducation Islamique relatif au Programme d’Enseignement National au sein de la COMICO pour le compte des Écoles Conventionnées Islamiques (E.C.I.) et coordonne le Secrétaire National de l’Éducation et le Secrétaire National de la Jeunesse et Conscientisation (Art. 43.3).',
+                  'Concevoir, planifier et gérer la politique de la COMICO dans ce domaine ; donner les orientations scolaires et assurer la politique générale des E.C.I. et des Écoles Privées Islamiques (E.P.I.).',
+                  'Faciliter, en étroite collaboration avec l’Imam National Adjoint en charge du Culte, l’uniformisation du Programme des Cours de Religion et Morale Islamique.',
+                  'Encourager la création des E.P.I. par les Associations Islamiques intégrées et/ou particuliers musulmans ainsi que leurs agréments auprès des instances étatiques.',
+                  'Coordonner le Programme de l’Éducation Nationale (degrés Maternels, Primaires, Secondaires, Professionnels et Techniques) incluant Religion, Morale Islamique et Langue Arabe, ainsi que l’Enseignement Supérieur et Universitaire Islamique (E.S.U.I.) issu d’instituts/universités privés islamiques.',
+                  'Assurer la gestion et la coordination des bourses d’études, le suivi de la trajectoire des bénéficiaires et organiser leur prise en charge après les études.',
+                  'Élaborer les prévisions budgétaires sectorielles, exploiter les rapports de la base et élaborer le Programme élargi des formations des cadres à tous les niveaux (renforcement de capacité, intégration professionnelle).'
+                ]
+              },
+              {
+                id: 'INA_ADMIN',
+                title: '3. Imam National Adjoint en charge de l’Administration',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Répondant de l’Imam National dans son domaine, Chef hiérarchique du Secrétaire Général et Chef du Département de l’Administration (Art. 43.4).',
+                  'Coordonner les activités des Secrétaires Nationaux en charge de l’Administration, y compris Paix et Justice.',
+                  'Concevoir, planifier et gérer la politique administrative de la COMICO et préparer la publication des programmes y relatifs.',
+                  'Exécuter et faire exécuter les orientations et décisions de la hiérarchie.',
+                  'Élaborer les prévisions budgétaires sectorielles compilées en projet global.',
+                  'Préparer la tenue et dresser les procès-verbaux des réunions du Bureau de l’Imamat.',
+                  'Mettre en place la politique générale d’embauche conformément aux critères y relatifs à tous les niveaux.'
+                ]
+              },
+              {
+                id: 'INA_FINANCES',
+                title: '4. Imam National Adjoint en charge de l’Économie, Finances et Budget',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Chef du Département d’Économie, Finances et Budget ; coordonne le Secrétaire National de l’Économie, Finances et Budget et de la Trésorerie, y compris celui du Patrimoine (Art. 43.5).',
+                  'Concevoir, planifier et gérer la politique économique et financière de la COMICO.',
+                  'Superviser la comptabilité et la trésorerie nationale de la COMICO et viser les comptes selon le Plan Comptable OHADA.',
+                  'Tenir les Fiches d’Inventaire Patrimoniales (biens mobiliers, matériels roulants et autres, immobiliers, dons en nature ou en espèces, etc.) aux fins d’élaborer le Bilan, évaluer et prélever les valeurs chiffrées des richesses mobiles et dormantes.',
+                  'Concevoir et compiler en projet de prévisions budgétaires de la Communauté les projets de budgets sectoriels élaborés par tous les Départements.',
+                  'Organiser la politique de recouvrement et la mobilisation des ressources conformément aux prescrits du Saint Coran et de la Tradition Prophétique.'
+                ]
+              },
+              {
+                id: 'INA_DEVELOPPEMENT',
+                title: '5. Imam National Adjoint en charge du Développement',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Chef du Département du Développement ; coordonne les Secrétaires Nationaux de Développement Communautaire et Associations Islamiques, de la Presse et N.T.I.C., ainsi que d’Études et Planification (Art. 43.6).',
+                  'Concevoir, planifier et gérer la politique de développement et préparer la publication des programmes y relatifs.',
+                  'Assurer et organiser l’animation socio-culturelle des masses et diriger la gestion des unités de production et des activités d’autofinancement.',
+                  'Motiver et encadrer les groupes d’initiatives communautaires et les projets de développement.',
+                  'Être la charnière et organiser la mise en œuvre du partenariat avec les Organismes nationaux et internationaux.',
+                  'Exploiter les rapports de la base, synthétiser pour la hiérarchie et élaborer les prévisions budgétaires sectorielles.',
+                  'Coordonner techniquement le développement communautaire et l’appui aux Associations Islamiques qui frôlent la pauvreté en mettant en place des structures de production pour la prise en charge et l’orientation des femmes, enfants, personnes de troisième âge et personnes vivant avec handicap.'
+                ]
+              },
+              {
+                id: 'INA_SOCIAL',
+                title: '6. Imam National Adjoint en charge des Affaires Sociales et Humanitaires',
+                eligibilityType: 'IMAMAT_NAT',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Chef du Département des Affaires Sociales et Humanitaires ; coordonne les Secrétaires Nationaux d’Œuvres Sociales et Affaires Humanitaires, des Personnes de Troisième Âge, des Personnes Vivant avec Handicap et de la Santé Communautaire et Environnement (Art. 43.7).',
+                  'Concevoir, planifier et gérer la politique sociale et humanitaire de la COMICO.',
+                  'Gérer les œuvres sociales, culturelles, médico-sanitaires, caritatives et humanitaires en faveur des Musulmans en particulier et de la population congolaise en général.',
+                  'Mettre en place et gérer le programme national d’assistance islamique (Structures de Homes des vieillards, d’orphelinats et prise en charge des enfants désœuvrés).',
+                  'Gérer les problèmes sociaux des Animateurs des Organes de la COMICO (soins médicaux, assistances morales, cas de décès) en collaboration avec son collègue chargé de l’Administration.',
+                  'Exploiter les rapports venant de la base et des Services Administratifs et Techniques, et élaborer les prévisions budgétaires sectorielles.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_SEC_GEN',
+            name: 'Secrétariat Général près l’Imamat National',
+            articles: 'Articles 44, 49, 50, 80',
+            actType: 'Notes administratives / Avis publiés / Suspensions conservatoires',
+            summary: 'Cheville ouvrière administrative et financière reliant les organes inférieurs à l’Imam National et pilotant les 15 Secrétaires Nationaux.',
+            functioning: [
+              'Double rattachement des 15 Secrétaires Nationaux : Liés administrativement au Secrétaire Général et techniquement à leurs Chefs de Départements respectifs (Imams Nationaux Adjoints) sous le pilotage du Secrétaire Général (Art. 44.3).',
+              'Tutorat du Bureau Permanent : Le Secrétaire Général dirige le Bureau Permanent et lance les appels d’offres pour le recrutement de ses fonctionnaires (Art. 49-50).'
+            ],
+            roles: [
+              {
+                id: 'SG_TITULAIRE',
+                title: 'Secrétaire Général près l’Imamat National',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Jouer l’interface de toutes les activités entre les organes inférieurs et l’Imam National sur le plan administratif et financier (Art. 44.1).',
+                  'Piloter, en collaboration avec les Imams Nationaux Adjoints, tous les départements liés aux services des 15 Secrétaires Nationaux.',
+                  'Transmettre hebdomadairement les rapports d’activités condensés des organes inférieurs sur la vie de la communauté à l’Imamat National pour disposition.',
+                  'Préparer, en collaboration avec l’Imam National, l’ordre du jour des réunions de l’Imamat et en dresser les procès-verbaux.',
+                  'Assurer la publication des avis de l’Imamat National.',
+                  'Suspendre, en cas de faute lourde, pour une durée ne dépassant pas 3 mois les animateurs subalternes et proposer à l’Imamat National l’ouverture d’une action disciplinaire à l’endroit du Chef d’Entité et de ses collaborateurs.',
+                  'Centraliser les prévisions budgétaires compilées de tous les organes de la COMICO en une prévision budgétaire unique à soumettre à l’Imamat National.',
+                  'Assurer la formation et l’encadrement du personnel permanent quant à la classification des documents et diriger le Bureau Permanent (Art. 44.1 & 49).'
+                ]
+              },
+              {
+                id: 'SG_ADJOINT',
+                title: 'Secrétaire Général Adjoint',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Collaborateur direct du Secrétaire Général et l’accompagne dans toutes ses attributions (Art. 44.2).',
+                  'Remplacer le Secrétaire Général en cas d’absence ou d’empêchement.',
+                  'Préparer et lancer les invitations des réunions du Secrétariat Général et élaborer les Procès-Verbaux.'
+                ]
+              },
+              {
+                id: 'SEC_NATIONAUX_15',
+                title: 'Les Quinze (15) Secrétaires Nationaux (Rattachés aux 6 Départements)',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Exécutent techniquement les politiques sectorielles sous l’autorité de leurs Chefs de Départements (Imams Nationaux Adjoints) et sous le pilotage administratif du Secrétaire Général (Art. 43 & 44.3).',
+                  'Répartition explicite dans le Règlement Intérieur : (1) Culte et Affaires Religieuses ; (2) Genre, Famille et Enfant ; (3) Éducation ; (4) Jeunesse et Conscientisation ; (5) Administration ; (6) Paix et Justice ; (7) Économie, Finances et Budget ; (8) Trésorerie ; (9) Patrimoine ; (10) Développement Communautaire et Associations Islamiques ; (11) Presse et N.T.I.C. ; (12) Études et Planification ; (13) Œuvres Sociales et Affaires Humanitaires ; (14) Personnes de Troisième Âge & Personnes Vivant avec Handicap ; (15) Santé Communautaire et Environnement.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'B',
+        sectionTitle: 'B. STRUCTURES SPÉCIALISÉES NATIONALES (DÉCLINABLES EN PROVINCE ET LOCAL)',
+        sectionSubtitle: 'Participation inclusive des femmes, de la jeunesse et des personnes vivant avec handicap (Articles 45 à 48 & 62)',
+        badgeColor: 'bg-goldInst-600 text-white',
+        organs: [
+          {
+            id: 'ORG_CONAFEM',
+            name: 'CONAFEM — Comité National des Femmes Musulmanes en RDC',
+            articles: 'Articles 45, 46.I, 47.I, 48, 62',
+            actType: 'Rapports directs à l’Imamat National (Voix consultative aux réunions)',
+            summary: 'Fédère obligatoirement toutes les associations des femmes musulmanes évoluant en RDC. Déclinable mutatis mutandis au niveau provincial et local.',
+            functioning: [
+              'Intégration obligatoire : Toutes les associations de femmes musulmanes sans distinction en RDC sont tenues d’intégrer le CONAFEM (Art. 46.I & 48).',
+              'Participation décisionnelle : Une fois invitée aux réunions de l’Imamat ou du Conseil des Oulémas, la Présidente siège valablement sans voix délibérative (Art. 45).',
+              'Déclinaison territoriale : Applicable mutatis mutandis au niveau provincial et local (Art. 48 & 62).'
+            ],
+            roles: [
+              {
+                id: 'CONAFEM_PRES',
+                title: 'Présidente du CONAFEM',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Coordonner et diriger toutes les activités du CONAFEM (Art. 47.I).',
+                  'Représenter les femmes aux réunions de l’Imamat National (sans voix délibérative — Art. 45).',
+                  'Présider les réunions du CONAFEM et assurer la police des débats.',
+                  'Signer les correspondances engageant le CONAFEM.',
+                  'Veiller à la promotion et la protection des femmes musulmanes en organisant des séminaires et formations de mise à niveau dans tous les domaines de la vie.',
+                  'Représenter les femmes musulmanes vis-à-vis des tiers dans des forums nationaux et internationaux après quitus de l’Imamat National.',
+                  'Proposer à l’Imam National Adjoint en charge du Culte les mécanismes pour dissuader les femmes musulmanes dans l’accoutrement, les tresses et les manucures pour celles qui se rendent aux mosquées pour prières obligatoires, mariages et séminaires.',
+                  'Collaborer avec la Secrétaire Nationale en charge du Genre pour une synergie d’actions et présenter ses rapports directement à l’Imamat National.'
+                ]
+              },
+              {
+                id: 'CONAFEM_VP',
+                title: 'Vice-Présidente du CONAFEM',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assister la Présidente du CONAFEM et la remplacer en cas d’empêchement ou d’absence (Art. 47.I).',
+                  'S’occuper des finances et de l’administration du CONAFEM.'
+                ]
+              },
+              {
+                id: 'CONAFEM_SR',
+                title: 'Secrétaire-Rapporteur du CONAFEM',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gérer les archives et les documents administratifs en rapport avec le Comité National des Femmes Musulmanes (Art. 47.I).',
+                  'Dresser les Procès-Verbaux et comptes rendus.',
+                  'Rédiger les correspondances à soumettre à sa hiérarchie.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_CONAJI',
+            name: 'CONAJI — Comité National de la Jeunesse Musulmane en RDC',
+            articles: 'Articles 45, 46.II, 47.II, 48, 62',
+            actType: 'Rapports directs à l’Imamat National (Voix consultative aux réunions)',
+            summary: 'Fédère obligatoirement toutes les associations musulmanes de jeunes sur toute l’étendue de la RDC. Déclinable mutatis mutandis au niveau provincial et local.',
+            functioning: [
+              'Intégration obligatoire : Toutes les associations musulmanes des jeunes sans distinction sont tenues d’intégrer le CONAJI (Art. 46.II & 48).',
+              'Siège sans voix délibérative aux réunions de l’Imamat ou du Conseil des Oulémas sur invitation (Art. 45).'
+            ],
+            roles: [
+              {
+                id: 'CONAJI_PRES',
+                title: 'Président du CONAJI',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Coordonner et diriger toutes les activités du CONAJI (Art. 47.II).',
+                  'Identifier et intégrer toutes les associations musulmanes de jeunesse et faire rapport à l’Imamat National (Art. 48).',
+                  'Représenter la jeunesse musulmane aux réunions de l’Imamat National (sans voix délibérative — Art. 45).'
+                ]
+              },
+              {
+                id: 'CONAJI_VP',
+                title: 'Vice-Président du CONAJI',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assister le Président du CONAJI et le remplacer en cas d’empêchement ou d’absence (Art. 47.II).',
+                  'S’occuper des finances et de l’administration du CONAJI.'
+                ]
+              },
+              {
+                id: 'CONAJI_SR',
+                title: 'Secrétaire-Rapporteur du CONAJI',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gérer les archives et documents administratifs du CONAJI, dresser les PV/comptes rendus et rédiger les correspondances (Art. 47.II & 48).'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_CONAPVH',
+            name: 'CONAPVH — Comité National des Personnes Vivant avec Handicap',
+            articles: 'Articles 45, 46.III, 47.III, 48, 62',
+            actType: 'Rapports directs à l’Imamat National (Voix consultative aux réunions)',
+            summary: 'Fédère obligatoirement toutes les associations musulmanes des Personnes Vivant avec Handicap en RDC. Déclinable mutatis mutandis en province et au niveau local.',
+            functioning: [
+              'Intégration obligatoire : Toutes les associations musulmanes des Personnes Vivant avec Handicap intègrent le CONAPVH (Art. 46.III & 48).',
+              'Siège sans voix délibérative aux réunions de l’Imamat ou du Conseil des Oulémas sur invitation (Art. 45).'
+            ],
+            roles: [
+              {
+                id: 'CONAPVH_PRES',
+                title: 'Président du CONAPVH',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Coordonner et diriger toutes les activités du CONAPVH et identifier/intégrer les associations de son secteur (Art. 48).',
+                  'Proposer à l’Imam National Adjoint en charge du Social les propositions susceptibles de renforcer l’auto-prise en charge des personnes vivant avec handicap (Art. 48).',
+                  'Collaborer avec le Secrétaire National de son secteur pour une synergie de leurs actions et présenter ses rapports directement à l’Imamat National.'
+                ]
+              },
+              {
+                id: 'CONAPVH_VP',
+                title: 'Vice-Président du CONAPVH',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Assister le Président du CONAPVH et le remplacer en cas d’empêchement ou d’absence (Art. 48).',
+                  'S’occuper des finances et de l’administration du CONAPVH.'
+                ]
+              },
+              {
+                id: 'CONAPVH_SR',
+                title: 'Secrétaire-Rapporteur du CONAPVH',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gérer les archives et documents administratifs en rapport avec le Comité National des Personnes Vivant avec Handicap musulmans (Art. 48).',
+                  'Dresser les Procès-Verbaux et comptes rendus et rédiger les correspondances.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'C',
+        sectionTitle: 'C. BUREAU PERMANENT (BP)',
+        sectionSubtitle: 'Pérennisation administrative et conservation intégrale des archives du sommet à la base (Articles 49 & 50)',
+        badgeColor: 'bg-emeraldInst-700 text-white',
+        organs: [
+          {
+            id: 'ORG_BP',
+            name: 'Bureau Permanent (National, Provincial, Ville, Territoire et/ou Commune)',
+            articles: 'Articles 49 & 50',
+            actType: 'Administration permanente & Archivage officiel',
+            summary: 'Institué sous la direction du Secrétaire Général (après quitus de l’Imamat National) pour pérenniser l’administration de la COMICO du sommet à la base.',
+            functioning: [
+              'Direction et quitus : Placé sous la direction du Secrétaire Général selon les orientations dictées après quitus de l’Imamat National (Art. 49).',
+              'Déploiement progressif : Applicable mutatis mutandis au niveau des provinces, villes, territoires et/ou communes (Art. 50).'
+            ],
+            roles: [
+              {
+                id: 'BP_ANIMATEURS',
+                title: 'Animateurs / Fonctionnaires des Bureaux Permanents (Contrat de travail RDC)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Contrat de travail conforme à la législation en vigueur en RDC (Art. 50)',
+                attributions: [
+                  'Conserver toutes les traces des archives de la Communauté sur les 6 plans : Cultuel, Administratif, Éducationnel, Économico-financier, Socio-culturel et Développement (Art. 49).',
+                  'Statut juridique : Fonctionnaires de la communauté liés par un contrat de travail conformément à la législation du travail en vigueur en RD Congo (Art. 50).',
+                  'Mode de recrutement : Recrutés suite à un appel d’offres lancé par le Secrétariat Général pour organiser les tests d’embauche aux postes prévus à l’article 38 des Statuts mutatis mutandis à tous les échelons (Art. 50).'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'D',
+        sectionTitle: 'D. INSTANCES PROVINCIALES',
+        sectionSubtitle: 'Régulation, orientation et exécution communautaire à l’échelle de la Province (Articles 51 à 62)',
+        badgeColor: 'bg-emeraldInst-800 text-white',
+        organs: [
+          {
+            id: 'ORG_CPI',
+            name: 'Conseil Provincial de l’Islam',
+            articles: 'Articles 51 à 56, 77',
+            actType: 'Résolutions provinciales',
+            summary: 'Organe de régulation des actes de gestion de l’Imamat Provincial, transmettant son rapport au Conseil Provincial des Oulémas et au Chef de Division provincial du Ministère de Tutelle.',
+            functioning: [
+              'Convocation & Quorum : Convoqué en session ordinaire par le Président du Bureau du Conseil Provincial des Oulémas et en session extraordinaire par le même Président ou par 1/3 de ses membres. Siège valablement si le quorum/majorité légale de 1/3 est atteint (Art. 51).',
+              'Huis clos : Séances à huis clos (Art. 52). Statue par « Résolutions provinciales » (Art. 77).'
+            ],
+            roles: [
+              {
+                id: 'CPI_BUREAU_PROV',
+                title: 'Bureau Provisoire du Conseil Provincial de l’Islam (Doyen & Cadet des Oulémas)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Temporaire (durée d’installation du Bureau Définitif)',
+                attributions: [
+                  'Doyen des Oulémas Président d’office et Cadet des Oulémas Secrétaire-Rapporteur (Art. 52).',
+                  'Valider les programmes et budgets prévisionnels des assises, établir le PV de constat du quorum/majorité légale de 1/3, élaborer le Règlement d’Ordre Intérieur, organiser la désignation du Bureau Définitif et terminer son mandat à l’épuisement de sa mission (Art. 53).'
+                ]
+              },
+              {
+                id: 'CPI_BUREAU_DEF',
+                title: 'Bureau Définitif du Conseil Provincial de l’Islam (5 Membres)',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Composition (Art. 55) : Imam Président, Imam Vice-Président, Secrétaire-Rapporteur, Secrétaire-Rapporteur Adjoint et Questeur (attributions individuelles calquées sur le Bureau Définitif national adaptées à la province).',
+                  'Missions collégiales (Art. 54) : Valider le mandat des érudits et non-érudits devant siéger aux instances nationales ; élaborer le règlement intérieur des assises ; désigner les membres effectifs délégués au Conseil Supérieur de l’Islam ; proposer le remplacement des délégués effectifs et des insolvables ; recueillir les avis des organes inférieurs sur la dissolution de la COMICO ; coordonner les activités du Conseil Provincial ; investir les membres du secrétariat provincial et leurs dépendants ; épuiser l’ordre du jour ; transmettre le rapport au Conseil Provincial des Oulémas et au Chef de Division provincial du Ministère de Tutelle.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_CPO_BES_PROV',
+            name: 'Conseil Provincial des Oulémas & Bureau Provincial d’Études et de Surveillance',
+            articles: 'Articles 57 à 59, 77',
+            actType: 'Rapport circonstancié / Résolutions (AUCUNE Fatwa au niveau provincial)',
+            summary: 'Relais provincial du contrôle doctrinal, administratif et financier. Interdiction formelle d’émettre une Fatwa en province.',
+            functioning: [
+              'Conseil Provincial des Oulémas (Art. 57) : Bureau permanent recevant les rapports hebdomadaires, trimestriels et semestriels de l’Imamat Provincial et du Bureau Provincial d’Études et de Surveillance. Session ordinaire convoquée à la première quinzaine du mois lunaire de Zoulqada ; session extraordinaire en cas d’inadéquation.',
+              'Règle impérative (Art. 57) : Ses décisions sont coulées dans un « Rapport circonstancié » adressé au Conseil National des Oulémas. Aucune « FATWA » ne sera prise au niveau provincial.',
+              'BES Provincial & Commissions (Art. 59) : Mêmes fonctionnement et attributions qu’au niveau national mutatis mutandis jusqu’au niveau local.'
+            ],
+            roles: [
+              {
+                id: 'CPO_PRESIDENT',
+                title: 'Imam Président du Conseil Provincial des Oulémas & Membres',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'En province, le Président du Conseil des Oulémas porte le titre d’« Imam Président du Conseil Provincial des Oulémas » (Art. 58).',
+                  'Attributions mutatis mutandis identiques à celles du Conseil des Oulémas national (Art. 43/34-36), à l’exception stricte de l’émission de Fatwas qui demeure un monopole du Conseil National des Oulémas (Art. 57).'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_IMAMAT_PROV',
+            name: 'Imamat Provincial & Secrétariat Provincial',
+            articles: 'Articles 60, 61, 77, 80',
+            actType: 'Décisions organiques (Provinciales)',
+            summary: 'Exécutif provincial se réunissant chaque lundi, avec faculté de cumul de fonctions aux organes inférieurs en cas d’inadéquation.',
+            functioning: [
+              'Réunion hebdomadaire : L’Imamat Provincial tient sa réunion hebdomadaire chaque lundi pour fixer les objectifs à atteindre et évaluer les activités de la semaine écoulée (Art. 60).',
+              'Cumul de fonctions : En cas d’inadéquation dégagée, les organes inférieurs sont autorisés à cumuler les fonctions (Art. 61).'
+            ],
+            roles: [
+              {
+                id: 'IMAM_PROVINCIAL',
+                title: 'Imam Provincial',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Détient la signature sociale en province sur tous les documents engageant la COMICO vis-à-vis des tiers, sauf en matières religieuses (Art. 61.1).',
+                  'Coordonner toutes les activités de l’Islam sur l’ensemble de la province et représenter les Musulmans aux manifestations officielles et publiques.',
+                  'Présider les réunions de l’Imamat Provincial et instruire ses collaborateurs par Notes de Service et Notes Circulaires.',
+                  'Suspendre, après approbation du Conseil Provincial des Oulémas, pour une durée ne dépassant pas 90 jours, tout Membre de l’Imamat Provincial, du Secrétariat Provincial près l’Imamat Provincial et des structures spécifiques coupable d’un manquement grave.'
+                ]
+              },
+              {
+                id: 'IMAMS_PROV_ADJ',
+                title: 'Imams Provinciaux Adjoints',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Exercent les attributions sectorielles des Imams Nationaux Adjoints réduites aux sphères de leurs juridictions provinciales respectives, sans préjudice des grandes décisions d’ordre national (Art. 61.2).'
+                ]
+              },
+              {
+                id: 'SEC_PROVINCIAL',
+                title: 'Secrétaire Provincial',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Jouer l’interface administrative et financière entre les organes inférieurs et l’Imam Provincial (Art. 61.2).',
+                  'Piloter, en collaboration avec les Imams Provinciaux Adjoints, tous les départements liés aux services des 9 Secrétaires Exécutifs Provinciaux.',
+                  'Transmettre hebdomadairement les rapports d’activités condensés des organes inférieurs à l’Imamat Provincial.',
+                  'Assurer la publication des avis de l’Imamat Provincial et centraliser la prévision budgétaire compilée en prévision budgétaire unique.',
+                  'Préparer, convoquer et dresser les procès-verbaux des réunions de l’Imamat Provincial après approbation de l’Imam Provincial.'
+                ]
+              },
+              {
+                id: 'SEC_PROV_ADJ',
+                title: 'Secrétaire Provincial Adjoint',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Collaborateur direct du Secrétaire Provincial, l’accompagne dans toutes ses attributions et le remplace en cas d’absence ou d’empêchement (Art. 61.3).',
+                  'Préparer et lancer les invitations des réunions du Secrétariat Provincial et élaborer les Procès-Verbaux.'
+                ]
+              },
+              {
+                id: 'SEC_EXEC_PROV_9',
+                title: 'Les Neuf (9) Secrétaires Exécutifs Provinciaux',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Liés administrativement au Secrétaire Provincial et dépendent techniquement de leurs Chefs de Départements respectifs (Imams Provinciaux Adjoints) sous le pilotage du Secrétaire Provincial (Art. 61.4).'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'E',
+        sectionTitle: 'E. INSTANCES LOCALES (VILLE, TERRITOIRE ET/OU COMMUNE)',
+        sectionSubtitle: 'Délibération et exécution de proximité au niveau urbain, territorial et communal (Articles 62 à 68 & 77)',
+        badgeColor: 'bg-slate-800 text-white',
+        organs: [
+          {
+            id: 'ORG_CONSEIL_LOCAL',
+            name: 'Conseil de Ville, Territoire et/ou Commune',
+            articles: 'Articles 62 à 66, 77',
+            actType: 'Résolution de la base',
+            summary: 'Organe délibérant de la COMICO au niveau local (ville, territoire et/ou commune), siégeant chaque semestre à huis clos.',
+            functioning: [
+              'Sessions & Quorum : Convoqué en session ordinaire par l’Imam de ville, territoire et/ou commune la première quinzaine de chaque semestre, et en session extraordinaire par le même Imam ou 1/3 de ses membres. Quorum/majorité légale de 1/3 des membres présents et votants (Art. 63).',
+              'Huis clos & Actes : Séances à huis clos (Art. 64). Statue par « Résolution de la base » (Art. 77).'
+            ],
+            roles: [
+              {
+                id: 'LOCAL_BUREAU_PROV',
+                title: 'Bureau Provisoire du Conseil Local (Doyen des Imams Président & Cadet des Oulémas Secrétaire-Rapporteur)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Temporaire (durée d’installation du Bureau Définitif local)',
+                attributions: [
+                  'Doyen des Imams désigné d’office comme Président et Cadet des Oulémas comme Secrétaire-Rapporteur (Art. 64).',
+                  'Valider les programmes et budgets prévisionnels des assises, établir les PV de constat du quorum statutaire, élaborer le Règlement d’Ordre Intérieur, organiser la désignation du Bureau Définitif et terminer son mandat à l’épuisement de sa mission (Art. 65).'
+                ]
+              },
+              {
+                id: 'LOCAL_BUREAU_DEF',
+                title: 'Bureau Définitif du Conseil de Ville, Territoire et/ou Commune',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Valider le mandat des érudits et non-érudits devant siéger aux instances provinciales (Art. 66).',
+                  'Désigner les membres effectifs délégués au Conseil Provincial de l’Islam et proposer le remplacement des délégués effectifs et des insolvables.',
+                  'Recueillir les avis des organes inférieurs sur la dissolution de la COMICO.',
+                  'Coordonner les activités du Conseil de ville, territoire et/ou commune, investir les membres du secrétariat exécutif urbain et leurs dépendants et transmettre le rapport à la hiérarchie.'
+                ]
+              }
+            ]
+          },
+          {
+            id: 'ORG_IMAMS_EXEC_LOCAL',
+            name: 'Conseil des Imams & Bureau Exécutif Local (Secrétariat Exécutif Urbain / Chefs de Secteur)',
+            articles: 'Articles 67, 68, 77',
+            actType: 'Avis de la Base (Imamat local)',
+            summary: 'Organisation exécutive et délibérante de proximité régissant les actes du Bureau Exécutif local.',
+            functioning: [
+              'Conseil des Imams (Art. 68.A) : Organe délibérant des actes de gestion du Bureau Exécutif au niveau de la base. Tient ses réunions ordinaires la dernière semaine/période de chaque trimestre sur convocation de l’Imam de ville, territoire et/ou commune (ou en session extraordinaire si besoin), avec attributions mutatis mutandis et pouvoir réduit par rapport au Conseil Provincial de l’Islam.',
+              'Bureau Exécutif (Art. 68.B) : Fonctionnement et attributions dépendant des orientations de la hiérarchie en tenant compte de la fonction de chaque Chef de secteur. L’Imamat local statue par « Avis de la Base » (Art. 77).'
+            ],
+            roles: [
+              {
+                id: 'LOCAL_IMAM_CHEF_SECTEUR',
+                title: 'Imam de Ville/Territoire/Commune, Conseil des Imams & Chefs de Secteur du Bureau Exécutif',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Convoquer et animer le Conseil de ville/territoire/commune et le Conseil des Imams (Art. 63 & 68).',
+                  'Exécuter les orientations hiérarchiques au niveau local selon la fonction de chaque Chef de secteur (Secrétariat Exécutif urbain et dépendants).',
+                  'Émettre les « Avis de la Base » (Art. 77).'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'F',
+        sectionTitle: 'F. NIVEAU DE LA MOSQUÉE — COMITÉ DE LA MOSQUÉE (9 POSTES COMPLETS)',
+        sectionSubtitle: 'Socle où sont cimentées toutes les stratégies de développement et d’épanouissement de l’Islam (Articles 11 à 18, 69, 70, 77, 80)',
+        badgeColor: 'bg-emeraldInst-600 text-white',
+        organs: [
+          {
+            id: 'ORG_MOSQUEE',
+            name: 'Comité de la Mosquée (Cellule de Base — 9 Postes Statutaires)',
+            articles: 'Articles 11 à 18, 69, 70, 77, 80',
+            actType: 'Décision de la Mosquée',
+            summary: 'Gestion et contrôle exclusifs de la COMICO (Art. 18). Réunion chaque dimanche, recensement annuel du 1er octobre au 31 décembre, rapports statistiques trimestriels.',
+            functioning: [
+              'Exclusivité & interdictions (Art. 11 & 18) : Les mosquées sont sous la gestion et le contrôle exclusifs de la COMICO. Aucun étranger ne peut diriger une mosquée comme Imam Principal sans le quitus des autorités de la COMICO. Les mosquées ne doivent pas être confondues avec des lieux de soins médicaux, de commerce ou des réunions étrangères à l’Islam.',
+              'Rythme de travail (Art. 14 & 69) : Réunion obligatoire chaque dimanche pour évaluer la vie hebdomadaire ; transmission des statistiques trimestrielles à la hiérarchie ; recensement général annuel du 1er octobre au 31 décembre.'
+            ],
+            roles: [
+              {
+                id: 'MOSQ_IMAM_PRINCIPAL',
+                title: '1. Imam Principal de la Mosquée',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Exception statutaire à la limitation de mandat (Art. 80 : à l’exception des imams des mosquées)',
+                attributions: [
+                  'Officier les prières journalières et celles du vendredi ; chef spirituel des musulmans au niveau de la mosquée (Art. 70.1).',
+                  'Matérialiser les décisions, résolutions et instructions de la hiérarchie par la voie de prêches et de communiqués.',
+                  'Gérer avec ses collaborateurs l’encadrement des nouveaux convertis.',
+                  'Veiller à l’éducation, à la moralité et à l’éthique islamiques.',
+                  'Sensibiliser en constituant des équipes de collecte de la zakkatul mal et autres contributions et assurer leur encadrement.',
+                  'Créer et consolider des relations et le dialogue avec d’autres confessions religieuses.',
+                  'Présider les réunions hebdomadaires de chaque dimanche.',
+                  'Identifier et assurer le suivi des musulmans qui quittent le territoire pour les études théologiques et organiser leur prise en charge à la fin de leurs études.',
+                  'Gérer la politique d’organisation des madrassats et coordonner toutes les compétences liées à la gestion de la mosquée.'
+                ]
+              },
+              {
+                id: 'MOSQ_IMAM_ADJOINT',
+                title: '2. Imam Adjoint de la Mosquée',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Exception statutaire (Art. 80)',
+                attributions: [
+                  'Assister l’Imam Principal dans l’exercice de ses fonctions et le remplacer en cas d’absence ou d’empêchement (Art. 70.2).',
+                  'Assurer la gestion administrative et financière de la mosquée.',
+                  'Tenir la liste/registre complet reprenant : noms et prénoms, date et lieu de naissance, nationalité, noms des parents, profession ou métier, date de conversion en Islam, adresse, numéro de téléphone, groupe sanguin, ainsi que toutes informations liées au mariage et au décès de tout musulman de son ressort (Art. 12 & 70.2).'
+                ]
+              },
+              {
+                id: 'MOSQ_PREDICATEUR',
+                title: '3. Prédicateur',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Cadre religieux qui seconde les deux imams de la mosquée dans l’exécution de leurs tâches (Art. 70.3).',
+                  'Assurer la prêche à la mosquée en dehors de la prêche du vendredi selon un programme établi par l’Imam Principal.',
+                  'Organiser les madrassats et la prise en charge des nouveaux convertis pour l’orientation sur les notions élémentaires de l’Islam.',
+                  'Organiser des sessions, séminaires et formations pour la mise à niveau des membres du comité de la mosquée sous les auspices de l’Imam Principal.'
+                ]
+              },
+              {
+                id: 'MOSQ_MUAZZIN',
+                title: '4. Mu’azzin (et son Adjoint)',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Organiser la mosquée en rapport avec la propreté et le nettoyage de ses installations (Art. 70.4).',
+                  'Annoncer les heures de prière par l’azzan et laisser le choix du début de la prière à l’Imam (l’azzan est de l’autorité du Mu’azzin ; l’iqamat ne peut être dite que sur l’autorité de l’Imam). Son Adjoint le remplace en cas d’absence/empêchement.',
+                  'Assurer la sécurité de la mosquée.',
+                  'Règle de suppléance à la prière : Ne peut autoriser personne à officier la prière en cas d’absence de l’Imam, sauf le Prédicateur qui le remplace et, le cas échéant, le Mu’azzin dirige la prière ou désigne un autre Érudit présent dans la mosquée.',
+                  'Règle des nuitées : Ne peut autoriser personne à passer la nuit à la mosquée, sauf avec l’approbation de l’Imam et après identification du concerné ou selon un programme tracé par le comité de la mosquée.',
+                  'Horaires stricts d’ouverture/fermeture : Programme spécial établi par le comité pour le mois de Ramadan ; ouverture toute la journée le vendredi ; ouverture et fermeture 30 minutes avant et après pour les prières de Zuh’ri et Ans’ri ; fermeture après la prière de Dou’ha pour la prière de Faj’ri ; mosquée ouverte en continu entre la prière de Maghrib et celle d’Ishay.'
+                ]
+              },
+              {
+                id: 'MOSQ_CONSEILLER_SOCIO',
+                title: '5. Conseiller chargé des Activités Socio-Culturelles',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Conseiller de l’Imam Principal dans le domaine socio-culturel ; conçoit, planifie et gère la politique de la mosquée en la matière (Art. 70.5).',
+                  'Publier les programmes relatifs à l’avancement de l’Islam arrêtés au niveau du territoire.',
+                  'Coordonner techniquement les activités liées à l’enseignement et à la formation des cadres dans la lutte contre les IST et le VIH/SIDA.',
+                  'Organiser le déploiement des œuvres et activités sociales, culturelles, éducatives et médico-sanitaires au niveau de la mosquée.'
+                ]
+              },
+              {
+                id: 'MOSQ_CONSEILLER_DEV',
+                title: '6. Conseil / Conseiller chargé des Activités de Développement',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Conseiller de l’Imam Principal dans le domaine du développement ; conçoit, planifie et gère la politique y relative (Art. 70.6).',
+                  'Publier les programmes relatifs à l’avancement de l’Islam arrêtés au niveau du territoire.',
+                  'Coordonner techniquement les matières liées au développement communautaire et aux relations avec les organisations islamiques.',
+                  'Initier le dossier d’affiliation des associations islamiques qui en manifestent le désir et le soumettre à l’Imam Principal pour transmission à la hiérarchie.',
+                  'Être l’animateur du domaine de statistique, de planification et d’harmonisation des programmes avec les services de l’État et des tiers.'
+                ]
+              },
+              {
+                id: 'MOSQ_SEC_ADMIN',
+                title: '7. Secrétaire Administratif de la Mosquée',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Correspondant direct de l’Imam Adjoint dans le domaine de l’organisation administrative, de la gestion des ressources humaines et financières de la mosquée (Art. 70.7).',
+                  'Aiguiller la correspondance interne et externe et être le gardien des archives de la mosquée.',
+                  'Préparer avec l’Imam Principal les réunions du comité de la mosquée.',
+                  'Rédiger et assurer la diffusion des procès-verbaux et comptes rendus des réunions du comité de la mosquée.',
+                  'Assurer et faire le suivi de l’application des décisions, résolutions et orientations de la hiérarchie.'
+                ]
+              },
+              {
+                id: 'MOSQ_INTENDANT',
+                title: '8. Intendant de la Mosquée',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Gérer le patrimoine de la mosquée et détenir les fiches d’inventaire patrimonial de la mosquée (Art. 70.8).',
+                  'Exécuter les ordres du comité de la mosquée via l’Imam Principal.',
+                  'Garder le zakatul fitri sous l’autorité de l’Imamat Principal.'
+                ]
+              },
+              {
+                id: 'MOSQ_TRESORERIE',
+                title: '9. Trésorerie de la Mosquée',
+                eligibilityType: 'AUTRES',
+                mandateRule: '5 ans renouvelable une seule fois (Art. 80)',
+                attributions: [
+                  'Tenir la caisse de la mosquée, notamment la trésorerie et la comptabilité (Art. 70.9).',
+                  'Signer conjointement avec l’Imam Principal ou le Secrétaire Administratif pour toutes opérations bancaires.',
+                  'Travailler en droite ligne avec la commission de perception de zakatul mal et autres dons en nature.',
+                  'Élaborer les prévisions budgétaires de la mosquée à compiler dans le projet de prévision budgétaire global du territoire.',
+                  'Viser le compte annuel de la mosquée.'
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        sectionCode: 'G',
+        sectionTitle: 'G. AUTRES CATÉGORIES DE PERSONNEL & CADRES',
+        sectionSubtitle: 'Cadres politico-religieux, politico-administratifs, Conseiller spécial, personnel d’appoint, protocole et sécurité (Articles 31, 56, 73 à 76)',
+        badgeColor: 'bg-goldInst-700 text-white',
+        organs: [
+          {
+            id: 'ORG_AUTRES_CADRES',
+            name: 'Cadres Politico-Religieux, Politico-Administratifs, Conseiller Spécial & Personnel d’Appoint',
+            articles: 'Articles 31, 56, 73, 74, 75, 76',
+            actType: 'Nomination / Décision organique des organes exécutifs',
+            summary: 'Ensemble des cadres techniques, théologiques, administratifs et personnels d’appui concourant au fonctionnement des organes et services (dont les Écoles Conventionnées Islamiques).',
+            functioning: [
+              'Nomination des cadres (Art. 73) : Les cadres politico-religieux et politico-administratifs sont nommés et, le cas échéant, relevés de leurs fonctions par l’Imamat National.',
+              'Procédure d’embauche du personnel d’appoint (Art. 74-75) : Manifestation du besoin par chaque service utilisateur auprès du comité exécutif dans le cadre des RH, lancement d’un appel d’offres selon un critérium établi et respect des normes internationales acceptables en tenant compte du rendement attendu.'
+            ],
+            roles: [
+              {
+                id: 'CADRES_POL_REL',
+                title: 'Cadres Politico-Religieux (Théologiens)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Nommés et relevés par l’Imamat National (Art. 73)',
+                attributions: [
+                  'Tous les théologiens exerçant une fonction au sein d’un organe statutaire de la COMICO et autres services tels que les Écoles Conventionnées Islamiques (Art. 73).'
+                ]
+              },
+              {
+                id: 'CADRES_POL_ADM',
+                title: 'Cadres Politico-Administratifs (Non-Érudits)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Nommés et relevés par l’Imamat National (Art. 73)',
+                attributions: [
+                  'Tous les non-Érudits exerçant une fonction au sein d’un organe ou autres services tels que les Écoles Conventionnées Islamiques (Art. 73).'
+                ]
+              },
+              {
+                id: 'CONSEILLER_SPECIAL',
+                title: 'Conseiller(ère) Spécial(e)',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Contrat spécifique lié au mandat de son Chef (Art. 75-76)',
+                attributions: [
+                  'A droit, sur quitus de l’Imam National, de participer sans voix délibérative aux réunions de l’Imamat National (Art. 76).'
+                ]
+              },
+              {
+                id: 'PERSONNEL_APPOINT_PROTOCOLE',
+                title: 'Personnel d’Appoint, Services du Protocole et de Sécurité',
+                eligibilityType: 'AUTRES',
+                mandateRule: 'Contrat spécifique lié au mandat de leur Chef ; nommés/relevés par décision organique (Art. 75)',
+                attributions: [
+                  'Personnel d’appoint (Art. 40-41 Statuts & Art. 74-75 RI) : Recruté après appel d’offres selon un critérium établi, régi par un contrat spécifique lié au mandat de son Chef, nommé et relevé par décision organique des organes exécutifs.',
+                  'Services du Protocole et de Sécurité (Art. 31 & 56) : Placés sous la gestion du Président du Bureau Définitif (national ou provincial) pour assurer le protocole, la protection, la sécurité et l’encadrement des participants aux assises et organes.'
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // Clés localStorage
+    const STORAGE_KEYS = {
+      NOMINATIONS: 'comico_rdc_nominations_v1',
+      ACTS: 'comico_rdc_acts_v1',
+      DISCIPLINE: 'comico_rdc_discipline_v1',
+      REGISTERS: 'comico_rdc_registers_v1',
+      ASSOCIATIONS: 'comico_rdc_associations_v1'
+    };
+
+    // État applicatif initialisé avec des exemples institutionnels réalistes
+    let state = {
+      activeSectionFilter: 'ALL',
+      nominations: [],
+      acts: [],
+      discipline: [],
+      registers: [],
+      associations: []
+    };
+
+    // Aplatir tous les postes pour accès rapide
+    const ALL_ROLES = [];
+    ORG_STRUCTURE.forEach(sec => {
+      sec.organs.forEach(org => {
+        org.roles.forEach(role => {
+          ALL_ROLES.push({
+            ...role,
+            sectionCode: sec.sectionCode,
+            sectionTitle: sec.sectionTitle,
+            organId: org.id,
+            organName: org.name,
+            organArticles: org.articles,
+            organActType: org.actType
+          });
+        });
+      });
+    });
+
+    // =========================================================================
+    // INITIALISATION & PERSISTANCE LOCALSTORAGE
+    // =========================================================================
+    function initApp() {
+      loadFromStorage();
+      populateRoleSelect();
+      renderOrganigramme();
+      renderNominationsTable();
+      renderActsList();
+      renderDisciplineList();
+      renderRegistersTable();
+      renderAssociationsList();
+      calculateDues();
+      updateKPIs();
+
+      // Écouteurs temps réel sur le formulaire d'éligibilité
+      const eligInputs = ['nom-role-id', 'nom-age', 'nom-islam-years', 'nom-diploma', 'nom-married', 'nom-probity', 'nom-kinshasa', 'nom-dues', 'nom-security-role'];
+      eligInputs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', evaluateEligibilityLive);
+        if (el && el.type === 'number') el.addEventListener('input', evaluateEligibilityLive);
+      });
+      document.getElementById('nom-start-date').valueAsDate = new Date();
+      evaluateEligibilityLive();
+
+      // Recherche globale instantanée
+      const searchInput = document.getElementById('global-search');
+      searchInput.addEventListener('input', (e) => handleGlobalSearch(e.target.value));
+    }
+
+    function getDefaultData() {
+      return {
+        nominations: [
+          {
+            id: 'nom-1',
+            roleId: 'OULEMAS_MOUFTI',
+            fullName: 'Cheikh Abdallah Mwamba',
+            jurisdiction: 'National (Kinshasa)',
+            age: 54,
+            islamYears: 54,
+            diploma: 'LICENCE_ISLAM',
+            married: true,
+            probity: true,
+            kinshasa: true,
+            dues: true,
+            securityRole: false,
+            startDate: '2024-02-15',
+            termNumber: '1'
+          },
+          {
+            id: 'nom-2',
+            roleId: 'IMAM_NATIONAL',
+            fullName: 'Cheikh Ibrahim Kasongo',
+            jurisdiction: 'National (Kinshasa)',
+            age: 49,
+            islamYears: 49,
+            diploma: 'LICENCE_ISLAM',
+            married: true,
+            probity: true,
+            kinshasa: true,
+            dues: true,
+            securityRole: false,
+            startDate: '2024-02-15',
+            termNumber: '1'
+          },
+          {
+            id: 'nom-3',
+            roleId: 'MOSQ_IMAM_PRINCIPAL',
+            fullName: 'Imam Youssouf Lukusa',
+            jurisdiction: 'Mosquée Centrale de Bandalungwa',
+            age: 44,
+            islamYears: 30,
+            diploma: 'DIPLOME_ISLAM',
+            married: true,
+            probity: true,
+            kinshasa: true,
+            dues: true,
+            securityRole: false,
+            startDate: '2021-06-01',
+            termNumber: 'ILLIMITE'
+          }
+        ],
+        acts: [
+          {
+            id: 'act-1',
+            organ: 'Conseil National des Oulémas (Moufti)',
+            actType: 'FATWA',
+            rank: 2,
+            ref: 'COMICO/CNO/FTW/001/2026',
+            signatory: 'Le Moufti — Président du Conseil des Oulémas',
+            subject: 'Orientation religieuse relative à l’harmonisation du calendrier lunaire et de la collecte de la Zakatul Mal et Zakatul Fitri (Art. 33 & 36).',
+            date: '2026-01-18'
+          },
+          {
+            id: 'act-2',
+            organ: 'Imamat National',
+            actType: 'Décision organique',
+            rank: 3,
+            ref: 'COMICO/IN/DO/014/2026',
+            signatory: 'L’Imam National',
+            subject: 'Mise en place de l’Ordre des Érudits Musulmans et recensement national des Mosquées et Madrassats fonctionnelles (Art. 43.1 & 43.2).',
+            date: '2026-02-10'
+          }
+        ],
+        discipline: [
+          {
+            id: 'disc-1',
+            authority: 'Imam National (Max 90 jours — après avis/approbation Conseil des Oulémas)',
+            target: 'Cadre administratif provincial (Exemple)',
+            reason: 'Manquement grave / Flagrant délit',
+            days: 45,
+            date: '2026-03-01'
+          }
+        ],
+        registers: [
+          {
+            id: 'reg-1',
+            type: 'Fiche Individuelle (Recensement)',
+            name: 'Moussa Ilunga Tshimanga',
+            quality: 'Érudit Musulman (Sheikh/Imam)',
+            birth: '14/04/1980 Lubumbashi',
+            blood: 'O+',
+            studies: 'Licence en Sciences Islamiques (Médine)',
+            job: 'Enseignant E.C.I. / +243 810 000 111',
+            details: 'Domicile Kinshasa/Bandalungwa ; Cotisation 10 FF/mois à jour (Art. 13 & 15).'
+          },
+          {
+            id: 'reg-2',
+            type: 'Nouveau Converti',
+            name: 'Bilal Mukendi Kabasele',
+            quality: 'Nouveau Converti',
+            birth: '22/09/1996 Kinshasa',
+            blood: 'A+',
+            studies: 'Graduat en Informatique',
+            job: 'Technicien Réseau / +243 990 000 222',
+            details: 'Converti le 05/03/2026 devant Imam Principal Youssouf Lukusa ; Témoins inscrits au registre (Art. 12).'
+          }
+        ],
+        associations: [
+          {
+            id: 'assoc-1',
+            name: 'Organisation Islamique pour le Développement et l’Éducation (OIDE-RDC)',
+            category: 'ONG (Culturel, Social, Éducatif, Santé, Dév.)',
+            level: 'National (Droit 100 FF)',
+            compliant: true,
+            status: 'Convention signée (21 clauses) & Avis favorable de l’Imamat National obtenu (Art. 8 & 9).'
+          }
+        ]
+      };
+    }
+
+    function loadFromStorage() {
+      const defaults = getDefaultData();
+      try {
+        state.nominations = JSON.parse(localStorage.getItem(STORAGE_KEYS.NOMINATIONS)) || defaults.nominations;
+        state.acts = JSON.parse(localStorage.getItem(STORAGE_KEYS.ACTS)) || defaults.acts;
+        state.discipline = JSON.parse(localStorage.getItem(STORAGE_KEYS.DISCIPLINE)) || defaults.discipline;
+        state.registers = JSON.parse(localStorage.getItem(STORAGE_KEYS.REGISTERS)) || defaults.registers;
+        state.associations = JSON.parse(localStorage.getItem(STORAGE_KEYS.ASSOCIATIONS)) || defaults.associations;
+      } catch (e) {
+        state = { ...state, ...defaults };
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+        localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
+        localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
+        localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+      } catch (e) {
+        showToast('Erreur de sauvegarde locale dans le navigateur.', 'error');
+      }
+      updateKPIs();
+    }
+
+    function updateKPIs() {
+      document.getElementById('kpi-total-roles').textContent = `${ALL_ROLES.length} Postes`;
+      document.getElementById('kpi-assigned-roles').textContent = `${state.nominations.length} titulaire(s) nommé(s)`;
+    }
+
+    // =========================================================================
+    // NAVIGATION PAR ONGLETS & NOTIFICATIONS TOAST
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.module-tab').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('tab-active');
+        btn.classList.add('bg-emeraldInst-800/80', 'text-emeraldInst-50', 'border-emeraldInst-700');
+      });
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('bg-emeraldInst-800/80', 'text-emeraldInst-50', 'border-emeraldInst-700');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-800 text-white border-red-400'
+        : 'bg-emeraldInst-900 text-white border-goldInst-500';
+      toast.className = `${colors} border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium pointer-events-auto transition-all`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const okBtn = document.getElementById('confirm-ok');
+      const cancelBtn = document.getElementById('confirm-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    // =========================================================================
+    // MODULE 1 : RENDU INTERACTIF DE L'ORGANIGRAMME COMPLET (A -> G)
+    // =========================================================================
+    function filterOrgSection(code) {
+      state.activeSectionFilter = code;
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        if (btn.dataset.filter === code) {
+          btn.classList.add('bg-emeraldInst-800', 'text-white');
+          btn.classList.remove('bg-slate-100', 'text-slate-700');
+        } else {
+          btn.classList.remove('bg-emeraldInst-800', 'text-white');
+          btn.classList.add('bg-slate-100', 'text-slate-700');
+        }
+      });
+      renderOrganigramme();
+    }
+
+    function expandAllSections(open) {
+      document.querySelectorAll('#org-tree-container details').forEach(d => {
+        d.open = open;
+      });
+    }
+
+    function renderOrganigramme() {
+      const container = document.getElementById('org-tree-container');
+      container.innerHTML = '';
+
+      const filteredSections = state.activeSectionFilter === 'ALL'
+        ? ORG_STRUCTURE
+        : ORG_STRUCTURE.filter(s => s.sectionCode === state.activeSectionFilter);
+
+      filteredSections.forEach(section => {
+        const secEl = document.createElement('div');
+        secEl.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+
+        let organsHtml = '';
+        section.organs.forEach(organ => {
+          let rolesCardsHtml = '';
+          organ.roles.forEach(role => {
+            const assigned = state.nominations.filter(n => n.roleId === role.id);
+            const assignedBadge = assigned.length > 0
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emeraldInst-100 text-emeraldInst-900">✓ ${assigned.map(a => escapeHtml(a.fullName)).join(', ')}</span>`
+              : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">Poste vacant / À pourvoir</span>`;
+
+            const previewAttrs = role.attributions.slice(0, 2).map(a => `<li class="line-clamp-1">• ${escapeHtml(a)}</li>`).join('');
+
+            rolesCardsHtml += `
+              <div onclick="openRoleModal('${role.id}')" class="card-hover cursor-pointer bg-offWhite hover:bg-emeraldInst-50/50 border border-slate-200 hover:border-emeraldInst-600 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <h4 class="font-bold text-xs sm:text-sm text-emeraldInst-950 leading-snug">${escapeHtml(role.title)}</h4>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-emeraldInst-800 flex-shrink-0">Détails</span>
+                  </div>
+                  <div class="mt-1.5">${assignedBadge}</div>
+                  <ul class="mt-2 space-y-1 text-[11px] text-slate-600">
+                    ${previewAttrs}
+                  </ul>
+                </div>
+                <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>${role.attributions.length} attribution(s)</span>
+                  <span class="text-emeraldInst-700 font-semibold">Voir fiche complète →</span>
+                </div>
+              </div>
+            `;
+          });
+
+          organsHtml += `
+            <details open class="group border border-slate-200 rounded-2xl bg-white overflow-hidden">
+              <summary class="cursor-pointer list-none px-4 py-3.5 bg-slate-50 hover:bg-emeraldInst-50/60 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm sm:text-base font-extrabold text-emeraldInst-900">${escapeHtml(organ.name)}</h3>
+                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-goldInst-100 text-goldInst-700 border border-goldInst-400/50">${escapeHtml(organ.articles)}</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1">${escapeHtml(organ.summary)}</p>
+                </div>
+                <div class="flex items-center gap-2 self-start sm:self-center flex-shrink-0">
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-emeraldInst-800 text-white">${escapeHtml(organ.actType)}</span>
+                  <svg class="w-5 h-5 text-slate-500 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </div>
+              </summary>
+              <div class="p-4 space-y-4 border-t border-slate-200">
+                <!-- Règles de fonctionnement de l'organe -->
+                <div class="bg-emeraldInst-50/60 border border-emeraldInst-200 rounded-xl p-3">
+                  <div class="text-xs font-bold text-emeraldInst-950 uppercase tracking-wide mb-1.5">Règles de Fonctionnement Statutaire de l'Organe :</div>
+                  <ul class="space-y-1 text-xs text-slate-700">
+                    ${organ.functioning.map(f => `<li>• ${escapeHtml(f)}</li>`).join('')}
+                  </ul>
+                </div>
+                <!-- Grille des Postes et Départements -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  ${rolesCardsHtml}
+                </div>
+              </div>
+            </details>
+          `;
+        });
+
+        secEl.innerHTML = `
+          <div class="px-5 py-3.5 ${section.badgeColor} flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold tracking-wide">${escapeHtml(section.sectionTitle)}</h2>
+              <p class="text-xs opacity-90">${escapeHtml(section.sectionSubtitle)}</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-white/15 self-start sm:self-center">${section.organs.length} organe(s)</span>
+          </div>
+          <div class="p-4 sm:p-5 space-y-4">
+            ${organsHtml}
+          </div>
+        `;
+        container.appendChild(secEl);
+      });
+    }
+
+    // Ouverture de la modale détaillée d'un poste
+    function openRoleModal(roleId) {
+      const role = ALL_ROLES.find(r => r.id === roleId);
+      if (!role) return;
+
+      document.getElementById('modal-level-badge').textContent = `${role.sectionTitle} • ${role.organArticles}`;
+      document.getElementById('modal-title').textContent = role.title;
+      document.getElementById('modal-organ').textContent = `Organe : ${role.organName} | Acte : ${role.organActType}`;
+
+      const holders = state.nominations.filter(n => n.roleId === role.id);
+      const holdersHtml = holders.length > 0
+        ? holders.map(h => `
+            <div class="p-3 rounded-xl bg-emeraldInst-50 border border-emeraldInst-300 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-emeraldInst-950">${escapeHtml(h.fullName)}</div>
+                <div class="text-xs text-slate-600">Juridiction : ${escapeHtml(h.jurisdiction)} • Prise de fonction : ${h.startDate}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-emeraldInst-800 text-white text-xs font-semibold">Mandat ${h.termNumber === 'ILLIMITE' ? 'Permanent (Mosquée)' : h.termNumber + '/2 (5 ans)'}</span>
+            </div>
+          `).join('')
+        : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">Aucun titulaire actuellement enregistré pour ce poste dans le système.</div>`;
+
+      const eligSummary = getEligibilityDescription(role.eligibilityType);
+
+      document.getElementById('modal-body').innerHTML = `
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emeraldInst-800 mb-2">Titulaire(s) Actuel(s)</h4>
+          <div class="space-y-2">${holdersHtml}</div>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emeraldInst-800 mb-2">Attributions Complètes & Compétences Statutaires</h4>
+          <ul class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            ${role.attributions.map(attr => `<li class="flex items-start gap-2"><span class="text-goldInst-600 font-bold mt-0.5">◆</span><span>${escapeHtml(attr)}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-goldInst-400/60">
+            <div class="text-xs font-bold text-emeraldInst-950 uppercase mb-1">Critères d'Éligibilité (Art. 71–72)</div>
+            <p class="text-xs text-slate-700">${escapeHtml(eligSummary)}</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs font-bold text-emeraldInst-950 uppercase mb-1">Durée du Mandat (Art. 80)</div>
+            <p class="text-xs text-slate-700">${escapeHtml(role.mandateRule)}</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modal-assign-btn').onclick = () => {
+        closeDetailModal();
+        switchTab('nominations');
+        document.getElementById('nom-role-id').value = role.id;
+        evaluateEligibilityLive();
+        document.getElementById('nom-fullname').focus();
+      };
+
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function getEligibilityDescription(type) {
+      switch (type) {
+        case 'CSI':
+          return 'Facultés physiques/mentales, probité morale/intellectuelle, âge ≥ 30 ans, marié religieusement, Diplôme d’État minimum ou équivalent, expérience d’encadrement des fidèles, connaissance assidue de l’Islam (Sheikh), expérience professionnelle éprouvée.';
+        case 'OULEMAS':
+          return 'Facultés physiques/mentales, connaissance assidue de l’Islam + Licence en science islamique, probité morale/intellectuelle, âge ≥ 40 ans, marié religieusement, maîtrise des enjeux nationaux/internationaux, référence provinciale islamique. Moufti incompatible avec armée/police/sécurité.';
+        case 'IMAMAT_NAT':
+          return 'Facultés physiques/mentales, connaissance assidue + Diplôme en science islamique, probité morale/intellectuelle, âge ≥ 40 ans, marié religieusement, maîtrise des enjeux majeurs nationaux/internationaux, élire domicile à Kinshasa. Incompatible avec armée/police/sécurité.';
+        default:
+          return 'Facultés physiques/mentales, probité morale/intellectuelle, référence provinciale islamique, minimum Graduat ou équivalent, ≥ 5 ans ininterrompus de vie musulmane, âge ≥ 25 ans, marié religieusement, profession/métier/étudiant, connaissances religieuses, dévouement, cotisations à jour et cooptation.';
+      }
+    }
+
+    // =========================================================================
+    // MODULE 2 : NOMINATIONS, MANDATS (ART. 80) & ÉLIGIBILITÉ (ART. 71–72)
+    // =========================================================================
+    function populateRoleSelect() {
+      const select = document.getElementById('nom-role-id');
+      select.innerHTML = '';
+      ORG_STRUCTURE.forEach(sec => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = sec.sectionTitle;
+        sec.organs.forEach(org => {
+          org.roles.forEach(role => {
+            const opt = document.createElement('option');
+            opt.value = role.id;
+            opt.textContent = `${role.title} (${org.name})`;
+            optgroup.appendChild(opt);
+          });
+        });
+        select.appendChild(optgroup);
+      });
+    }
+
+    function checkEligibility(data) {
+      const role = ALL_ROLES.find(r => r.id === data.roleId);
+      if (!role) return { valid: false, errors: ['Poste introuvable.'] };
+
+      const errors = [];
+      if (!data.probity) errors.push('La maîtrise des facultés physiques/mentales et la probité morale/intellectuelle sont obligatoires (Art. 71–72).');
+      if (!data.married) errors.push('Le candidat doit être marié religieusement (Art. 71–72).');
+
+      if (role.eligibilityType === 'CSI') {
+        if (data.age < 30) errors.push(`Âge insuffisant : ${data.age} ans (minimum 30 ans requis pour le Conseil Supérieur de l'Islam — Art. 71.1).`);
+        if (data.diploma === 'AUTRE') errors.push('Niveau d’études insuffisant : Diplôme d’État minimum ou équivalent requis (Art. 71.1).');
+      } else if (role.eligibilityType === 'OULEMAS') {
+        if (data.age < 40) errors.push(`Âge insuffisant : ${data.age} ans (minimum 40 ans requis pour le Conseil des Oulémas — Art. 71.1).`);
+        if (data.diploma !== 'LICENCE_ISLAM') errors.push('Diplôme requis : Licence en science islamique obligatoire pour le Conseil des Oulémas (Art. 71.1).');
+        if (role.id === 'OULEMAS_MOUFTI' && data.securityRole) {
+          errors.push('INCOMPATIBILITÉ STATUTAIRE (Art. 72) : La fonction de Moufti est incompatible avec des responsabilités dans l’armée, la police et les services de sécurité.');
+        }
+      } else if (role.eligibilityType === 'IMAMAT_NAT') {
+        if (data.age < 40) errors.push(`Âge insuffisant : ${data.age} ans (minimum 40 ans requis pour l'Imamat National — Art. 71.1).`);
+        if (data.diploma !== 'LICENCE_ISLAM' && data.diploma !== 'DIPLOME_ISLAM') {
+          errors.push('Diplôme requis : Détenteur d’un diplôme en science islamique obligatoire pour l’Imamat National (Art. 71.1).');
+        }
+        if (!data.kinshasa) errors.push('Condition impérative (Art. 71.1) : Le candidat à l’Imamat National doit élire domicile à Kinshasa.');
+        if (data.securityRole) {
+          errors.push('INCOMPATIBILITÉ STATUTAIRE (Art. 72) : Les fonctions de l’Imamat National sont incompatible avec des responsabilités dans l’armée, la police et les services de sécurité.');
+        }
+      } else {
+        if (data.age < 25) errors.push(`Âge insuffisant : ${data.age} ans (minimum 25 ans requis pour les autres postes de responsabilité — Art. 72).`);
+        if (data.islamYears < 5) errors.push(`Ancienneté insuffisante : ${data.islamYears} an(s) (au moins 5 années ininterrompues de vie musulmane requises — Art. 72).`);
+        if (data.diploma === 'DIPLOME_ETAT' || data.diploma === 'AUTRE') {
+          errors.push('Niveau d’études insuffisant : Au moins un Diplôme de Graduat ou son équivalent requis (Art. 72).');
+        }
+        if (!data.dues) errors.push('Le candidat doit être en règle avec ses cotisations et coopté par les membres actifs recensés (Art. 72).');
+      }
+
+      // Vérification règle mandat Art. 80
+      const isMosqueImam = role.id === 'MOSQ_IMAM_PRINCIPAL' || role.id === 'MOSQ_IMAM_ADJOINT';
+      if (!isMosqueImam && data.termNumber === 'ILLIMITE') {
+        errors.push('Exception de mandat illimité réservée uniquement aux Imams des Mosquées (Art. 80 : 5 ans renouvelable une seule fois pour tous les autres organes).');
+      }
+
+      return {
+        valid: errors.length === 0,
+        errors
+      };
+    }
+
+    function getFormDataNomination() {
+      return {
+        roleId: document.getElementById('nom-role-id').value,
+        fullName: document.getElementById('nom-fullname').value.trim(),
+        jurisdiction: document.getElementById('nom-jurisdiction').value.trim(),
+        age: parseInt(document.getElementById('nom-age').value, 10) || 0,
+        islamYears: parseInt(document.getElementById('nom-islam-years').value, 10) || 0,
+        diploma: document.getElementById('nom-diploma').value,
+        married: document.getElementById('nom-married').checked,
+        probity: document.getElementById('nom-probity').checked,
+        kinshasa: document.getElementById('nom-kinshasa').checked,
+        dues: document.getElementById('nom-dues').checked,
+        securityRole: document.getElementById('nom-security-role').checked,
+        startDate: document.getElementById('nom-start-date').value,
+        termNumber: document.getElementById('nom-term-number').value
+      };
+    }
+
+    function evaluateEligibilityLive() {
+      const data = getFormDataNomination();
+      const res = checkEligibility(data);
+      const box = document.getElementById('eligibility-feedback');
+      if (res.valid) {
+        box.className = 'p-3 rounded-xl text-xs border bg-emeraldInst-50 border-emeraldInst-300 text-emeraldInst-900';
+        box.innerHTML = '<strong>✓ Éligibilité Statutaire Validée (Art. 71, 72 & 80) :</strong> Toutes les conditions requises pour ce poste sont remplies.';
+      } else {
+        box.className = 'p-3 rounded-xl text-xs border bg-red-50 border-red-300 text-red-900 space-y-1';
+        box.innerHTML = `<strong>⚠ Non-conformité Statutaire détectée :</strong><ul class="list-disc list-inside">${res.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul>`;
+      }
+    }
+
+    document.getElementById('nomination-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const data = getFormDataNomination();
+      const check = checkEligibility(data);
+      if (!check.valid) {
+        showToast('Nomination bloquée : veuillez corriger les critères d’éligibilité statutaires.', 'error');
+        return;
+      }
+
+      const editId = document.getElementById('nom-edit-id').value;
+      if (editId) {
+        const idx = state.nominations.findIndex(n => n.id === editId);
+        if (idx !== -1) state.nominations[idx] = { id: editId, ...data };
+        showToast('Affectation mise à jour avec succès.');
+      } else {
+        state.nominations.unshift({ id: 'nom-' + Date.now(), ...data });
+        showToast('Titulaire nommé et enregistré dans l’organigramme COMICO.');
+      }
+
+      saveToStorage();
+      resetNominationForm();
+      renderNominationsTable();
+      renderOrganigramme();
+    });
+
+    function resetNominationForm() {
+      document.getElementById('nom-edit-id').value = '';
+      document.getElementById('nom-fullname').value = '';
+      document.getElementById('nom-jurisdiction').value = '';
+      document.getElementById('nom-age').value = 42;
+      document.getElementById('nom-islam-years').value = 20;
+      document.getElementById('nom-married').checked = true;
+      document.getElementById('nom-probity').checked = true;
+      document.getElementById('nom-kinshasa').checked = true;
+      document.getElementById('nom-dues').checked = true;
+      document.getElementById('nom-security-role').checked = false;
+      document.getElementById('nom-start-date').valueAsDate = new Date();
+      document.getElementById('nom-term-number').value = '1';
+      evaluateEligibilityLive();
+    }
+
+    function editNomination(id) {
+      const n = state.nominations.find(item => item.id === id);
+      if (!n) return;
+      document.getElementById('nom-edit-id').value = n.id;
+      document.getElementById('nom-role-id').value = n.roleId;
+      document.getElementById('nom-fullname').value = n.fullName;
+      document.getElementById('nom-jurisdiction').value = n.jurisdiction;
+      document.getElementById('nom-age').value = n.age;
+      document.getElementById('nom-islam-years').value = n.islamYears;
+      document.getElementById('nom-diploma').value = n.diploma;
+      document.getElementById('nom-married').checked = n.married;
+      document.getElementById('nom-probity').checked = n.probity;
+      document.getElementById('nom-kinshasa').checked = n.kinshasa;
+      document.getElementById('nom-dues').checked = n.dues;
+      document.getElementById('nom-security-role').checked = n.securityRole;
+      document.getElementById('nom-start-date').value = n.startDate;
+      document.getElementById('nom-term-number').value = n.termNumber;
+      evaluateEligibilityLive();
+      document.getElementById('nom-fullname').focus();
+    }
+
+    function deleteNomination(id) {
+      showConfirmDialog('Révoquer / Retirer l’affectation', 'Voulez-vous retirer ce titulaire de son poste dans l’organigramme ?', () => {
+        state.nominations = state.nominations.filter(n => n.id !== id);
+        saveToStorage();
+        renderNominationsTable();
+        renderOrganigramme();
+        showToast('Affectation retirée du registre.');
+      });
+    }
+
+    function computeEndDate(startDateStr) {
+      if (!startDateStr) return '—';
+      const d = new Date(startDateStr);
+      d.setFullYear(d.getFullYear() + 5);
+      return d.toISOString().split('T')[0];
+    }
+
+    function renderNominationsTable() {
+      const tbody = document.getElementById('nominations-table-body');
+      if (state.nominations.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Aucun titulaire enregistré.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = state.nominations.map(n => {
+        const role = ALL_ROLES.find(r => r.id === n.roleId) || { title: n.roleId, organName: '' };
+        const endDate = n.termNumber === 'ILLIMITE' ? 'Exception Mosquée (Art. 80)' : `Fin : ${computeEndDate(n.startDate)}`;
+        const termBadge = n.termNumber === 'ILLIMITE'
+          ? '<span class="px-2 py-0.5 rounded-full bg-goldInst-100 text-goldInst-700 text-[11px] font-bold">Imam Mosquée</span>'
+          : `<span class="px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 text-[11px] font-bold">Mandat ${n.termNumber}/2 (5 ans)</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-3">
+              <div class="font-bold text-slate-900">${escapeHtml(n.fullName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(n.jurisdiction)} • ${n.age} ans</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-emeraldInst-900 text-xs">${escapeHtml(role.title)}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(role.organName)}</div>
+            </td>
+            <td class="py-3 px-3">
+              ${termBadge}
+              <div class="text-[11px] text-slate-500 mt-0.5">Début : ${n.startDate} • ${endDate}</div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emeraldInst-50 text-emeraldInst-800 border border-emeraldInst-200">✓ Conforme Art. 71-72</span>
+            </td>
+            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+              <button onclick="editNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Modifier</button>
+              <button onclick="deleteNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Retirer</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // MODULE 3 : ACTES ADMINISTRATIFS (ART. 77–78) & DISCIPLINE (ART. 79–82)
+    // =========================================================================
+    document.getElementById('act-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const [code, actType, rankStr] = document.getElementById('act-organ').value.split('|');
+      const organLabel = document.getElementById('act-organ').selectedOptions[0].text.split('→')[0].trim();
+
+      const newAct = {
+        id: 'act-' + Date.now(),
+        organ: organLabel,
+        actType,
+        rank: parseInt(rankStr, 10),
+        ref: document.getElementById('act-ref').value.trim(),
+        signatory: document.getElementById('act-signatory').value.trim(),
+        subject: document.getElementById('act-subject').value.trim(),
+        date: new Date().toISOString().split('T')[0]
+      };
+
+      state.acts.unshift(newAct);
+      saveToStorage();
+      renderActsList();
+      this.reset();
+      showToast(`Acte officiel (${actType}) émis et classé selon la hiérarchie (Art. 77).`);
+    });
+
+    function renderActsList() {
+      const container = document.getElementById('acts-list');
+      container.innerHTML = state.acts.map(act => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emeraldInst-900">[Rang ${act.rank}] ${escapeHtml(act.actType)} — ${escapeHtml(act.ref)}</span>
+            <span class="text-slate-400">${act.date}</span>
+          </div>
+          <div class="text-slate-600 font-medium">${escapeHtml(act.organ)} • Signataire : ${escapeHtml(act.signatory)}</div>
+          <p class="text-slate-700">${escapeHtml(act.subject)}</p>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('discipline-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const days = parseInt(document.getElementById('disc-days').value, 10);
+      if (days > 90) {
+        showToast('Durée maximale de suspension conservatoire : 90 jours (Art. 43, 61 & 82).', 'error');
+        return;
+      }
+      const entry = {
+        id: 'disc-' + Date.now(),
+        authority: document.getElementById('disc-authority').value,
+        target: document.getElementById('disc-target').value.trim(),
+        reason: document.getElementById('disc-reason').value,
+        days,
+        date: new Date().toISOString().split('T')[0]
+      };
+      state.discipline.unshift(entry);
+      saveToStorage();
+      renderDisciplineList();
+      this.reset();
+      showToast('Mesure disciplinaire enregistrée conformément aux Articles 79 & 82.');
+    });
+
+    function renderDisciplineList() {
+      const container = document.getElementById('discipline-list');
+      container.innerHTML = state.discipline.map(d => `
+        <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs">
+          <div class="flex justify-between font-bold text-red-900">
+            <span>${escapeHtml(d.target)} (${d.days} jours)</span>
+            <span>${d.date}</span>
+          </div>
+          <div class="text-slate-700 mt-0.5">Motif : ${escapeHtml(d.reason)} • Autorité : ${escapeHtml(d.authority)}</div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // MODULE 4 : COTISATIONS (ART. 15), REGISTRES MOSQUÉE & ASSOCIATIONS
+    // =========================================================================
+    function calculateDues() {
+      const rate = parseFloat(document.getElementById('ff-rate').value) || 0;
+      const [catCode, monthlyFFStr, initFFStr] = document.getElementById('dues-category').value.split('|');
+      const monthlyFF = parseFloat(monthlyFFStr);
+      const initFF = parseFloat(initFFStr);
+      const count = parseInt(document.getElementById('dues-count').value, 10) || 1;
+      const months = parseInt(document.getElementById('dues-months').value, 10) || 1;
+      const includeInit = document.getElementById('dues-include-init').checked;
+
+      const totalInitFF = includeInit ? (initFF * count) : 0;
+      const totalMonthlyFF = monthlyFF * count * months;
+      const grandTotalFF = totalInitFF + totalMonthlyFF;
+      const grandTotalFC = grandTotalFF * rate;
+
+      document.getElementById('dues-result').innerHTML = `
+        <div class="flex justify-between text-xs text-emeraldInst-100">
+          <span>Droit d'intégration unique :</span>
+          <strong>${totalInitFF.toLocaleString('fr-FR')} FF (${(totalInitFF * rate).toLocaleString('fr-FR')} FC)</strong>
+        </div>
+        <div class="flex justify-between text-xs text-emeraldInst-100">
+          <span>Cotisations périodiques (${months} mois × ${count}) :</span>
+          <strong>${totalMonthlyFF.toLocaleString('fr-FR')} FF (${(totalMonthlyFF * rate).toLocaleString('fr-FR')} FC)</strong>
+        </div>
+        <div class="pt-2 mt-2 border-t border-emeraldInst-700 flex justify-between items-baseline">
+          <span class="text-xs font-bold uppercase text-goldInst-400">Total Exigible (Art. 15) :</span>
+          <span class="text-base sm:text-lg font-extrabold text-white">${grandTotalFF.toLocaleString('fr-FR')} FF = ${grandTotalFC.toLocaleString('fr-FR')} FC</span>
+        </div>
+      `;
+    }
+
+    document.getElementById('register-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const item = {
+        id: 'reg-' + Date.now(),
+        type: document.getElementById('reg-type').value,
+        name: document.getElementById('reg-name').value.trim(),
+        quality: document.getElementById('reg-quality').value,
+        birth: document.getElementById('reg-birth').value.trim() || '—',
+        blood: document.getElementById('reg-blood').value,
+        studies: document.getElementById('reg-studies').value.trim() || '—',
+        job: document.getElementById('reg-job').value.trim() || '—',
+        details: document.getElementById('reg-details').value.trim()
+      };
+      state.registers.unshift(item);
+      saveToStorage();
+      renderRegistersTable();
+      this.reset();
+      showToast('Inscription ajoutée au registre obligatoire de la mosquée (Art. 12–13).');
+    });
+
+    function deleteRegisterItem(id) {
+      state.registers = state.registers.filter(r => r.id !== id);
+      saveToStorage();
+      renderRegistersTable();
+      showToast('Entrée retirée du registre.');
+    }
+
+    function renderRegistersTable() {
+      const tbody = document.getElementById('registers-table-body');
+      tbody.innerHTML = state.registers.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-2 font-bold text-emeraldInst-800">${escapeHtml(r.type)}</td>
+          <td class="py-2 px-2">
+            <div class="font-semibold text-slate-900">${escapeHtml(r.name)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.quality)} • ${escapeHtml(r.birth)}</div>
+          </td>
+          <td class="py-2 px-2">
+            <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-800 font-bold">${escapeHtml(r.blood)}</span>
+            <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(r.studies)}</div>
+          </td>
+          <td class="py-2 px-2 text-slate-700">
+            <div>${escapeHtml(r.job)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.details)}</div>
+          </td>
+          <td class="py-2 px-2 text-right">
+            <button onclick="deleteRegisterItem('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('assoc-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const allChecked = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
+      if (!allChecked) {
+        showToast('Les 5 conditions impératives de l’Article 9 (dont l’avis favorable de l’Imamat National) doivent être validées.', 'error');
+        return;
+      }
+      const assoc = {
+        id: 'assoc-' + Date.now(),
+        name: document.getElementById('assoc-name').value.trim(),
+        category: document.getElementById('assoc-cat').value,
+        level: document.getElementById('assoc-level').value,
+        compliant: true,
+        status: 'Affiliée — Convention 21 clauses signée & Avis favorable Imamat National (Art. 8–9).'
+      };
+      state.associations.unshift(assoc);
+      saveToStorage();
+      renderAssociationsList();
+      this.reset();
+      ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].forEach(id => document.getElementById(id).checked = true);
+      showToast('Association islamique intégrée enregistrée avec succès.');
+    });
+
+    function renderAssociationsList() {
+      const container = document.getElementById('associations-list');
+      container.innerHTML = state.associations.map(a => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</div>
+            <div class="text-slate-600">${escapeHtml(a.category)} • <strong>${escapeHtml(a.level)}</strong></div>
+            <div class="text-emeraldInst-700 font-medium mt-0.5">✓ ${escapeHtml(a.status)}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-goldInst-100 text-goldInst-700 font-semibold self-start sm:self-center">Voix Consultative (Art. 10)</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // RECHERCHE GLOBALE INSTANTANÉE & EXPORT JSON
+    // =========================================================================
+    function handleGlobalSearch(query) {
+      const q = query.trim().toLowerCase();
+      const resultsSection = document.getElementById('global-search-results');
+      const resultsList = document.getElementById('global-search-list');
+      const clearBtn = document.getElementById('clear-search-btn');
+      const statusEl = document.getElementById('search-status');
+
+      if (!q) {
+        resultsSection.classList.add('hidden');
+        clearBtn.classList.add('hidden');
+        statusEl.classList.add('hidden');
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+      resultsSection.classList.remove('hidden');
+
+      const matches = [];
+
+      // Recherche dans tous les postes, organes et attributions
+      ALL_ROLES.forEach(role => {
+        const haystack = `${role.title} ${role.organName} ${role.sectionTitle} ${role.organArticles} ${role.organActType} ${role.attributions.join(' ')}`.toLowerCase();
+        if (haystack.includes(q)) {
+          const matchingAttr = role.attributions.find(a => a.toLowerCase().includes(q)) || role.attributions[0];
+          matches.push({
+            badge: `${role.sectionCode} • ${role.organArticles}`,
+            title: role.title,
+            subtitle: role.organName,
+            snippet: matchingAttr,
+            action: () => openRoleModal(role.id)
+          });
+        }
+      });
+
+      // Recherche dans les titulaires nommés
+      state.nominations.forEach(n => {
+        if (`${n.fullName} ${n.jurisdiction}`.toLowerCase().includes(q)) {
+          const r = ALL_ROLES.find(role => role.id === n.roleId);
+          matches.push({
+            badge: 'Titulaire Nommé',
+            title: n.fullName,
+            subtitle: `${r ? r.title : n.roleId} (${n.jurisdiction})`,
+            snippet: `Prise de fonction : ${n.startDate}`,
+            action: () => { switchTab('nominations'); }
+          });
+        }
+      });
+
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${query} »`;
+
+      if (matches.length === 0) {
+        resultsList.innerHTML = `<div class="col-span-full text-xs text-slate-600 py-3">Aucune correspondance trouvée pour « ${escapeHtml(query)} ».</div>`;
+        return;
+      }
+
+      resultsList.innerHTML = '';
+      matches.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'bg-white p-3 rounded-xl border border-goldInst-400/70 hover:border-emeraldInst-700 cursor-pointer transition shadow-sm';
+        card.innerHTML = `
+          <div class="text-[10px] font-bold uppercase text-goldInst-700">${escapeHtml(m.badge)}</div>
+          <div class="font-bold text-xs text-emeraldInst-950 mt-0.5">${escapeHtml(m.title)}</div>
+          <div class="text-[11px] text-slate-500">${escapeHtml(m.subtitle)}</div>
+          <p class="text-[11px] text-slate-700 mt-1.5 line-clamp-2">${escapeHtml(m.snippet)}</p>
+        `;
+        card.onclick = m.action;
+        resultsList.appendChild(card);
+      });
+    }
+
+    function clearGlobalSearch() {
+      const input = document.getElementById('global-search');
+      input.value = '';
+      handleGlobalSearch('');
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `COMICO_RDC_Export_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Export JSON institutionnel généré et téléchargé.');
+    }
+
+    function resetAllStorage() {
+      showConfirmDialog(
+        'Réinitialiser les données locales',
+        'Toutes les nominations, actes, registres et associations enregistrés localement seront réinitialisés aux valeurs par défaut. Continuer ?',
+        () => {
+          Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+          loadFromStorage();
+          renderOrganigramme();
+          renderNominationsTable();
+          renderActsList();
+          renderDisciplineList();
+          renderRegistersTable();
+          renderAssociationsList();
+          updateKPIs();
+          showToast('Données réinitialisées avec succès.');
+        }
+      );
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Lancement au chargement complet de la page
+    window.onload = function() {
+      initApp();
+    };
+  </script>
+</body>
+</html>
+```
