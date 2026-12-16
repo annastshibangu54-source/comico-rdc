@@ -166,22 +166,22 @@
                 </div>
             </div>
 
-            <!-- Compteurs d'Impact Dynamiques -->
+            <!-- Compteurs d'Impact Dynamiques (Analytique exacte depuis Firebase) -->
             <div class="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
                 <div class="bg-white rounded-3xl p-7 border border-warmSand shadow-sm text-center">
                     <span class="text-xs font-bold uppercase tracking-wider text-terracotta block mb-1">Accompagnement Direct</span>
-                    <span id="counter-families" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">1 420</span>
-                    <span class="text-sm font-medium text-slate-600 mt-2 block">Familles & foyers aidés cette année</span>
+                    <span id="counter-families" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">0</span>
+                    <span class="text-sm font-medium text-slate-600 mt-2 block">Demandes d'aide enregistrées</span>
                 </div>
                 <div class="bg-white rounded-3xl p-7 border border-warmSand shadow-sm text-center">
                     <span class="text-xs font-bold uppercase tracking-wider text-terracotta block mb-1">Aide Alimentaire & Urgence</span>
-                    <span id="counter-parcels" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">4 890</span>
-                    <span class="text-sm font-medium text-slate-600 mt-2 block">Colis alimentaires & kits distribués</span>
+                    <span id="counter-parcels" class="text-4xl sm:text-5xl font-extrabold text-deepTeal block">0</span>
+                    <span class="text-sm font-medium text-slate-600 mt-2 block">Parts / Colis enregistrés sur Firebase</span>
                 </div>
                 <div class="bg-deepTeal rounded-3xl p-7 border border-deepTeal shadow-md text-center text-white">
-                    <span class="text-xs font-bold uppercase tracking-wider text-subtleGold block mb-1">Engagement Chari'ah</span>
-                    <span class="text-4xl sm:text-5xl font-extrabold text-white block">100 %</span>
-                    <span class="text-sm font-medium text-tealSoft mt-2 block">De la Zakat reversée aux ayants droit</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-subtleGold block mb-1">Analytique Dons Réels</span>
+                    <span id="counter-total-donated" class="text-4xl sm:text-5xl font-extrabold text-white block">0.00 $</span>
+                    <span class="text-sm font-medium text-tealSoft mt-2 block">Total collecté (Zakat & Sadaqa)</span>
                 </div>
             </div>
         </div>
@@ -424,93 +424,58 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-3xl mx-auto mb-14">
                 <span class="text-deepTeal font-bold tracking-wider uppercase text-xs">Redevabilité & Preuves d'Action</span>
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal mt-2 mb-4">Registre des Distributions sur le Terrain</h2>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal mt-2 mb-4">Analytique & Registre des Opérations Enregistrées</h2>
                 <p class="text-slate-600 text-sm sm:text-base">
-                    Chaque opération de distribution est documentée (date, zone géographique, nombre de foyers bénéficiaires et nature des lots remis) dans le strict respect de l'anonymat des familles.
+                    Toutes les statistiques et opérations affichées proviennent uniquement des données enregistrées dans Firebase Firestore et sont synchronisées en temps réel sur tous les téléphones.
                 </p>
             </div>
 
-            <!-- Barre de Répartition Éthique des Fonds -->
+            <!-- Barre de Répartition Analytique Réelle des Fonds -->
             <div class="bg-white rounded-3xl p-6 sm:p-8 border border-warmSand shadow-sm mb-10">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                    <h3 class="font-bold text-lg text-charcoal">Allocation Globale des Ressources Collectées</h3>
-                    <span class="text-xs font-bold px-3 py-1 rounded-full bg-tealSoft text-deepTeal">Audit Interne Vérifié • 2026</span>
+                    <h3 class="font-bold text-lg text-charcoal">Analytique Réelle des Fonds Zakat & Sadaqa (Firebase)</h3>
+                    <span id="analytics-summary-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-tealSoft text-deepTeal">0 don enregistré</span>
                 </div>
 
-                <!-- Barre segmentée visuelle -->
+                <!-- Barre segmentée visuelle dynamique -->
                 <div class="w-full h-5 rounded-full overflow-hidden flex bg-warmSand mb-4">
-                    <div class="bg-deepTeal h-full" style="width: 62%" title="Aide directe Zakat & Urgence Alimentaire (62%)"></div>
-                    <div class="bg-terracotta h-full" style="width: 24%" title="Santé, Scolarité & Logement (24%)"></div>
-                    <div class="bg-subtleGold h-full" style="width: 11%" title="Projets durables Sadaqa Jariya (11%)"></div>
-                    <div class="bg-slate-400 h-full" style="width: 3%" title="Logistique terrain financée uniquement par Sadaqa dédiée (3%)"></div>
+                    <div id="bar-zakat" class="bg-deepTeal h-full transition-all duration-500" style="width: 0%"></div>
+                    <div id="bar-sadaqa" class="bg-terracotta h-full transition-all duration-500" style="width: 0%"></div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div class="flex items-center space-x-2">
                         <span class="w-3.5 h-3.5 rounded-sm bg-deepTeal flex-shrink-0"></span>
-                        <span><strong>62 %</strong> — Zakat & Colis alimentaires</span>
+                        <span><strong id="analytics-zakat-pct">0 %</strong> — Fonds Zakat (<span id="analytics-zakat-amt">0.00 $</span>)</span>
                     </div>
                     <div class="flex items-center space-x-2">
                         <span class="w-3.5 h-3.5 rounded-sm bg-terracotta flex-shrink-0"></span>
-                        <span><strong>24 %</strong> — Soins médicaux & Scolarité</span>
+                        <span><strong id="analytics-sadaqa-pct">0 %</strong> — Fonds Sadaqa (<span id="analytics-sadaqa-amt">0.00 $</span>)</span>
                     </div>
                     <div class="flex items-center space-x-2">
                         <span class="w-3.5 h-3.5 rounded-sm bg-subtleGold flex-shrink-0"></span>
-                        <span><strong>11 %</strong> — Eau & Autonomisation (Jariya)</span>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <span class="w-3.5 h-3.5 rounded-sm bg-slate-400 flex-shrink-0"></span>
-                        <span><strong>3 %</strong> — Logistique (0% pris sur la Zakat)</span>
+                        <span><strong id="analytics-requests-count">0</strong> — Demandes d'accompagnement</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Tableau / Cartes du Journal des Distributions -->
+            <!-- Tableau Dynamique des Contributions Enregistrées sur Firebase -->
             <div class="bg-white rounded-3xl border border-warmSand shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-warmSand/60 text-charcoal text-xs uppercase tracking-wider border-b border-warmSand">
                                 <th class="py-4 px-6 font-bold">Date & Réf.</th>
-                                <th class="py-4 px-6 font-bold">Zone / Quartier</th>
-                                <th class="py-4 px-6 font-bold">Foyers Aidés</th>
-                                <th class="py-4 px-6 font-bold">Nature de la Distribution</th>
-                                <th class="py-4 px-6 font-bold">Fonds Utilisé</th>
+                                <th class="py-4 px-6 font-bold">Donateur</th>
+                                <th class="py-4 px-6 font-bold">Mode</th>
+                                <th class="py-4 px-6 font-bold">Détail Contribution</th>
+                                <th class="py-4 px-6 font-bold">Montant</th>
                                 <th class="py-4 px-6 font-bold">Statut</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-warmSand text-sm">
-                            <tr class="hover:bg-warmWhite/70 transition-colors">
-                                <td class="py-4 px-6 font-semibold whitespace-nowrap">22 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-89</span></td>
-                                <td class="py-4 px-6 font-medium">Commune de Masina & Ndjili</td>
-                                <td class="py-4 px-6 font-extrabold text-deepTeal">145 foyers</td>
-                                <td class="py-4 px-6 text-slate-600">Colis alimentaires complets (riz, huile, farine, légumineuses) + enveloppes Zakat</td>
-                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-tealSoft text-deepTeal text-xs font-bold">Fonds Zakat</span></td>
-                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
-                            </tr>
-                            <tr class="hover:bg-warmWhite/70 transition-colors">
-                                <td class="py-4 px-6 font-semibold whitespace-nowrap">14 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-88</span></td>
-                                <td class="py-4 px-6 font-medium">Quartier Matonge & Kalamu</td>
-                                <td class="py-4 px-6 font-extrabold text-deepTeal">64 patients</td>
-                                <td class="py-4 px-6 text-slate-600">Prise en charge d'ordonnances médicales urgentes et soins maternels</td>
-                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-terracottaSoft text-terracotta text-xs font-bold">Sadaqa Urgence</span></td>
-                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
-                            </tr>
-                            <tr class="hover:bg-warmWhite/70 transition-colors">
-                                <td class="py-4 px-6 font-semibold whitespace-nowrap">03 Nov. 2026<br><span class="text-xs text-slate-400">#DIST-2026-87</span></td>
-                                <td class="py-4 px-6 font-medium">Zone Périphérique Mont-Ngafula</td>
-                                <td class="py-4 px-6 font-extrabold text-deepTeal">210 enfants</td>
-                                <td class="py-4 px-6 text-slate-600">Distribution de kits scolaires complets et frais de scolarité pour orphelins</td>
-                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-terracottaSoft text-terracotta text-xs font-bold">Sadaqa Éducation</span></td>
-                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
-                            </tr>
-                            <tr class="hover:bg-warmWhite/70 transition-colors">
-                                <td class="py-4 px-6 font-semibold whitespace-nowrap">25 Oct. 2026<br><span class="text-xs text-slate-400">#DIST-2026-86</span></td>
-                                <td class="py-4 px-6 font-medium">Commune de Kisenso</td>
-                                <td class="py-4 px-6 font-extrabold text-deepTeal">~320 habitants</td>
-                                <td class="py-4 px-6 text-slate-600">Réhabilitation d'un point d'eau potable communautaire et formation maintenance</td>
-                                <td class="py-4 px-6"><span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">Sadaqa Jariya</span></td>
-                                <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Vérifié</span></td>
+                        <tbody id="recorded-donations-tbody" class="divide-y divide-warmSand text-sm">
+                            <tr>
+                                <td colspan="6" class="py-6 px-6 text-center text-slate-400 italic text-xs">Aucune contribution enregistrée sur Firebase pour le moment.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -519,12 +484,12 @@
         </div>
     </section>
 
-    <!-- ==================== 6. ESPACE CONFIDENTIEL "DEMANDER DE L'AIDE" ==================== -->
+    <!-- ==================== 6. ESPACE CONFIDENTIEL "DEMANDER DE L'AIDE" & ÉCHANGE UTILISATEUR / ADMIN CENTRAL ==================== -->
     <section id="demander-aide" class="py-16 sm:py-24 bg-white border-t border-warmSand">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                 
-                <!-- Message bienveillant & Garanties (5 colonnes) -->
+                <!-- Colonne Gauche : Garanties + Demandes Enregistrées & Échange par Code (5 colonnes) -->
                 <div class="lg:col-span-5 space-y-6">
                     <span class="px-3 py-1 rounded-full bg-terracottaSoft text-terracotta text-xs font-bold uppercase">Espace Confidentiel</span>
                     <h2 class="text-3xl sm:text-4xl font-extrabold text-charcoal leading-tight">Traverser une épreuve n'est pas une honte</h2>
@@ -537,11 +502,11 @@
                         <ol class="space-y-3 text-xs sm:text-sm text-slate-700">
                             <li class="flex items-start space-x-2.5">
                                 <span class="font-extrabold text-terracotta">1.</span>
-                                <span>Vous remplissez le formulaire ci-contre et recevez un <strong>numéro de dossier unique</strong>.</span>
+                                <span>Vous remplissez le formulaire ci-contre et recevez un <strong>numéro de dossier unique</strong> ainsi qu'un <strong>code d'échange utilisateur</strong>.</span>
                             </li>
                             <li class="flex items-start space-x-2.5">
                                 <span class="font-extrabold text-terracotta">2.</span>
-                                <span>Un référent social vous contacte sous 48h à 72h pour une évaluation confidentielle.</span>
+                                <span>L'Admin Central sélectionne votre demande avec son code Admin et vous répond directement en temps réel.</span>
                             </li>
                             <li class="flex items-start space-x-2.5">
                                 <span class="font-extrabold text-terracotta">3.</span>
@@ -549,10 +514,21 @@
                             </li>
                         </ol>
                     </div>
+
+                    <!-- Liste temps réel des demandes d'accompagnement enregistrées sur Firebase -->
+                    <div class="bg-warmWhite rounded-2xl p-6 border border-warmSand space-y-3">
+                        <div class="flex items-center justify-between border-b border-warmSand pb-3">
+                            <h3 class="font-bold text-sm text-deepTeal uppercase tracking-wide">Demandes Enregistrées (Firebase)</h3>
+                            <span id="aid-requests-count-badge" class="px-2.5 py-0.5 rounded-full bg-tealSoft text-deepTeal text-xs font-extrabold">0 demande</span>
+                        </div>
+                        <div id="recorded-aid-requests-list" class="space-y-3 max-h-96 overflow-y-auto text-xs">
+                            <p class="text-slate-400 italic">Aucune demande d'accompagnement enregistrée sur Firebase pour le moment.</p>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Formulaire de demande d'aide (7 colonnes) -->
-                <div class="lg:col-span-7">
+                <!-- Colonne Droite : Formulaire de demande d'aide + Module d'Échange Utilisateur / Admin Central (7 colonnes) -->
+                <div class="lg:col-span-7 space-y-8">
                     <form id="aid-request-form" onsubmit="submitAidRequest(event)" class="bg-warmWhite rounded-3xl p-6 sm:p-10 border border-warmSand shadow-lg space-y-5">
                         <h3 class="text-xl font-extrabold text-deepTeal">Soumettre une demande d'accompagnement</h3>
 
@@ -597,17 +573,94 @@
                             Envoyer ma demande confidentielle
                         </button>
 
-                        <!-- Confirmation avec numéro de dossier généré -->
+                        <!-- Confirmation avec numéro de dossier et code utilisateur généré -->
                         <div id="aid-confirmation-box" class="hidden p-5 rounded-2xl bg-tealSoft border border-deepTeal/30 text-deepTeal space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold uppercase">Demande enregistrée avec succès</span>
-                                <span id="aid-ticket-id" class="px-3 py-1 rounded-lg bg-deepTeal text-white font-mono text-xs font-bold"></span>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold uppercase">Demande enregistrée sur Firebase</span>
+                                <div class="flex items-center gap-2">
+                                    <span id="aid-ticket-id" class="px-3 py-1 rounded-lg bg-deepTeal text-white font-mono text-xs font-bold"></span>
+                                    <span id="aid-user-code-badge" class="px-3 py-1 rounded-lg bg-terracotta text-white font-mono text-xs font-bold"></span>
+                                </div>
                             </div>
                             <p class="text-xs leading-relaxed">
-                                Conservez précieusement ce numéro de dossier confidentiel. Notre cellule sociale vous contactera très prochainement.
+                                Conservez votre numéro de dossier et votre code utilisateur généré pour échanger avec l'Admin Central.
                             </p>
                         </div>
                     </form>
+
+                    <!-- ==================== MODULE D'ÉCHANGE UTILISATEUR & ADMIN CENTRAL ==================== -->
+                    <div id="echange-admin" class="bg-warmWhite rounded-3xl p-6 sm:p-10 border-2 border-deepTeal/20 shadow-lg space-y-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warmSand pb-4">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-terracotta">Messagerie & Suivi par Code</span>
+                                <h3 class="text-xl font-extrabold text-deepTeal mt-0.5">Échange Utilisateur ↔ Admin Central</h3>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="setExchangeRole('user')" id="role-btn-user" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-deepTeal text-white cursor-pointer">
+                                    Mode Utilisateur
+                                </button>
+                                <button type="button" onclick="setExchangeRole('admin')" id="role-btn-admin" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-charcoal cursor-pointer">
+                                    Mode Admin Central
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Codes générés et sélection de demande -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Code Utilisateur Généré</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="exchange-user-code" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 font-mono text-xs font-bold text-deepTeal">
+                                    <button type="button" onclick="regenerateUserCode()" class="px-3 py-2.5 rounded-xl bg-warmSand hover:bg-slate-200 text-xs font-bold text-charcoal cursor-pointer">Nouveau</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Code Admin Central Généré</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="exchange-admin-code" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 font-mono text-xs font-bold text-terracotta">
+                                    <button type="button" onclick="regenerateAdminCode()" class="px-3 py-2.5 rounded-xl bg-warmSand hover:bg-slate-200 text-xs font-bold text-charcoal cursor-pointer">Nouveau</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sélecteur de la demande envoyée (pour que l'Admin ou l'utilisateur choisisse le dossier) -->
+                        <div>
+                            <label for="exchange-request-select" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                                Choisir une demande d'accompagnement envoyée :
+                            </label>
+                            <select id="exchange-request-select" onchange="renderExchangeThread()" class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-charcoal focus:border-deepTeal outline-none">
+                                <option value="">-- Aucune demande enregistrée --</option>
+                            </select>
+                        </div>
+
+                        <!-- Zone d'authentification / validation du code selon le rôle choisi -->
+                        <div id="admin-auth-box" class="hidden p-4 rounded-2xl bg-terracottaSoft/60 border border-terracotta/30 space-y-2">
+                            <label for="admin-code-input" class="block text-xs font-bold text-terracotta uppercase">
+                                Saisir ou valider le Code Admin Central pour répondre :
+                            </label>
+                            <input type="text" id="admin-code-input" placeholder="Ex: ADM-..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-terracotta/30 font-mono text-xs font-bold text-charcoal outline-none">
+                        </div>
+
+                        <div id="user-auth-box" class="p-4 rounded-2xl bg-tealSoft/60 border border-deepTeal/20 space-y-2">
+                            <label for="user-code-input" class="block text-xs font-bold text-deepTeal uppercase">
+                                Votre Code Utilisateur (ou laissez le code généré) :
+                            </label>
+                            <input type="text" id="user-code-input" placeholder="Ex: USR-..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-deepTeal/20 font-mono text-xs font-bold text-charcoal outline-none">
+                        </div>
+
+                        <!-- Fil de discussion en temps réel sur Firebase -->
+                        <div class="bg-white rounded-2xl p-4 border border-warmSand space-y-3 max-h-72 overflow-y-auto" id="exchange-messages-thread">
+                            <p class="text-xs text-slate-400 italic">Sélectionnez une demande envoyée pour afficher les échanges enregistrés sur Firebase.</p>
+                        </div>
+
+                        <!-- Formulaire d'envoi de message / réponse de l'Admin Central -->
+                        <form id="exchange-message-form" onsubmit="sendExchangeMessage(event)" class="space-y-3">
+                            <textarea id="exchange-message-text" rows="2" required placeholder="Écrire un message ou la réponse de l'Admin Central..." class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm focus:border-deepTeal outline-none"></textarea>
+                            <button type="submit" id="exchange-submit-btn" class="w-full py-3.5 rounded-xl bg-deepTeal hover:bg-tealMid text-white font-bold text-sm transition-colors cursor-pointer">
+                                Envoyer le message sur Firebase
+                            </button>
+                        </form>
+                    </div>
                 </div>
 
             </div>
@@ -742,9 +795,33 @@
         </div>
     </footer>
 
-    <!-- ==================== JAVASCRIPT COMPLET ==================== -->
-    <script>
-        // 1. Catalogue des Packs Solidaires
+    <!-- ==================== JAVASCRIPT & FIREBASE FIRESTORE ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            addDoc,
+            onSnapshot,
+            query,
+            orderBy
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+          authDomain: "comico-rdc-cce29.firebaseapp.com",
+          projectId: "comico-rdc-cce29",
+          storageBucket: "comico-rdc-cce29.firebasestorage.app",
+          messagingSenderId: "59405008311",
+          appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // 1. Catalogue des Packs Solidaires (objectifs fixes, montants collectés calculés uniquement depuis Firebase)
         const packsCatalog = [
             {
                 id: "pack-zakat-fitr",
@@ -753,7 +830,7 @@
                 title: "Zakat al-Fitr & Aide Directe Ayants Droit",
                 price: 10,
                 description: "Versement direct en denrées essentielles ou soutien financier aux familles en grande précarité éligibles à la Zakat.",
-                collected: 4250,
+                collected: 0,
                 goal: 5000
             },
             {
@@ -763,7 +840,7 @@
                 title: "Pack Alimentaire Famille (1 Mois)",
                 price: 35,
                 description: "Colis complet de première nécessité (riz, farine, huile, légumineuses, sucre) nourrissant un foyer de 5 personnes.",
-                collected: 6300,
+                collected: 0,
                 goal: 8000
             },
             {
@@ -773,7 +850,7 @@
                 title: "Aide Médicale & Soins d'Urgence",
                 price: 50,
                 description: "Prise en charge d'ordonnances, consultations pédiatriques et soins maternels pour patients sans ressources.",
-                collected: 3800,
+                collected: 0,
                 goal: 6000
             },
             {
@@ -783,7 +860,7 @@
                 title: "Kit Scolaire & Soutien Orphelin",
                 price: 25,
                 description: "Cartable, cahiers, fournitures complètes et participation aux frais scolaires d'un enfant orphelin ou démuni.",
-                collected: 2900,
+                collected: 0,
                 goal: 4000
             },
             {
@@ -793,7 +870,7 @@
                 title: "Fonds Eau Potable & Autonomisation",
                 price: 40,
                 description: "Contribution durable au forage de puits communautaires et au financement de micro-activités pour veuves.",
-                collected: 7100,
+                collected: 0,
                 goal: 10000
             },
             {
@@ -803,31 +880,319 @@
                 title: "Soutien Loyer & Prévention Expulsion (Zakat)",
                 price: 75,
                 description: "Aide urgente destinée aux foyers endettés ou menacés d'expulsion, strictement affectée sur le fonds Zakat.",
-                collected: 5400,
+                collected: 0,
                 goal: 7500
             }
         ];
 
-        // État global de l'application
-        let cart = []; // { id, title, fundType ('Zakat'|'Sadaqa'), unitPrice, qty, packId (optional) }
+        // État strictement synchronisé avec Firebase Firestore
+        let cart = [];
         let currentPackFilter = "Tous";
         let calculatedZakatDue = 0;
-        let totalFamiliesHelped = 1420;
-        let totalParcelsDistributed = 4890;
 
-        // Initialisation au chargement de la page
-        window.onload = function() {
-            renderPacks();
-            renderCart();
+        let recordedDonations = [];
+        let recordedAidRequests = [];
+        let recordedMessages = [];
+
+        let currentUser = null;
+        let firestoreReady = false;
+        let activeExchangeRole = "user";
+
+        function generateCode(prefix) {
+            return `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+        }
+
+        function initExchangeCodes() {
+            let uCode = localStorage.getItem("alihsan_user_code");
+            let aCode = localStorage.getItem("alihsan_admin_code");
+            if (!uCode) {
+                uCode = generateCode("USR");
+                localStorage.setItem("alihsan_user_code", uCode);
+            }
+            if (!aCode) {
+                aCode = generateCode("ADM");
+                localStorage.setItem("alihsan_admin_code", aCode);
+            }
+            document.getElementById("exchange-user-code").value = uCode;
+            document.getElementById("user-code-input").value = uCode;
+            document.getElementById("exchange-admin-code").value = aCode;
+            document.getElementById("admin-code-input").value = aCode;
+        }
+
+        window.regenerateUserCode = function() {
+            const uCode = generateCode("USR");
+            localStorage.setItem("alihsan_user_code", uCode);
+            document.getElementById("exchange-user-code").value = uCode;
+            document.getElementById("user-code-input").value = uCode;
+            showToast(`Nouveau code utilisateur généré : ${uCode}`);
+        };
+
+        window.regenerateAdminCode = function() {
+            const aCode = generateCode("ADM");
+            localStorage.setItem("alihsan_admin_code", aCode);
+            document.getElementById("exchange-admin-code").value = aCode;
+            document.getElementById("admin-code-input").value = aCode;
+            showToast(`Nouveau code Admin Central généré : ${aCode}`);
+        };
+
+        window.setExchangeRole = function(role) {
+            activeExchangeRole = role;
+            const userBtn = document.getElementById("role-btn-user");
+            const adminBtn = document.getElementById("role-btn-admin");
+            const adminBox = document.getElementById("admin-auth-box");
+            const userBox = document.getElementById("user-auth-box");
+            const submitBtn = document.getElementById("exchange-submit-btn");
+
+            if (role === "admin") {
+                adminBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-terracotta text-white cursor-pointer";
+                userBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-charcoal cursor-pointer";
+                adminBox.classList.remove("hidden");
+                userBox.classList.add("hidden");
+                submitBtn.textContent = "Répondre en tant qu'Admin Central (Firebase)";
+            } else {
+                userBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-deepTeal text-white cursor-pointer";
+                adminBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-charcoal cursor-pointer";
+                userBox.classList.remove("hidden");
+                adminBox.classList.add("hidden");
+                submitBtn.textContent = "Envoyer le message sur Firebase";
+            }
+        };
+
+        // Recalcule toutes les analytiques à partir des seules données enregistrées dans Firebase
+        function recomputeAnalytics() {
+            const collectedByPack = {};
+            packsCatalog.forEach(p => { collectedByPack[p.id] = 0; });
+
+            let totalZakat = 0;
+            let totalSadaqa = 0;
+            let totalAmount = 0;
+            let totalQtyItems = 0;
+
+            recordedDonations.forEach(don => {
+                const amount = Number(don.total) || 0;
+                totalAmount += amount;
+                const zAmt = Number(don.zakatTotal) || 0;
+                const sAmt = Number(don.sadaqaTotal) || 0;
+                totalZakat += zAmt;
+                totalSadaqa += sAmt;
+
+                if (Array.isArray(don.items)) {
+                    don.items.forEach(it => {
+                        const qty = Number(it.qty) || 1;
+                        totalQtyItems += qty;
+                        const sub = (Number(it.unitPrice) || 0) * qty;
+                        if (it.packId && Object.prototype.hasOwnProperty.call(collectedByPack, it.packId)) {
+                            collectedByPack[it.packId] += sub;
+                        }
+                    });
+                }
+            });
+
+            packsCatalog.forEach(p => {
+                p.collected = collectedByPack[p.id] || 0;
+            });
+
+            const requestsCount = recordedAidRequests.length;
+            const totalFamiliesPeople = recordedAidRequests.reduce((acc, r) => acc + (Number(r.familySize) || 1), 0);
+
+            document.getElementById("counter-families").textContent = `${requestsCount.toLocaleString('fr-FR')} (${totalFamiliesPeople} pers.)`;
+            document.getElementById("counter-parcels").textContent = totalQtyItems.toLocaleString('fr-FR');
+            document.getElementById("counter-total-donated").textContent = `${totalAmount.toFixed(2)} $`;
+
+            const zakatPct = totalAmount > 0 ? Math.round((totalZakat / totalAmount) * 100) : 0;
+            const sadaqaPct = totalAmount > 0 ? Math.round((totalSadaqa / totalAmount) * 100) : 0;
+
+            document.getElementById("bar-zakat").style.width = `${zakatPct}%`;
+            document.getElementById("bar-sadaqa").style.width = `${sadaqaPct}%`;
+            document.getElementById("analytics-zakat-pct").textContent = `${zakatPct} %`;
+            document.getElementById("analytics-sadaqa-pct").textContent = `${sadaqaPct} %`;
+            document.getElementById("analytics-zakat-amt").textContent = `${totalZakat.toFixed(2)} $`;
+            document.getElementById("analytics-sadaqa-amt").textContent = `${totalSadaqa.toFixed(2)} $`;
+            document.getElementById("analytics-requests-count").textContent = `${requestsCount}`;
+            document.getElementById("analytics-summary-badge").textContent = `${recordedDonations.length} don${recordedDonations.length > 1 ? 's' : ''} • ${requestsCount} demande${requestsCount > 1 ? 's' : ''}`;
+        }
+
+        function renderRecordedDonationsTable() {
+            const tbody = document.getElementById("recorded-donations-tbody");
+            if (!recordedDonations.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 px-6 text-center text-slate-400 italic text-xs">Aucune contribution enregistrée sur Firebase pour le moment.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = recordedDonations.map(don => {
+                const dateLabel = don.createdAt
+                    ? new Date(don.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : (don.dateStr || "—");
+                const detailText = Array.isArray(don.items) && don.items.length
+                    ? don.items.map(i => `${i.qty}× ${i.title} (${i.fundType})`).join(", ")
+                    : "Contribution";
+
+                return `
+                    <tr class="hover:bg-warmWhite/70 transition-colors">
+                        <td class="py-4 px-6 font-semibold whitespace-nowrap">${dateLabel}<br><span class="text-xs text-slate-400 font-mono">${don.refNumber || don.id}</span></td>
+                        <td class="py-4 px-6 font-medium">${don.donorName || "Donateur Anonyme"}</td>
+                        <td class="py-4 px-6 text-xs text-slate-600">${don.paymentMethod || "—"}</td>
+                        <td class="py-4 px-6 text-slate-600 text-xs">${detailText}</td>
+                        <td class="py-4 px-6 font-extrabold text-deepTeal whitespace-nowrap">${Number(don.total || 0).toFixed(2)} $</td>
+                        <td class="py-4 px-6"><span class="inline-flex items-center text-xs font-bold text-emerald-700">✓ Enregistré</span></td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function renderAidRequestsAndSelect() {
+            const listEl = document.getElementById("recorded-aid-requests-list");
+            const badgeEl = document.getElementById("aid-requests-count-badge");
+            const selectEl = document.getElementById("exchange-request-select");
+            const prevSelected = selectEl.value;
+
+            badgeEl.textContent = `${recordedAidRequests.length} demande${recordedAidRequests.length > 1 ? 's' : ''}`;
+
+            if (!recordedAidRequests.length) {
+                listEl.innerHTML = `<p class="text-slate-400 italic">Aucune demande d'accompagnement enregistrée sur Firebase pour le moment.</p>`;
+                selectEl.innerHTML = `<option value="">-- Aucune demande enregistrée --</option>`;
+                renderExchangeThread();
+                return;
+            }
+
+            selectEl.innerHTML = recordedAidRequests.map(req => `
+                <option value="${req.id}">[${req.ticketCode}] ${req.name} — ${req.needType} (${req.zone})</option>
+            `).join("");
+
+            if (prevSelected && recordedAidRequests.some(r => r.id === prevSelected)) {
+                selectEl.value = prevSelected;
+            } else if (!selectEl.value) {
+                selectEl.value = recordedAidRequests[0].id;
+            }
+
+            listEl.innerHTML = recordedAidRequests.map(req => {
+                const msgCount = recordedMessages.filter(m => m.requestId === req.id).length;
+                return `
+                    <div onclick="selectRequestForExchange('${req.id}')" class="p-3.5 rounded-xl bg-white border border-warmSand hover:border-deepTeal/40 cursor-pointer transition-all space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono font-bold text-deepTeal">${req.ticketCode}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-terracottaSoft text-terracotta font-bold text-[10px]">${req.needType}</span>
+                        </div>
+                        <p class="font-bold text-charcoal">${req.name} • ${req.zone} (${req.familySize || 1} pers.)</p>
+                        <p class="text-slate-600 line-clamp-2">${req.description}</p>
+                        <div class="flex items-center justify-between pt-1 text-[11px] text-slate-400 font-mono">
+                            <span>Code USR: ${req.userCode || "—"}</span>
+                            <span>${msgCount} message${msgCount > 1 ? 's' : ''} →</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            renderExchangeThread();
+        }
+
+        window.selectRequestForExchange = function(requestId) {
+            document.getElementById("exchange-request-select").value = requestId;
+            renderExchangeThread();
+            document.getElementById("echange-admin").scrollIntoView({ behavior: "smooth" });
+        };
+
+        function renderExchangeThread() {
+            const threadEl = document.getElementById("exchange-messages-thread");
+            const selectedId = document.getElementById("exchange-request-select").value;
+
+            if (!selectedId) {
+                threadEl.innerHTML = `<p class="text-xs text-slate-400 italic">Sélectionnez une demande envoyée pour afficher les échanges enregistrés sur Firebase.</p>`;
+                return;
+            }
+
+            const reqObj = recordedAidRequests.find(r => r.id === selectedId);
+            const threadMsgs = recordedMessages.filter(m => m.requestId === selectedId);
+
+            const headerHtml = reqObj
+                ? `<div class="p-3 rounded-xl bg-warmWhite border border-warmSand text-xs mb-2">
+                        <div class="flex flex-wrap justify-between gap-1 font-bold text-deepTeal">
+                            <span>Dossier : ${reqObj.ticketCode} (${reqObj.name})</span>
+                            <span class="font-mono text-terracotta">Code Utilisateur : ${reqObj.userCode || "—"}</span>
+                        </div>
+                        <p class="text-slate-600 mt-1">${reqObj.description}</p>
+                   </div>`
+                : "";
+
+            if (!threadMsgs.length) {
+                threadEl.innerHTML = headerHtml + `<p class="text-xs text-slate-400 italic">Aucun message échangé sur ce dossier pour le moment.</p>`;
+                return;
+            }
+
+            threadEl.innerHTML = headerHtml + threadMsgs.map(msg => {
+                const isAdmin = msg.senderRole === "admin";
+                return `
+                    <div class="p-3 rounded-xl ${isAdmin ? 'bg-terracottaSoft/60 border border-terracotta/25 ml-4' : 'bg-tealSoft/60 border border-deepTeal/15 mr-4'} text-xs space-y-1">
+                        <div class="flex items-center justify-between gap-2 font-bold">
+                            <span class="${isAdmin ? 'text-terracotta' : 'text-deepTeal'}">${isAdmin ? 'Admin Central' : 'Utilisateur'}</span>
+                            <span class="font-mono text-[10px] text-slate-500">Code: ${msg.senderCode || "—"}</span>
+                        </div>
+                        <p class="text-charcoal leading-relaxed">${msg.text}</p>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        window.sendExchangeMessage = async function(event) {
+            event.preventDefault();
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
+
+            const requestId = document.getElementById("exchange-request-select").value;
+            const text = document.getElementById("exchange-message-text").value.trim();
+
+            if (!requestId) {
+                showToast("Veuillez d'abord choisir une demande d'accompagnement envoyée.");
+                return;
+            }
+            if (!text) return;
+
+            let senderCode = "";
+            if (activeExchangeRole === "admin") {
+                senderCode = document.getElementById("admin-code-input").value.trim() || document.getElementById("exchange-admin-code").value.trim();
+                if (!senderCode) {
+                    showToast("Veuillez renseigner le Code Admin Central.");
+                    return;
+                }
+            } else {
+                senderCode = document.getElementById("user-code-input").value.trim() || document.getElementById("exchange-user-code").value.trim();
+                if (!senderCode) {
+                    showToast("Veuillez renseigner le Code Utilisateur.");
+                    return;
+                }
+            }
+
+            const reqObj = recordedAidRequests.find(r => r.id === requestId);
+
+            try {
+                await addDoc(collection(db, "exchange_messages"), {
+                    uid: currentUser.uid,
+                    requestId,
+                    ticketCode: reqObj ? reqObj.ticketCode : "",
+                    senderRole: activeExchangeRole,
+                    senderCode,
+                    text,
+                    createdAt: Date.now()
+                });
+
+                document.getElementById("exchange-message-text").value = "";
+                showToast(activeExchangeRole === "admin"
+                    ? "Réponse de l'Admin Central enregistrée sur Firebase."
+                    : "Message utilisateur enregistré sur Firebase.");
+            } catch (err) {
+                showToast("Erreur lors de l'envoi sur Firebase : " + err.message);
+            }
         };
 
         // Menu mobile
-        function toggleMobileMenu() {
+        window.toggleMobileMenu = function() {
             document.getElementById("mobile-menu").classList.toggle("hidden");
-        }
+        };
 
         // Panier latéral (Drawer)
-        function toggleCartDrawer() {
+        window.toggleCartDrawer = function() {
             const drawer = document.getElementById("cart-drawer");
             const overlay = document.getElementById("cart-overlay");
             const isClosed = drawer.classList.contains("translate-x-full");
@@ -839,7 +1204,7 @@
                 drawer.classList.add("translate-x-full");
                 overlay.classList.add("hidden");
             }
-        }
+        };
 
         // Notification Toast
         function showToast(message) {
@@ -852,7 +1217,7 @@
         }
 
         // ==================== CALCULATEUR DE ZAKAT AL-MAL ====================
-        function calculateZakatMal() {
+        window.calculateZakatMal = function() {
             const nissab = parseFloat(document.getElementById("zakat-nissab").value) || 0;
             const cash = parseFloat(document.getElementById("zakat-cash").value) || 0;
             const gold = parseFloat(document.getElementById("zakat-gold").value) || 0;
@@ -883,9 +1248,9 @@
             }
 
             document.getElementById("zakat-due-display").textContent = `${calculatedZakatDue.toFixed(2)} $`;
-        }
+        };
 
-        function addCalculatedZakatToCart() {
+        window.addCalculatedZakatToCart = function() {
             if (calculatedZakatDue <= 0) {
                 showToast("Votre Zakat due est actuellement de 0 $. Saisissez un patrimoine supérieur au Nissab.");
                 return;
@@ -897,15 +1262,15 @@
                 fundType: "Zakat",
                 unitPrice: calculatedZakatDue,
                 qty: 1,
-                packId: "pack-zakat-rent" // Affecte visuellement la campagne Zakat directe
+                packId: "pack-zakat-rent"
             });
 
             showToast(`Votre Zakat de ${calculatedZakatDue.toFixed(2)} $ a été ajoutée au panier.`);
             toggleCartDrawer();
-        }
+        };
 
         // ==================== CATALOGUE DES PACKS SOLIDAIRES ====================
-        function filterPacks(category) {
+        window.filterPacks = function(category) {
             currentPackFilter = category;
             document.querySelectorAll(".pack-filter-btn").forEach(btn => {
                 if (btn.dataset.cat === category) {
@@ -917,7 +1282,7 @@
                 }
             });
             renderPacks();
-        }
+        };
 
         function renderPacks() {
             const grid = document.getElementById("packs-grid");
@@ -947,10 +1312,10 @@
                         </div>
 
                         <div>
-                            <!-- Jauge de progression de la campagne -->
+                            <!-- Jauge de progression réelle depuis Firebase -->
                             <div class="bg-white rounded-2xl p-4 border border-warmSand mb-4">
                                 <div class="flex justify-between text-xs font-bold mb-1.5">
-                                    <span class="text-deepTeal">${pack.collected.toLocaleString('fr-FR')} $ collectés</span>
+                                    <span class="text-deepTeal">${Number(pack.collected).toLocaleString('fr-FR')} $ collectés</span>
                                     <span class="text-terracotta">${percent}%</span>
                                 </div>
                                 <div class="w-full h-2 bg-warmSand rounded-full overflow-hidden">
@@ -968,7 +1333,7 @@
             }).join("");
         }
 
-        function addPackToCart(packId) {
+        window.addPackToCart = function(packId) {
             const pack = packsCatalog.find(p => p.id === packId);
             if (!pack) return;
 
@@ -982,9 +1347,9 @@
             });
 
             showToast(`"${pack.title}" ajouté à votre panier solidaire.`);
-        }
+        };
 
-        function addFreeDonationToCart() {
+        window.addFreeDonationToCart = function() {
             const fundType = document.getElementById("free-donation-fund").value;
             const amount = parseFloat(document.getElementById("free-donation-amount").value);
 
@@ -1004,7 +1369,7 @@
 
             document.getElementById("free-donation-amount").value = "";
             showToast(`Don libre de ${amount.toFixed(2)} $ (${fundType}) ajouté au panier.`);
-        }
+        };
 
         // ==================== GESTION DU PANIER MULTI-AFFECTATIONS ====================
         function addItemToCart(newItem) {
@@ -1019,13 +1384,13 @@
             renderCart();
         }
 
-        function updateCartItemQty(index, delta) {
+        window.updateCartItemQty = function(index, delta) {
             cart[index].qty += delta;
             if (cart[index].qty <= 0) {
                 cart.splice(index, 1);
             }
             renderCart();
-        }
+        };
 
         function renderCart() {
             const container = document.getElementById("cart-items-container");
@@ -1089,34 +1454,41 @@
             document.getElementById("cart-grand-total").textContent = `${grandTotal.toFixed(2)} $`;
         }
 
-        // Validation du don & Génération du reçu
-        function processDonationCheckout() {
+        // Validation du don & Enregistrement sur Firebase Firestore (visible sur tous les téléphones)
+        window.processDonationCheckout = async function() {
             if (cart.length === 0) {
                 showToast("Votre panier est vide. Ajoutez une contribution avant de valider.");
+                return;
+            }
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
                 return;
             }
 
             const paymentMethod = document.getElementById("payment-method").value;
             const donorName = document.getElementById("cart-donor-name").value.trim() || "Donateur Anonyme";
             const refNumber = `IHS-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-            const dateStr = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+            const nowTs = Date.now();
+            const dateStr = new Date(nowTs).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 
             let grandTotal = 0;
-            let addedParcels = 0;
+            let zakatTotal = 0;
+            let sadaqaTotal = 0;
 
-            // Mise à jour des jauges de campagnes et construction des lignes du reçu
-            const receiptLinesHtml = cart.map(item => {
+            const itemsCopy = cart.map(item => ({
+                id: item.id,
+                packId: item.packId || null,
+                title: item.title,
+                fundType: item.fundType,
+                unitPrice: item.unitPrice,
+                qty: item.qty
+            }));
+
+            const receiptLinesHtml = itemsCopy.map(item => {
                 const sub = item.unitPrice * item.qty;
                 grandTotal += sub;
-                addedParcels += item.qty;
-
-                // Mettre à jour la campagne correspondante
-                if (item.packId) {
-                    const targetPack = packsCatalog.find(p => p.id === item.packId);
-                    if (targetPack) {
-                        targetPack.collected += sub;
-                    }
-                }
+                if (item.fundType === "Zakat") zakatTotal += sub;
+                else sadaqaTotal += sub;
 
                 return `
                     <div class="flex justify-between items-center text-xs sm:text-sm py-1 border-b border-warmSand/70 last:border-none">
@@ -1129,46 +1501,141 @@
                 `;
             }).join("");
 
-            // Mise à jour des compteurs d'impact globaux
-            totalParcelsDistributed += addedParcels;
-            totalFamiliesHelped += Math.max(1, Math.floor(addedParcels / 2));
-            document.getElementById("counter-parcels").textContent = totalParcelsDistributed.toLocaleString('fr-FR');
-            document.getElementById("counter-families").textContent = totalFamiliesHelped.toLocaleString('fr-FR');
+            try {
+                await addDoc(collection(db, "donations"), {
+                    uid: currentUser.uid,
+                    refNumber,
+                    donorName,
+                    paymentMethod,
+                    items: itemsCopy,
+                    zakatTotal,
+                    sadaqaTotal,
+                    total: grandTotal,
+                    dateStr,
+                    createdAt: nowTs
+                });
 
-            // Remplir le modal Reçu
-            document.getElementById("receipt-ref").textContent = refNumber;
-            document.getElementById("receipt-date").textContent = dateStr;
-            document.getElementById("receipt-donor").textContent = donorName;
-            document.getElementById("receipt-payment").textContent = paymentMethod;
-            document.getElementById("receipt-lines").innerHTML = receiptLinesHtml;
-            document.getElementById("receipt-total").textContent = `${grandTotal.toFixed(2)} $`;
+                document.getElementById("receipt-ref").textContent = refNumber;
+                document.getElementById("receipt-date").textContent = dateStr;
+                document.getElementById("receipt-donor").textContent = donorName;
+                document.getElementById("receipt-payment").textContent = paymentMethod;
+                document.getElementById("receipt-lines").innerHTML = receiptLinesHtml;
+                document.getElementById("receipt-total").textContent = `${grandTotal.toFixed(2)} $`;
 
-            // Vider le panier et rafraîchir l'affichage
-            cart = [];
-            document.getElementById("cart-donor-name").value = "";
-            renderCart();
-            renderPacks();
-            toggleCartDrawer();
+                cart = [];
+                document.getElementById("cart-donor-name").value = "";
+                renderCart();
+                toggleCartDrawer();
+                document.getElementById("receipt-modal").classList.remove("hidden");
+                showToast("Contribution enregistrée sur Firebase et synchronisée sur tous les téléphones.");
+            } catch (err) {
+                showToast("Erreur lors de l'enregistrement sur Firebase : " + err.message);
+            }
+        };
 
-            // Ouvrir le reçu
-            document.getElementById("receipt-modal").classList.remove("hidden");
-        }
-
-        function closeReceiptModal() {
+        window.closeReceiptModal = function() {
             document.getElementById("receipt-modal").classList.add("hidden");
-        }
+        };
 
         // ==================== FORMULAIRE CONFIDENTIEL "DEMANDER DE L'AIDE" ====================
-        function submitAidRequest(event) {
+        window.submitAidRequest = async function(event) {
             event.preventDefault();
-            const ticketCode = `AIDE-${Math.floor(10000 + Math.random() * 90000)}`;
-            
-            document.getElementById("aid-ticket-id").textContent = ticketCode;
-            document.getElementById("aid-confirmation-box").classList.remove("hidden");
-            document.getElementById("aid-request-form").reset();
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
 
-            showToast(`Votre demande confidentielle (${ticketCode}) a bien été enregistrée.`);
+            const name = document.getElementById("aid-name").value.trim();
+            const phone = document.getElementById("aid-phone").value.trim();
+            const needType = document.getElementById("aid-type").value;
+            const familySize = parseInt(document.getElementById("aid-family-size").value, 10) || 1;
+            const zone = document.getElementById("aid-zone").value.trim();
+            const description = document.getElementById("aid-description").value.trim();
+
+            const ticketCode = `AIDE-${Math.floor(10000 + Math.random() * 90000)}`;
+            const userCode = document.getElementById("exchange-user-code").value.trim() || generateCode("USR");
+            const adminCode = document.getElementById("exchange-admin-code").value.trim() || generateCode("ADM");
+
+            try {
+                const docRef = await addDoc(collection(db, "aid_requests"), {
+                    uid: currentUser.uid,
+                    ticketCode,
+                    userCode,
+                    adminCode,
+                    name,
+                    phone,
+                    needType,
+                    familySize,
+                    zone,
+                    description,
+                    status: "En attente de traitement",
+                    createdAt: Date.now()
+                });
+
+                document.getElementById("aid-ticket-id").textContent = ticketCode;
+                document.getElementById("aid-user-code-badge").textContent = `Code: ${userCode}`;
+                document.getElementById("aid-confirmation-box").classList.remove("hidden");
+                document.getElementById("aid-request-form").reset();
+                document.getElementById("aid-family-size").value = "4";
+
+                setTimeout(() => {
+                    const sel = document.getElementById("exchange-request-select");
+                    if (sel && docRef.id) {
+                        sel.value = docRef.id;
+                        renderExchangeThread();
+                    }
+                }, 250);
+
+                showToast(`Demande (${ticketCode}) enregistrée sur Firebase et affichée.`);
+            } catch (err) {
+                showToast("Erreur lors de l'enregistrement de la demande : " + err.message);
+            }
+        };
+
+        // Synchronisation temps réel Firebase Firestore sur tous les téléphones
+        function subscribeToFirestore() {
+            firestoreReady = true;
+
+            onSnapshot(query(collection(db, "donations"), orderBy("createdAt", "desc")), (snapshot) => {
+                recordedDonations = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                recomputeAnalytics();
+                renderRecordedDonationsTable();
+                renderPacks();
+            });
+
+            onSnapshot(query(collection(db, "aid_requests"), orderBy("createdAt", "desc")), (snapshot) => {
+                recordedAidRequests = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                recomputeAnalytics();
+                renderAidRequestsAndSelect();
+            });
+
+            onSnapshot(query(collection(db, "exchange_messages"), orderBy("createdAt", "asc")), (snapshot) => {
+                recordedMessages = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderAidRequestsAndSelect();
+                renderExchangeThread();
+            });
         }
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                subscribeToFirestore();
+            } else {
+                try {
+                    await signInAnonymously(auth);
+                } catch (err) {
+                    showToast("Erreur d'authentification anonyme Firebase : " + err.message);
+                }
+            }
+        });
+
+        // Premier rendu à partir des données enregistrées (0 tant qu'aucune donnée n'est enregistrée dans Firebase)
+        initExchangeCodes();
+        recomputeAnalytics();
+        renderPacks();
+        renderCart();
+        renderRecordedDonationsTable();
+        renderAidRequestsAndSelect();
     </script>
 </body>
-                              </html>
+</html>
