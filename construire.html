@@ -199,15 +199,15 @@
                         <!-- Jauge dynamique liée au projet #0 -->
                         <div class="space-y-2 mb-5">
                             <div class="flex justify-between text-sm font-semibold">
-                                <span class="text-oliveDeep" id="hero-collected">48 500 € récoltés</span>
+                                <span class="text-oliveDeep" id="hero-collected">0 € récoltés</span>
                                 <span class="text-slate-500" id="hero-goal">Objectif : 65 000 €</span>
                             </div>
                             <div class="w-full h-3 bg-stoneWarm rounded-full overflow-hidden">
-                                <div id="hero-progress-bar" class="h-full bg-matteGold rounded-full progress-fill" style="width: 74.6%"></div>
+                                <div id="hero-progress-bar" class="h-full bg-matteGold rounded-full progress-fill" style="width: 0%"></div>
                             </div>
                             <div class="flex justify-between text-xs text-slate-500">
-                                <span id="hero-percent" class="font-bold text-oliveDeep">75% financé</span>
-                                <span id="hero-remaining">Reste 16 500 €</span>
+                                <span id="hero-percent" class="font-bold text-oliveDeep">0% financé</span>
+                                <span id="hero-remaining">Reste 65 000 €</span>
                             </div>
                         </div>
 
@@ -218,23 +218,23 @@
                 </div>
             </div>
 
-            <!-- Compteurs d'Impact Clés -->
+            <!-- Compteurs d'Impact Clés (Analytique exacte depuis Firebase) -->
             <div class="mt-16 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                 <div class="bg-white rounded-2xl p-6 border border-stoneWarm text-center shadow-sm">
-                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-mosques">14</span>
+                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-mosques">0</span>
                     <span class="text-xs sm:text-sm font-medium text-slate-600 mt-1 block">Mosquées construites ou rénovées</span>
                 </div>
                 <div class="bg-white rounded-2xl p-6 border border-stoneWarm text-center shadow-sm">
-                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-places">4 850</span>
+                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-places">0</span>
                     <span class="text-xs sm:text-sm font-medium text-slate-600 mt-1 block">Places de prière aménagées</span>
                 </div>
                 <div class="bg-white rounded-2xl p-6 border border-stoneWarm text-center shadow-sm">
-                    <span class="font-serif text-3xl sm:text-4xl font-bold text-matteGold block" id="stat-sqm">1 240 m²</span>
+                    <span class="font-serif text-3xl sm:text-4xl font-bold text-matteGold block" id="stat-sqm">0 m²</span>
                     <span class="text-xs sm:text-sm font-medium text-slate-600 mt-1 block">De tapis et surfaces financés</span>
                 </div>
                 <div class="bg-white rounded-2xl p-6 border border-stoneWarm text-center shadow-sm">
-                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-trace">100 %</span>
-                    <span class="text-xs sm:text-sm font-medium text-slate-600 mt-1 block">Traçabilité & rapports de chantier</span>
+                    <span class="font-serif text-3xl sm:text-4xl font-bold text-oliveDeep block" id="stat-trace">0 €</span>
+                    <span class="text-xs sm:text-sm font-medium text-slate-600 mt-1 block">Total enregistré sur Firebase</span>
                 </div>
             </div>
         </div>
@@ -527,8 +527,6 @@
             doc,
             setDoc,
             addDoc,
-            updateDoc,
-            increment,
             onSnapshot,
             query,
             orderBy
@@ -547,8 +545,8 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // 1. Données initiales des Projets (Construction, Entretien, Aménagement)
-        const initialProjectsData = [
+        // Catalogue des projets (définitions fixes, montants récoltés calculés uniquement depuis les contributions enregistrées dans Firebase)
+        const baseProjectsData = [
             {
                 id: 0,
                 category: "Construction",
@@ -556,7 +554,6 @@
                 location: "Quartier Nord • Capacité +350 fidèles",
                 description: "Construction d'une aile annexe comprenant une salle de prière dédiée aux femmes, des sanitaires modernes et une rampe d'accès PMR.",
                 goal: 65000,
-                collected: 48500,
                 budgetBreakdown: [
                     { label: "Gros œuvre, béton & maçonnerie", percent: 45 },
                     { label: "Plomberie & salles d'ablutions", percent: 25 },
@@ -571,7 +568,6 @@
                 location: "Centre-Ville • Salle de 420 m²",
                 description: "Remplacement complet des tapis usagés par un revêtement haute densité avec repères d'alignement et installation de 6 unités de climatisation silencieuses.",
                 goal: 24000,
-                collected: 18600,
                 budgetBreakdown: [
                     { label: "Tapis laine & sous-couche acoustique", percent: 55 },
                     { label: "Unités de climatisation basse conso", percent: 30 },
@@ -585,7 +581,6 @@
                 location: "Zone Est • Sauvegarde du bâtiment",
                 description: "Traitement urgent des infiltrations d'eau pluviale sur la coupole principale, ravalement de façade et mise aux normes du tableau électrique.",
                 goal: 18000,
-                collected: 11200,
                 budgetBreakdown: [
                     { label: "Membrane d'étanchéité & zinc", percent: 50 },
                     { label: "Échafaudage & main-d'œuvre qualifiée", percent: 35 },
@@ -599,7 +594,6 @@
                 location: "Quartier Sud • 4 salles de classe",
                 description: "Aménagement de 4 salles modulables pour l'enseignement du Coran et de la langue arabe : mobilier ergonomique, tableaux et bibliothèque.",
                 goal: 15000,
-                collected: 9750,
                 budgetBreakdown: [
                     { label: "Cloisons acoustiques & peinture", percent: 40 },
                     { label: "Tables, chaises & rangements", percent: 40 },
@@ -608,38 +602,7 @@
             }
         ];
 
-        // Données initiales du Journal de Chantier (Timeline)
-        const initialTimelineData = [
-            {
-                id: "step-1",
-                order: 1,
-                dateLabel: "Novembre 2026 • Mosquée An-Nour",
-                statusLabel: "Étape Validée ✓",
-                statusType: "validated",
-                title: "Achèvement de la toiture et isolation thermique",
-                description: "Grâce aux dons d'octobre (14 200 €), l'étanchéité complète de la salle principale et l'isolation acoustique du plafond ont été achevées par l'entreprise partenaire."
-            },
-            {
-                id: "step-2",
-                order: 2,
-                dateLabel: "Octobre 2026 • Mosquée Al-Ihsân",
-                statusLabel: "Étape Validée ✓",
-                statusType: "validated",
-                title: "Pose des 280 m² de tapis haute densité & sonorisation",
-                description: "Livraison et installation des nouveaux tapis avec repères d'alignement tissés et mise en service du système audio haute clarté pour le prêche du vendredi."
-            },
-            {
-                id: "step-3",
-                order: 3,
-                dateLabel: "En Cours • Centre Cultuel As-Salâm",
-                statusLabel: "Travaux Actifs",
-                statusType: "active",
-                title: "Raccordement hydraulique des salles d'ablutions (Wudu)",
-                description: "Installation de 24 postes d'ablutions ergonomiques avec mitigeurs économiseurs d'eau et accès adapté aux personnes à mobilité réduite (PMR)."
-            }
-        ];
-
-        // 2. Catalogue des Parts / Matériaux finançables
+        // Catalogue des Parts / Matériaux finançables
         const materialsData = [
             { id: "mat-1", name: "1 Sac de Ciment & Mortier", unitPrice: 15, desc: "Fondations & maçonnerie", sqm: 0 },
             { id: "mat-2", name: "1 Kit Éclairage LED Basse Conso", unitPrice: 30, desc: "Lumière apaisante & économie", sqm: 0 },
@@ -647,17 +610,11 @@
             { id: "mat-4", name: "1 m² de Construction Complète", unitPrice: 150, desc: "Part structurelle majeure", sqm: 1 }
         ];
 
-        // État local synchronisé avec Firestore
-        let projectsData = [...initialProjectsData];
-        let timelineData = [...initialTimelineData];
+        // État strictement dérivé des données enregistrées dans Firebase Firestore
         let donationsData = [];
         let volunteersData = [];
-        let statsData = {
-            mosques: 14,
-            places: 4850,
-            sqm: 1240,
-            trace: "100 %"
-        };
+        let timelineData = [];
+        let projectsData = baseProjectsData.map(p => ({ ...p, collected: 0 }));
 
         let materialQuantities = {
             "mat-1": 0,
@@ -669,6 +626,43 @@
         let currentFilter = "Tous";
         let currentUser = null;
         let firestoreReady = false;
+
+        // Recalcule les montants par projet et les indicateurs analytiques uniquement à partir des enregistrements Firestore
+        function recomputeAnalyticsFromRecordedData() {
+            const collectedByProject = { 0: 0, 1: 0, 2: 0, 3: 0 };
+            let totalRecordedAmount = 0;
+            let totalRecordedSqm = 0;
+
+            donationsData.forEach(d => {
+                const amt = Number(d.total) || 0;
+                const pid = Number(d.projectId);
+                totalRecordedAmount += amt;
+                if (Object.prototype.hasOwnProperty.call(collectedByProject, pid)) {
+                    collectedByProject[pid] += amt;
+                }
+                if (Array.isArray(d.items)) {
+                    d.items.forEach(item => {
+                        const qty = Number(item.qty) || 0;
+                        const mat = materialsData.find(m => m.id === item.id);
+                        const itemSqm = mat ? Number(mat.sqm) || 0 : (Number(item.sqm) || 0);
+                        totalRecordedSqm += qty * itemSqm;
+                    });
+                }
+            });
+
+            projectsData = baseProjectsData.map(p => ({
+                ...p,
+                collected: collectedByProject[p.id] || 0
+            }));
+
+            const activeProjectsCount = projectsData.length;
+            const totalVolunteersCount = volunteersData.length;
+
+            document.getElementById("stat-mosques").textContent = activeProjectsCount.toLocaleString('fr-FR');
+            document.getElementById("stat-places").textContent = totalVolunteersCount.toLocaleString('fr-FR');
+            document.getElementById("stat-sqm").textContent = `${totalRecordedSqm.toLocaleString('fr-FR')} m²`;
+            document.getElementById("stat-trace").textContent = `${totalRecordedAmount.toLocaleString('fr-FR')} €`;
+        }
 
         // Afficher une notification toast
         function showToast(msg) {
@@ -758,7 +752,7 @@
             }).join("");
         }
 
-        // Mettre à jour la carte Hero (Projet #0) et les compteurs d'impact
+        // Mettre à jour la carte Hero (Projet #0)
         function updateHeroProjectCard() {
             const p0 = projectsData.find(p => p.id === 0) || projectsData[0];
             if (!p0) return;
@@ -772,18 +766,11 @@
             document.getElementById("hero-remaining").textContent = `Reste ${Number(remaining).toLocaleString('fr-FR')} €`;
         }
 
-        function renderStats() {
-            document.getElementById("stat-mosques").textContent = Number(statsData.mosques).toLocaleString('fr-FR');
-            document.getElementById("stat-places").textContent = Number(statsData.places).toLocaleString('fr-FR');
-            document.getElementById("stat-sqm").textContent = `${Number(statsData.sqm).toLocaleString('fr-FR')} m²`;
-            document.getElementById("stat-trace").textContent = statsData.trace || "100 %";
-        }
-
-        // Afficher la timeline de suivi de chantier
+        // Afficher la timeline de suivi de chantier uniquement depuis Firestore
         function renderTimeline() {
             const container = document.getElementById("timeline-container");
             if (!timelineData.length) {
-                container.innerHTML = `<p class="text-slate-400 italic text-xs pl-8">Aucune étape enregistrée dans le journal de chantier.</p>`;
+                container.innerHTML = `<p class="text-slate-400 italic text-xs pl-8">Aucune étape enregistrée dans Firebase pour le moment.</p>`;
                 return;
             }
 
@@ -818,18 +805,18 @@
             }).join("");
         }
 
-        // Afficher les contributions enregistrées sur Firebase
+        // Afficher toutes les contributions enregistrées sur Firebase (visible sur tous les appareils)
         function renderRecordedDonations() {
             const listEl = document.getElementById("recorded-donations-list");
             const badgeEl = document.getElementById("donations-count-badge");
             badgeEl.textContent = `${donationsData.length} contribution${donationsData.length > 1 ? 's' : ''}`;
 
             if (!donationsData.length) {
-                listEl.innerHTML = `<p class="text-slate-400 italic text-xs py-3">Aucune contribution enregistrée pour le moment.</p>`;
+                listEl.innerHTML = `<p class="text-slate-400 italic text-xs py-3">Aucune contribution enregistrée sur Firebase pour le moment.</p>`;
                 return;
             }
 
-            listEl.innerHTML = donationsData.slice(0, 12).map(d => {
+            listEl.innerHTML = donationsData.map(d => {
                 const itemsText = Array.isArray(d.items) && d.items.length
                     ? d.items.map(it => `${it.qty}× ${it.name}`).join(", ")
                     : "Contribution directe";
@@ -846,14 +833,14 @@
             }).join("");
         }
 
-        // Afficher les volontaires / artisans enregistrés sur Firebase
+        // Afficher tous les volontaires / artisans enregistrés sur Firebase (visible sur tous les appareils)
         function renderVolunteers() {
             const listEl = document.getElementById("volunteers-list");
             const badgeEl = document.getElementById("volunteers-count-badge");
             badgeEl.textContent = `${volunteersData.length} inscrit${volunteersData.length > 1 ? 's' : ''}`;
 
             if (!volunteersData.length) {
-                listEl.innerHTML = `<p class="text-slate-400 italic text-xs">Aucun volontaire inscrit pour le moment.</p>`;
+                listEl.innerHTML = `<p class="text-slate-400 italic text-xs">Aucun volontaire inscrit sur Firebase pour le moment.</p>`;
                 return;
             }
 
@@ -902,7 +889,7 @@
 
                 <div class="flex items-center justify-between pt-2">
                     <div>
-                        <span class="text-xs text-slate-500 block">Avancement actuel</span>
+                        <span class="text-xs text-slate-500 block">Avancement actuel (données Firebase)</span>
                         <span class="font-bold text-oliveDeep text-lg">${Number(proj.collected).toLocaleString('fr-FR')} € / ${Number(proj.goal).toLocaleString('fr-FR')} € (${percent}%)</span>
                     </div>
                     <button onclick="closeProjectModal(); selectProjectForDonation(${proj.id})" class="px-6 py-3 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-semibold text-sm cursor-pointer">
@@ -1012,7 +999,7 @@
             document.getElementById("donation-total-display").textContent = `${total.toLocaleString('fr-FR')} €`;
         };
 
-        // Enregistrer la contribution sur Firebase Firestore
+        // Enregistrer la contribution sur Firebase Firestore (visible sur tous les téléphones)
         window.submitDonation = async function() {
             if (!currentUser || !firestoreReady) {
                 showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
@@ -1036,7 +1023,8 @@
                         id: mat.id,
                         name: mat.name,
                         qty,
-                        unitPrice: mat.unitPrice
+                        unitPrice: mat.unitPrice,
+                        sqm: mat.sqm || 0
                     });
                 }
             });
@@ -1050,10 +1038,6 @@
             if (!targetProject) return;
 
             try {
-                await updateDoc(doc(db, "projects", String(projectId)), {
-                    collected: increment(total)
-                });
-
                 await addDoc(collection(db, "donations"), {
                     uid: currentUser.uid,
                     projectId,
@@ -1061,15 +1045,21 @@
                     donorName,
                     items: selectedItems,
                     customAmount,
+                    addedSqm,
                     total,
                     createdAt: Date.now()
                 });
 
-                if (addedSqm > 0) {
-                    await updateDoc(doc(db, "stats", "global"), {
-                        sqm: increment(addedSqm)
-                    });
-                }
+                await addDoc(collection(db, "timeline"), {
+                    order: Date.now(),
+                    dateLabel: `Contribution • ${targetProject.title}`,
+                    statusLabel: "Enregistré ✓",
+                    statusType: "validated",
+                    title: `${donorName} — +${total.toLocaleString('fr-FR')} €`,
+                    description: selectedItems.length
+                        ? `Parts financées : ${selectedItems.map(i => `${i.qty}× ${i.name}`).join(", ")}${customAmount > 0 ? ` + don libre ${customAmount} €` : ""}.`
+                        : `Don libre de ${total.toLocaleString('fr-FR')} € affecté à ${targetProject.title}.`
+                });
 
                 Object.keys(materialQuantities).forEach(k => materialQuantities[k] = 0);
                 document.getElementById("custom-donation-amount").value = "";
@@ -1077,13 +1067,13 @@
 
                 renderMaterials();
                 updateDonationSummary();
-                showToast(`BarakAllahu fik ${donorName} ! Votre don de ${total} € est enregistré sur Firebase pour "${targetProject.title}".`);
+                showToast(`BarakAllahu fik ${donorName} ! Votre don de ${total} € est enregistré sur Firebase et visible sur tous les appareils.`);
             } catch (err) {
                 showToast("Erreur lors de l'enregistrement sur Firebase : " + err.message);
             }
         };
 
-        // Enregistrer un volontaire / artisan sur Firebase Firestore
+        // Enregistrer un volontaire / artisan sur Firebase Firestore (visible sur tous les téléphones)
         window.submitVolunteerForm = async function(event) {
             event.preventDefault();
             if (!currentUser || !firestoreReady) {
@@ -1109,60 +1099,34 @@
                 });
 
                 document.getElementById("volunteer-form").reset();
-                showToast(`Merci ${name} ! Votre compétence (${skill}) a bien été enregistrée sur Firebase.`);
+                showToast(`Merci ${name} ! Votre inscription (${skill}) est enregistrée sur Firebase et visible sur tous les téléphones.`);
             } catch (err) {
                 showToast("Erreur lors de l'enregistrement du volontaire : " + err.message);
             }
         };
 
-        // Initialiser les collections de base dans Firestore si absentes
-        async function seedInitialFirestoreData() {
-            for (const proj of initialProjectsData) {
-                await setDoc(doc(db, "projects", String(proj.id)), proj, { merge: true });
-            }
-            for (const step of initialTimelineData) {
-                await setDoc(doc(db, "timeline", step.id), step, { merge: true });
-            }
-            await setDoc(doc(db, "stats", "global"), statsData, { merge: true });
-        }
-
-        // Écouter les mises à jour en temps réel depuis Firebase Firestore
+        // Écouter les mises à jour en temps réel depuis Firebase Firestore sur tous les appareils
         function subscribeToFirestore() {
             firestoreReady = true;
 
-            onSnapshot(collection(db, "projects"), (snapshot) => {
-                if (!snapshot.empty) {
-                    projectsData = snapshot.docs
-                        .map(d => ({ ...d.data(), id: Number(d.data().id ?? d.id) }))
-                        .sort((a, b) => a.id - b.id);
-                }
+            onSnapshot(query(collection(db, "donations"), orderBy("createdAt", "desc")), (snapshot) => {
+                donationsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                recomputeAnalyticsFromRecordedData();
+                renderRecordedDonations();
                 populateProjectSelect();
                 renderProjects();
                 updateHeroProjectCard();
             });
 
-            onSnapshot(query(collection(db, "timeline"), orderBy("order", "asc")), (snapshot) => {
-                if (!snapshot.empty) {
-                    timelineData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                }
-                renderTimeline();
-            });
-
-            onSnapshot(query(collection(db, "donations"), orderBy("createdAt", "desc")), (snapshot) => {
-                donationsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderRecordedDonations();
-            });
-
             onSnapshot(query(collection(db, "volunteers"), orderBy("createdAt", "desc")), (snapshot) => {
                 volunteersData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                recomputeAnalyticsFromRecordedData();
                 renderVolunteers();
             });
 
-            onSnapshot(doc(db, "stats", "global"), (snap) => {
-                if (snap.exists()) {
-                    statsData = { ...statsData, ...snap.data() };
-                }
-                renderStats();
+            onSnapshot(query(collection(db, "timeline"), orderBy("order", "desc")), (snapshot) => {
+                timelineData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderTimeline();
             });
         }
 
@@ -1170,7 +1134,6 @@
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
-                await seedInitialFirestoreData();
                 subscribeToFirestore();
             } else {
                 try {
@@ -1181,13 +1144,13 @@
             }
         });
 
-        // Premier rendu immédiat de l'interface
+        // Premier rendu immédiat à partir des données enregistrées (0 tant qu'aucune donnée n'est enregistrée)
+        recomputeAnalyticsFromRecordedData();
         renderProjects();
         populateProjectSelect();
         renderMaterials();
         updateDonationSummary();
         updateHeroProjectCard();
-        renderStats();
         renderTimeline();
         renderRecordedDonations();
         renderVolunteers();
