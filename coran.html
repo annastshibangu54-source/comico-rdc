@@ -182,6 +182,17 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 .reco dd{margin:0}
 .reco textarea{width:100%;min-height:150px;font:400 .9rem/1.5 var(--font-ui);padding:.7rem;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
 
+/* Blocs analytiques & inscrits synchronisés sur Firebase */
+.sync-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1.5rem}
+.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.1rem}
+.stat-box .num{font-size:1.75rem;font-weight:800;color:var(--emerald);font-variant-numeric:tabular-nums;line-height:1.2}
+.stat-box .lbl{font-size:.85rem;color:var(--muted);margin-top:.25rem}
+.reg-list{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem}
+.reg-item{padding:.75rem 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.2rem}
+.reg-item:first-child{border-top:0}
+.reg-item strong{font-size:.98rem}
+.reg-item small{color:var(--muted);font-size:.85rem}
+
 footer{border-top:1px solid var(--line);padding-block:2rem 3rem;color:var(--muted);font-size:.88rem}
 footer .wrap{display:flex;flex-direction:column;gap:.5rem}
 
@@ -383,7 +394,7 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
     <h2>Ce que vous apprenez, ce que vous révisez</h2>
     <p class="lead">Indiquez où vous en êtes pour chaque sourate. Une sourate acquise qui n’a pas été révisée depuis une semaine passe en « À réviser ».</p>
     <div class="carnet" id="carnet-list"></div>
-    <p class="note">Le carnet reste sur cet appareil, dans ce navigateur.</p>
+    <p class="note">Synchronisé en temps réel avec Firebase Firestore sur tous les appareils connectés.</p>
   </div>
 </section>
 
@@ -408,7 +419,7 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
   <div class="wrap">
     <p class="eyebrow">Inscription et orientation</p>
     <h2>Trouvez le cercle qui vous convient</h2>
-    <p class="lead">Répondez à quelques questions : vous obtenez un parcours et un créneau conseillés, ainsi qu’un résumé à transmettre à votre responsable de cercle.</p>
+    <p class="lead">Répondez à quelques questions : votre inscription est enregistrée dans Firebase et affichée en temps réel sur tous les téléphones, avec votre orientation conseillée.</p>
 
     <form class="form" id="form" novalidate>
       <div class="grid2">
@@ -464,6 +475,30 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
       <div class="btnrow" style="margin-top:.8rem"><button class="btn ghost" type="button" id="btn-copy">Copier le résumé</button></div>
       <div class="status" id="copy-status" role="status"></div>
     </div>
+
+    <div class="sync-grid" id="analytics-grid" aria-label="Analytique réelle synchronisée avec Firebase">
+      <div class="stat-box">
+        <div class="num" id="stat-inscrits">0</div>
+        <div class="lbl">Inscriptions enregistrées (Firebase)</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" id="stat-reps">0</div>
+        <div class="lbl">Récitations cumulées enregistrées</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" id="stat-jours">0</div>
+        <div class="lbl">Jours de séance enregistrés</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" id="stat-sourates">0</div>
+        <div class="lbl">Sourates suivies dans le carnet</div>
+      </div>
+    </div>
+
+    <div class="reg-list">
+      <h3>Inscrits enregistrés en temps réel (Firebase)</h3>
+      <div id="inscrits-list"><p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p></div>
+    </div>
   </div>
 </section>
 </main>
@@ -471,13 +506,39 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
 <footer>
   <div class="wrap">
     <span><strong>Cercles Iqra</strong> · Apprentissage du Coran pour jeunes et adultes</span>
-    <span>Ce formulaire ne transmet rien automatiquement : copiez le résumé et envoyez-le à votre responsable de cercle. L’inscription d’un jeune se fait avec l’accord d’un parent ou tuteur.</span>
+    <span>Les inscriptions, récitations, jours de séance et suivis du carnet sont enregistrés dans Firebase et synchronisés sur tous les téléphones. L’inscription d’un jeune se fait avec l’accord d’un parent ou tuteur.</span>
   </div>
 </footer>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  setDoc,
+  onSnapshot,
+  query,
+  orderBy
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
 (function(){
 'use strict';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+  authDomain: "comico-rdc-cce29.firebaseapp.com",
+  projectId: "comico-rdc-cce29",
+  storageBucket: "comico-rdc-cce29.firebasestorage.app",
+  messagingSenderId: "59405008311",
+  appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
 /* Données : [texte arabe, translittération, sens en français] */
 var SURAHS=[
@@ -521,13 +582,81 @@ function pad(n){return n<10?'0'+n:''+n;}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function todayKey(){return ymd(new Date());}
 
-/* Stockage local (léger, par appareil) */
+/* État partagé en temps réel via Firebase Firestore (avec repli local si hors ligne avant synchro) */
 var store={days:{},goal:4,carnet:{},reps:{},target:5};
-function load(){
+var registeredUsers=[];
+var currentAuthUser=null;
+var stateDocRef=doc(db,'iqra_state','shared_circle');
+
+function loadLocalFallback(){
   try{var r=localStorage.getItem('iqra.v1');if(r){var o=JSON.parse(r);for(var k in o){store[k]=o[k];}}}catch(e){}
 }
-function save(){try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(e){}}
-load();
+function saveLocalFallback(){
+  try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(e){}
+}
+loadLocalFallback();
+
+async function syncStoreToFirebase(){
+  saveLocalFallback();
+  if(!currentAuthUser)return;
+  try{
+    await setDoc(stateDocRef,{
+      days:store.days||{},
+      goal:Number(store.goal)||4,
+      carnet:store.carnet||{},
+      reps:store.reps||{},
+      target:Number(store.target)||5,
+      updatedBy:currentAuthUser.uid,
+      updatedAt:Date.now()
+    },{merge:true});
+  }catch(e){}
+}
+
+function renderHonestAnalytics(){
+  var totalReps=0;
+  var repsObj=store.reps||{};
+  for(var rk in repsObj){
+    if(Object.prototype.hasOwnProperty.call(repsObj,rk)){
+      totalReps+=Number(repsObj[rk])||0;
+    }
+  }
+  var totalDays=0;
+  var daysObj=store.days||{};
+  for(var dk in daysObj){
+    if(Object.prototype.hasOwnProperty.call(daysObj,dk) && daysObj[dk]){
+      totalDays+=1;
+    }
+  }
+  var trackedSurahs=0;
+  var carnetObj=store.carnet||{};
+  for(var ck in carnetObj){
+    if(Object.prototype.hasOwnProperty.call(carnetObj,ck) && carnetObj[ck] && carnetObj[ck].st){
+      trackedSurahs+=1;
+    }
+  }
+  $('stat-inscrits').textContent=String(registeredUsers.length);
+  $('stat-reps').textContent=String(totalReps);
+  $('stat-jours').textContent=String(totalDays);
+  $('stat-sourates').textContent=String(trackedSurahs);
+}
+
+function renderRegisteredUsers(){
+  var box=$('inscrits-list');
+  if(!registeredUsers.length){
+    box.innerHTML='<p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p>';
+    return;
+  }
+  box.innerHTML=registeredUsers.map(function(u){
+    var dateTxt=u.createdAt?new Date(u.createdAt).toLocaleString('fr-FR'):'';
+    var who=u.prenom?esc(u.prenom):'Apprenant sans prénom renseigné';
+    var disposTxt=Array.isArray(u.disposLabel)&&u.disposLabel.length?u.disposLabel.join(', '):'—';
+    return '<div class="reg-item">'+
+      '<strong>'+who+' · '+esc(u.cercle||'')+'</strong>'+
+      '<small>Parcours : '+esc(u.parcoursLabel||'')+' · Niveau : '+esc(u.niveauLabel||'')+' · Objectif : '+esc(u.objectifLabel||'')+'</small>'+
+      '<small>Créneaux : '+esc(disposTxt)+' · Modalité : '+esc(u.modalite||'')+(dateTxt?' · '+esc(dateTxt):'')+'</small>'+
+    '</div>';
+  }).join('');
+}
 
 /* Lecteur */
 var R={s:1,from:1,to:1,target:store.target||5,count:0};
@@ -569,21 +698,25 @@ function renderCount(){
   $('btn-rep').textContent=R.count>=R.target?'Nouvelle série':'J’ai récité';
   var chips=document.querySelectorAll('.chip');
   for(var i=0;i<chips.length;i++){chips[i].setAttribute('aria-pressed',String(+chips[i].getAttribute('data-t')===R.target));}
-  var n=store.reps[todayKey()]||0;
+  var n=(store.reps&&store.reps[todayKey()])||0;
   $('today-reps').textContent=n?'Aujourd’hui : '+n+' récitation'+(n>1?'s':'')+' comptée'+(n>1?'s':'')+'.':'';
+  renderHonestAnalytics();
 }
 
 function addRep(){
   if(R.count>=R.target)return;
   R.count++;
   var k=todayKey();
+  if(!store.reps)store.reps={};
+  if(!store.days)store.days={};
   store.reps[k]=(store.reps[k]||0)+1;
   if(R.count>=R.target){
     store.days[k]=true;
     $('status').textContent='Série terminée. Passez à la suite quand vous êtes prêt.';
     renderWeek();
   }
-  save();renderCount();
+  syncStoreToFirebase();
+  renderCount();
 }
 
 function resetSeries(){R.count=0;$('status').textContent='';renderCount();}
@@ -604,7 +737,7 @@ $('btn-next').addEventListener('click',function(){
 });
 Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(c){
   c.addEventListener('click',function(){
-    R.target=+c.getAttribute('data-t');store.target=R.target;save();
+    R.target=+c.getAttribute('data-t');store.target=R.target;syncStoreToFirebase();
     if(R.count>R.target){R.count=R.target;}
     renderCount();
   });
@@ -642,23 +775,26 @@ function weekDates(){
 }
 function renderWeek(){
   var ds=weekDates(),tk=todayKey(),h='',done=0;
+  var daysObj=store.days||{};
   ds.forEach(function(d,i){
-    var k=ymd(d),on=!!store.days[k];
+    var k=ymd(d),on=!!daysObj[k];
     if(on)done++;
     h+='<button type="button" class="day'+(k===tk?' today':'')+'" data-k="'+k+'" aria-pressed="'+on+'" aria-label="'+DAYS[i]+' '+d.getDate()+(on?', séance faite':'')+'">'+DAYS[i]+'</button>';
   });
   $('week').innerHTML=h;
-  $('goal').value=String(store.goal);
-  $('week-sum').textContent=done+' séance'+(done>1?'s':'')+' sur '+store.goal+' visée'+(store.goal>1?'s':'')+' cette semaine.'+(done>=store.goal?' Objectif atteint.':'');
+  $('goal').value=String(store.goal||4);
+  $('week-sum').textContent=done+' séance'+(done>1?'s':'')+' sur '+(store.goal||4)+' visée'+(store.goal>1?'s':'')+' cette semaine.'+(done>=(store.goal||4)?' Objectif atteint.':'');
+  renderHonestAnalytics();
 }
 $('week').addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('.day'):null;
   if(!b)return;
   var k=b.getAttribute('data-k');
+  if(!store.days)store.days={};
   if(store.days[k]){delete store.days[k];}else{store.days[k]=true;}
-  save();renderWeek();
+  syncStoreToFirebase();renderWeek();
 });
-$('goal').addEventListener('change',function(){store.goal=+this.value;save();renderWeek();});
+$('goal').addEventListener('change',function(){store.goal=+this.value;syncStoreToFirebase();renderWeek();});
 
 /* Carnet */
 var STATUS={'':'Pas commencé',cours:'En cours',acquis:'Acquis',revoir:'À réviser'};
@@ -668,8 +804,9 @@ function daysSince(k){
 }
 function renderCarnet(){
   var h='';
+  var carnetObj=store.carnet||{};
   SURAHS.forEach(function(s){
-    var c=store.carnet[s.id]||{st:'',d:''};
+    var c=carnetObj[s.id]||{st:'',d:''};
     var late=c.st==='acquis'&&c.d&&daysSince(c.d)>=7;
     var opts='';
     for(var k in STATUS){opts+='<option value="'+k+'"'+(k===c.st?' selected':'')+'>'+STATUS[k]+'</option>';}
@@ -678,15 +815,17 @@ function renderCarnet(){
        '<label class="field"><span class="sr" style="position:absolute;left:-9999px">Statut de '+s.nom+'</span><select data-id="'+s.id+'">'+opts+'</select></label></div>';
   });
   $('carnet-list').innerHTML=h;
+  renderHonestAnalytics();
 }
 $('carnet-list').addEventListener('change',function(e){
   var id=e.target.getAttribute('data-id');
   if(!id)return;
+  if(!store.carnet)store.carnet={};
   store.carnet[id]={st:e.target.value,d:todayKey()};
-  save();renderCarnet();
+  syncStoreToFirebase();renderCarnet();
 });
 
-/* Orientation */
+/* Orientation & Inscription enregistrée sur Firebase */
 var PARCOURS={
   initiation:'Initiation et alphabet arabe',
   tajwid:'Règles de récitation (tajwid)',
@@ -701,7 +840,7 @@ var NIV={debutant:'Je ne lis pas encore l’arabe',lent:'Je lis, mais lentement'
 var OBJ={lire:'Apprendre à lire',tajwid:'Réciter juste',memoriser:'Mémoriser',comprendre:'Comprendre le sens'};
 var DISPO={jour:'en semaine, en journée',soir:'en semaine, le soir',weekend:'le week-end'};
 
-$('form').addEventListener('submit',function(e){
+$('form').addEventListener('submit',async function(e){
   e.preventDefault();
   var age=document.querySelector('input[name="age"]:checked').value;
   var dispos=Array.prototype.map.call(document.querySelectorAll('input[name="dispo"]:checked'),function(i){return i.value;});
@@ -732,6 +871,34 @@ $('form').addEventListener('submit',function(e){
   $('reco-text').value=txt;
   $('copy-status').textContent='';
   $('reco').hidden=false;
+
+  if(currentAuthUser){
+    try{
+      await addDoc(collection(db,'iqra_inscriptions'),{
+        uid:currentAuthUser.uid,
+        prenom:prenom,
+        age:age,
+        cercle:cercle,
+        niveau:niv,
+        niveauLabel:NIV[niv],
+        objectif:obj,
+        objectifLabel:OBJ[obj],
+        parcoursKey:p,
+        parcoursLabel:PARCOURS[p],
+        dispos:dispos,
+        disposLabel:slots,
+        modalite:mod,
+        resume:txt,
+        createdAt:Date.now()
+      });
+      $('copy-status').textContent='Inscription enregistrée dans Firebase et visible sur tous les téléphones.';
+    }catch(errFb){
+      $('copy-status').textContent='Erreur Firebase : '+errFb.message;
+    }
+  }else{
+    $('copy-status').textContent='Connexion Firebase en cours, réessayez dans un instant.';
+  }
+
   try{$('reco').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(x){}
 });
 
@@ -790,12 +957,53 @@ fetch('https://api.alquran.cloud/v1/quran/quran-uthmani')
   })
   .catch(function(){});
 
+/* Synchronisation temps réel Firebase Firestore sur tous les téléphones */
+function subscribeFirebaseRealtime(){
+  onSnapshot(stateDocRef,function(snap){
+    if(snap.exists()){
+      var d=snap.data();
+      store.days=d.days||{};
+      store.goal=Number(d.goal)||4;
+      store.carnet=d.carnet||{};
+      store.reps=d.reps||{};
+      store.target=Number(d.target)||5;
+      if(!R.target){R.target=store.target;}
+      saveLocalFallback();
+      renderCount();
+      renderWeek();
+      renderCarnet();
+      renderHonestAnalytics();
+    }
+  });
+
+  onSnapshot(query(collection(db,'iqra_inscriptions'),orderBy('createdAt','desc')),function(snap){
+    registeredUsers=snap.docs.map(function(docSnap){
+      return Object.assign({id:docSnap.id},docSnap.data());
+    });
+    renderRegisteredUsers();
+    renderHonestAnalytics();
+  });
+}
+
+onAuthStateChanged(auth,async function(user){
+  if(user){
+    currentAuthUser=user;
+    subscribeFirebaseRealtime();
+  }else{
+    try{
+      await signInAnonymously(auth);
+    }catch(e){}
+  }
+});
+
 /* Démarrage */
 elSurah.value=String(R.s);
 fillRange();
 renderReader();
 renderWeek();
 renderCarnet();
+renderRegisteredUsers();
+renderHonestAnalytics();
 })();
 </script>
 </body>
