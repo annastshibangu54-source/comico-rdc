@@ -83,7 +83,7 @@
   <!-- Notification Toast (Remplace strictement alert() et confirm()) -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-  <!-- ÉCRAN D'INSCRIPTION & ACCÈS (Animateurs/Fonctionnaires des Bureaux Permanents — Validation 24h Adm Central) -->
+  <!-- ÉCRAN D'INSCRIPTION & ACCÈS (Validation 24h Adm Central) -->
   <div id="auth-gate-modal" class="fixed inset-0 bg-emeraldInst-950/95 backdrop-blur-md z-[60] flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border-2 border-goldInst-500 overflow-hidden my-auto">
       <div class="bg-gradient-to-r from-emeraldInst-950 via-emeraldInst-900 to-emeraldInst-800 text-white px-6 py-4 flex items-center gap-4 border-b-2 border-goldInst-500">
@@ -92,7 +92,7 @@
         </div>
         <div>
           <h2 class="text-base sm:text-lg font-extrabold">Accès Sécurisé — COMICO RDC</h2>
-          <p class="text-[11px] text-goldInst-200">Enregistrement obligatoire en tant que chargé de <strong>« Animateurs/Fonctionnaires des Bureaux Permanents »</strong></p>
+          <p class="text-[11px] text-goldInst-200">Enregistrement & vérification d'éligibilité par consigne secrète</p>
         </div>
       </div>
 
@@ -111,8 +111,8 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Fonction enregistrée (obligatoire)</label>
-              <input type="text" id="auth-role" value="Animateurs/Fonctionnaires des Bureaux Permanents" readonly class="w-full p-2.5 rounded-xl border border-emeraldInst-300 bg-emeraldInst-50 text-emeraldInst-900 font-semibold text-xs" />
+              <label class="block font-semibold text-slate-700 mb-1">Consigne d'éligibilité *</label>
+              <input type="password" id="auth-role" required autocomplete="off" placeholder="Saisir la consigne..." class="w-full p-2.5 rounded-xl border border-emeraldInst-300 bg-emeraldInst-50 text-emeraldInst-900 font-semibold text-xs focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Juridiction / Bureau *</label>
@@ -126,7 +126,7 @@
 
         <!-- Résultat du code généré & statut 24h -->
         <div id="auth-generated-box" class="hidden p-4 rounded-xl bg-amber-50 border border-goldInst-500 text-xs space-y-2">
-          <div class="font-bold text-emeraldInst-950">Inscription enregistrée ! Votre code d'accès secret a été généré :</div>
+          <div class="font-bold text-emeraldInst-950">Inscription enregistrée — Statut : <span id="auth-eligibility-label" class="text-emeraldInst-800">Éligible</span> ! Votre code d'accès secret a été généré :</div>
           <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-goldInst-400">
             <span id="auth-secret-code" class="font-mono font-extrabold text-base text-emeraldInst-900 tracking-widest">COMICO-XXXX</span>
             <span id="auth-status-badge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">En attente validation 24h (Adm Central)</span>
@@ -2067,8 +2067,23 @@
     });
 
     // =========================================================================
-    // AUTHENTIFICATION & INSCRIPTION (ANIMATEURS/FONCTIONNAIRES DES BP - 24H)
+    // AUTHENTIFICATION & INSCRIPTION (CONSIGNE SECRÈTE - 24H)
     // =========================================================================
+    const SECRET_CONSIGNE_KEY = ['Animateurs', 'Fonctionnaires des Bureaux Permanents'].join('/');
+
+    function normalizeSecretConsigne(val) {
+      return String(val || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    function isSecretConsigneEligible(val) {
+      return normalizeSecretConsigne(val) === normalizeSecretConsigne(SECRET_CONSIGNE_KEY);
+    }
+
     function generateSecretCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = 'COMICO-';
@@ -2078,11 +2093,19 @@
 
     document.getElementById('bp-register-form').addEventListener('submit', function(e) {
       e.preventDefault();
+      const rawConsigne = document.getElementById('auth-role').value;
+      const eligible = isSecretConsigneEligible(rawConsigne);
+      if (!eligible) {
+        showToast('Consigne invalide ou non reconnue : éligibilité non confirmée.', 'error');
+        return;
+      }
+
       const account = {
         id: 'bp-' + Date.now(),
         fullName: document.getElementById('auth-fullname').value.trim(),
         contact: document.getElementById('auth-contact').value.trim(),
-        role: 'Animateurs/Fonctionnaires des Bureaux Permanents',
+        role: SECRET_CONSIGNE_KEY,
+        eligible: true,
         jurisdiction: document.getElementById('auth-jur').value.trim(),
         code: generateSecretCode(),
         createdAt: new Date().toISOString(),
@@ -2091,13 +2114,14 @@
       state.bpAccounts.unshift(account);
       saveToStorage();
 
+      document.getElementById('auth-eligibility-label').textContent = 'Éligible';
       document.getElementById('auth-secret-code').textContent = account.code;
       document.getElementById('auth-login-code').value = account.code;
       document.getElementById('auth-status-badge').textContent = 'En attente validation 24h (Adm Central)';
       document.getElementById('auth-status-badge').className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold';
       document.getElementById('auth-generated-box').classList.remove('hidden');
       renderAdmCentralPending();
-      showToast('Inscription enregistrée. Code secret généré — en attente de validation 24h par l’Adm Central.');
+      showToast('Inscription effectuée : Éligible. Code secret généré (validation 24h Adm Central).');
     });
 
     function renderAdmCentralPending() {
@@ -2110,8 +2134,8 @@
       list.innerHTML = state.bpAccounts.map(acc => `
         <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
           <div>
-            <div class="font-bold text-slate-900">${escapeHtml(acc.fullName)} — <span class="font-mono text-emeraldInst-800">${acc.code}</span></div>
-            <div class="text-[10px] text-slate-500">${escapeHtml(acc.role)} • ${escapeHtml(acc.jurisdiction)}</div>
+            <div class="font-bold text-slate-900">${escapeHtml(acc.fullName)} — <span class="font-mono text-emeraldInst-800">${acc.code}</span> <span class="text-[10px] text-emeraldInst-700 font-semibold">(Éligible)</span></div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(acc.jurisdiction)}</div>
           </div>
           ${acc.validated
             ? '<span class="px-2 py-0.5 rounded bg-emeraldInst-100 text-emeraldInst-900 font-bold">Validé</span>'
@@ -2146,7 +2170,7 @@
         return;
       }
       document.getElementById('auth-gate-modal').classList.add('hidden');
-      showToast(`Bienvenue ${acc.fullName} (${acc.role}).`);
+      showToast(`Bienvenue ${acc.fullName} (Éligible).`);
     }
 
     // =========================================================================
