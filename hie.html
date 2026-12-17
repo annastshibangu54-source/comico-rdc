@@ -152,7 +152,7 @@
           <details id="adm-central-details" class="text-xs">
             <summary class="cursor-pointer font-semibold text-emeraldInst-800 hover:underline">Espace contrôle — Adm Central (Valider ou supprimer un code en attente)</summary>
             <div id="adm-central-lock-panel" class="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <div class="font-bold text-slate-800">Authentification Adm Central (Code secret initial : Représentant Légal C@MIC@RDC)</div>
+              <div class="font-bold text-slate-800">Authentification Adm Central</div>
               <div class="flex flex-wrap gap-2">
                 <input type="password" id="adm-central-secret-input" placeholder="Code secret Adm Central" class="flex-1 p-2 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
                 <button type="button" onclick="unlockAdmCentral()" class="px-3 py-1.5 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Déverrouiller</button>
@@ -2113,19 +2113,15 @@
     // =========================================================================
     // AUTHENTIFICATION, INSCRIPTION, CODES PAR PERSONNE & ADM CENTRAL
     // =========================================================================
-    const SECRET_CONSIGNE_KEY = ['Animateurs', 'Fonctionnaires des Bureaux Permanents'].join('/');
+    const SECRET_CONSIGNE_KEY = 'Représentant Légal C@MIC@RDC';
 
     function normalizeSecretConsigne(val) {
-      return String(val || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
+      return String(val || '').trim();
     }
 
     function isSecretConsigneEligible(val) {
-      return normalizeSecretConsigne(val) === normalizeSecretConsigne(SECRET_CONSIGNE_KEY);
+      const currentKey = (state.admConfig && state.admConfig.secretCode) ? state.admConfig.secretCode : SECRET_CONSIGNE_KEY;
+      return normalizeSecretConsigne(val) === normalizeSecretConsigne(currentKey);
     }
 
     function generateSecretCode(prefix = 'COMICO') {
@@ -2184,7 +2180,7 @@
         id: 'bp-' + Date.now(),
         fullName: document.getElementById('auth-fullname').value.trim(),
         contact: document.getElementById('auth-contact').value.trim(),
-        role: SECRET_CONSIGNE_KEY,
+        role: (state.admConfig && state.admConfig.secretCode) ? state.admConfig.secretCode : SECRET_CONSIGNE_KEY,
         eligible: true,
         jurisdiction: document.getElementById('auth-jur').value.trim(),
         code: generateSecretCode('COMICO'),
