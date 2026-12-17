@@ -81,7 +81,73 @@
 <body class="min-h-screen flex flex-col antialiased selection:bg-emeraldInst-800 selection:text-white">
 
   <!-- Notification Toast (Remplace strictement alert() et confirm()) -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ÉCRAN D'INSCRIPTION & ACCÈS (Animateurs/Fonctionnaires des Bureaux Permanents — Validation 24h Adm Central) -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-emeraldInst-950/95 backdrop-blur-md z-[60] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border-2 border-goldInst-500 overflow-hidden my-auto">
+      <div class="bg-gradient-to-r from-emeraldInst-950 via-emeraldInst-900 to-emeraldInst-800 text-white px-6 py-4 flex items-center gap-4 border-b-2 border-goldInst-500">
+        <div class="w-12 h-12 rounded-xl bg-white/10 border border-goldInst-500 p-1 flex-shrink-0 overflow-hidden flex items-center justify-center">
+          <img src="img/logo1.jpg" alt="Logo COMICO RDC" class="w-full h-full object-contain rounded-lg" />
+        </div>
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold">Accès Sécurisé — COMICO RDC</h2>
+          <p class="text-[11px] text-goldInst-200">Enregistrement obligatoire en tant que chargé de <strong>« Animateurs/Fonctionnaires des Bureaux Permanents »</strong></p>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Formulaire d'inscription -->
+        <form id="bp-register-form" class="space-y-3 text-xs sm:text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nom & Post-nom *</label>
+              <input type="text" id="auth-fullname" required placeholder="Ex: Jean Kasongo" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Téléphone / Email *</label>
+              <input type="text" id="auth-contact" required placeholder="+243... ou email" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Fonction enregistrée (obligatoire)</label>
+              <input type="text" id="auth-role" value="Animateurs/Fonctionnaires des Bureaux Permanents" readonly class="w-full p-2.5 rounded-xl border border-emeraldInst-300 bg-emeraldInst-50 text-emeraldInst-900 font-semibold text-xs" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Juridiction / Bureau *</label>
+              <input type="text" id="auth-jur" required placeholder="Ex: National / Kinshasa" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-bold transition shadow">
+            S'inscrire & Générer le code d'accès secret
+          </button>
+        </form>
+
+        <!-- Résultat du code généré & statut 24h -->
+        <div id="auth-generated-box" class="hidden p-4 rounded-xl bg-amber-50 border border-goldInst-500 text-xs space-y-2">
+          <div class="font-bold text-emeraldInst-950">Inscription enregistrée ! Votre code d'accès secret a été généré :</div>
+          <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-goldInst-400">
+            <span id="auth-secret-code" class="font-mono font-extrabold text-base text-emeraldInst-900 tracking-widest">COMICO-XXXX</span>
+            <span id="auth-status-badge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">En attente validation 24h (Adm Central)</span>
+          </div>
+          <p class="text-[11px] text-slate-600">Ce code sera validé après <strong>24h</strong> suite au contrôle et à la vérification par l'<strong>Adm Central</strong>.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <input type="text" id="auth-login-code" placeholder="Saisir le code secret validé" class="flex-1 p-2 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+            <button type="button" onclick="attemptCodeLogin()" class="px-3 py-2 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Entrer dans l'app</button>
+          </div>
+        </div>
+
+        <!-- Contrôle Adm Central (simulation validation après 24h) -->
+        <div class="pt-3 border-t border-slate-200">
+          <details class="text-xs">
+            <summary class="cursor-pointer font-semibold text-emeraldInst-800 hover:underline">Espace contrôle — Adm Central (Valider un code en attente)</summary>
+            <div id="adm-central-pending-list" class="mt-2 space-y-2 max-h-36 overflow-y-auto"></div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Modale de confirmation personnalisée (Sans confirm()) -->
   <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
@@ -97,7 +163,7 @@
 
   <!-- Modale de détail complet d'un poste / organe -->
   <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border-2 border-goldInst-500">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border-2 border-goldInst-500">
       <div class="bg-emeraldInst-900 text-white px-6 py-4 rounded-t-xl flex items-center justify-between gap-4">
         <div>
           <span id="modal-level-badge" class="inline-block text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-goldInst-500 text-emeraldInst-950 mb-1">Niveau</span>
@@ -125,23 +191,10 @@
   <header class="bg-gradient-to-r from-emeraldInst-950 via-emeraldInst-900 to-emeraldInst-800 text-white border-b-4 border-goldInst-500 shadow-lg">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <!-- Emblème SVG officiel COMICO + Titres -->
+        <!-- Emblème officiel COMICO (img/logo1.jpg) + Titres -->
         <div class="flex items-center gap-4">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-goldInst-500 p-1.5 flex-shrink-0 flex items-center justify-center shadow-inner">
-            <!-- SVG Symbolique : Carte de la RDC avec Coran ouvert au centre (Art. 3) -->
-            <svg viewBox="0 0 100 100" class="w-full h-full" aria-label="Symbole officiel COMICO RDC">
-              <!-- Contour stylisé de la RD Congo -->
-              <path d="M22,38 L35,30 L42,18 L58,15 L74,22 L80,35 L76,54 L84,68 L72,82 L60,76 L52,85 L42,74 L38,60 L20,58 L12,52 Z" fill="#065f46" stroke="#d4af37" stroke-width="2.5"/>
-              <!-- Coran ouvert au centre -->
-              <path d="M32,44 Q41,40 50,45 Q59,40 68,44 L68,62 Q59,58 50,63 Q41,58 32,62 Z" fill="#ffffff" stroke="#d4af37" stroke-width="1.8"/>
-              <line x1="50" y1="45" x2="50" y2="63" stroke="#b48a1e" stroke-width="1.5"/>
-              <line x1="36" y1="49" x2="46" y2="49" stroke="#065f46" stroke-width="1.2"/>
-              <line x1="36" y1="53" x2="46" y2="53" stroke="#065f46" stroke-width="1.2"/>
-              <line x1="54" y1="49" x2="64" y2="49" stroke="#065f46" stroke-width="1.2"/>
-              <line x1="54" y1="53" x2="64" y2="53" stroke="#065f46" stroke-width="1.2"/>
-              <!-- Croissant et étoile dorés au sommet -->
-              <circle cx="50" cy="10" r="3" fill="#fbbf24"/>
-            </svg>
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-goldInst-500 p-1.5 flex-shrink-0 flex items-center justify-center shadow-inner overflow-hidden">
+            <img src="img/logo1.jpg" alt="Symbole officiel COMICO RDC" class="w-full h-full object-contain rounded-xl" />
           </div>
           <div>
             <div class="flex flex-wrap items-center gap-2 text-xs text-goldInst-200">
@@ -260,7 +313,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-emeraldInst-950">Architecture Hiérarchique Intégrale (Du Sommet National à la Mosquée)</h2>
-            <p class="text-xs text-slate-500">Cliquez sur n'importe quel organe, département ou poste pour consulter toutes ses attributions statutaires, règles de fonctionnement et nommer un titulaire.</p>
+            <p class="text-xs text-slate-500">Cliquez sur n'importe quel organe, département ou poste pour consulter toutes ses attributions statutaires, règles de fonctionnement, ouvrir sa Zone de Travaux et nommer un titulaire.</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="expandAllSections(true)" class="px-3 py-1.5 rounded-xl bg-emeraldInst-50 text-emeraldInst-800 border border-emeraldInst-200 text-xs font-semibold hover:bg-emeraldInst-100 transition">Tout déplier</button>
@@ -326,10 +379,13 @@
     <div id="tab-nominations" class="module-tab hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Formulaire d'Affectation & Vérificateur d'Éligibilité (5 colonnes) -->
-        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="border-b border-slate-100 pb-3">
-            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Nomination & Contrôle d'Éligibilité</h2>
-            <p class="text-xs text-slate-500">Vérification automatique selon les Articles 71, 72 et 80 du Règlement Intérieur.</p>
+        <div id="print-nom-form" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-3 flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Nomination & Contrôle d'Éligibilité</h2>
+              <p class="text-xs text-slate-500">Vérification automatique selon les Articles 71, 72 et 80 du Règlement Intérieur.</p>
+            </div>
+            <button type="button" onclick="printSection('print-nom-form', 'Nomination & Contrôle d\'Éligibilité')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 flex-shrink-0">Imprimer</button>
           </div>
 
           <form id="nomination-form" class="space-y-3 text-xs sm:text-sm">
@@ -433,13 +489,14 @@
         </div>
 
         <!-- Tableau des Titulaires Nommés & Suivi des Mandats (7 colonnes) -->
-        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+        <div id="print-nom-table" class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
             <div>
               <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Registre des Animateurs & Titulaires Affectés</h2>
               <p class="text-xs text-slate-500">Mandat légal : 5 ans renouvelable une seule fois (Art. 80), sauf Imams des Mosquées.</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="printSection('print-nom-table', 'Registre des Animateurs & Titulaires Affectés')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">Imprimer</button>
               <button onclick="exportDataJSON()" class="px-3 py-1.5 rounded-xl bg-goldInst-500 hover:bg-goldInst-600 text-emeraldInst-950 text-xs font-bold transition">Exporter JSON</button>
               <button onclick="resetAllStorage()" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">Réinitialiser Défaut</button>
             </div>
@@ -463,8 +520,11 @@
       </div>
 
       <!-- Référentiel complet des critères d'éligibilité (Art. 71 & 72) -->
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900 mb-3">Référentiel Statutaire d'Éligibilité & Incompatibilités (Articles 71 & 72)</h3>
+      <div id="print-nom-ref" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900">Référentiel Statutaire d'Éligibilité & Incompatibilités (Articles 71 & 72)</h3>
+          <button onclick="printSection('print-nom-ref', 'Référentiel Statutaire d\'Éligibilité & Incompatibilités')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="font-bold text-emeraldInst-800 mb-1.5">1. Conseil Supérieur de l'Islam</div>
@@ -522,13 +582,16 @@
     <!-- ===================================================================== -->
     <div id="tab-actes" class="module-tab hidden space-y-6">
       <!-- Hiérarchie des 10 Actes Administratifs (Art. 77 & 78) -->
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+      <div id="print-act-hier" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Hiérarchie Officielle des Actes Administratifs (Articles 77 & 78)</h2>
             <p class="text-xs text-slate-500">Principe de primauté (Art. 78) : <strong>Une décision prise par l'organe immédiatement supérieur prime sur celle de l'organe inférieur.</strong></p>
           </div>
-          <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-bold">Art. 57 : Aucune FATWA au niveau provincial</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-bold">Art. 57 : Aucune FATWA au niveau provincial</span>
+            <button onclick="printSection('print-act-hier', 'Hiérarchie Officielle des Actes Administratifs')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
@@ -578,8 +641,11 @@
       <!-- Générateur d'Actes Officiels & Suivi Disciplinaire -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Générateur d'Actes (6 colonnes) -->
-        <div class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <h3 class="text-base font-bold text-emeraldInst-900 border-b border-slate-100 pb-2">Générateur & Registre d'Actes Administratifs</h3>
+        <div id="print-act-gen" class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <h3 class="text-base font-bold text-emeraldInst-900">Générateur & Registre d'Actes Administratifs</h3>
+            <button type="button" onclick="printSection('print-act-gen', 'Générateur & Registre d\'Actes Administratifs')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+          </div>
           <form id="act-form" class="space-y-3 text-xs sm:text-sm">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Organe Émetteur *</label>
@@ -621,8 +687,11 @@
         <!-- Régime Disciplinaire (Art. 43, 44, 61, 79, 82) & Calendrier Statutaire (6 colonnes) -->
         <div class="lg:col-span-6 space-y-6">
           <!-- Suivi Disciplinaire -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <h3 class="text-base font-bold text-red-900 border-b border-slate-100 pb-2">Régime Disciplinaire & Suspensions (Articles 43, 44, 61, 79, 82)</h3>
+          <div id="print-act-disc" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h3 class="text-base font-bold text-red-900">Régime Disciplinaire & Suspensions (Articles 43, 44, 61, 79, 82)</h3>
+              <button type="button" onclick="printSection('print-act-disc', 'Régime Disciplinaire & Suspensions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+            </div>
             <form id="discipline-form" class="space-y-3 text-xs sm:text-sm">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -663,8 +732,11 @@
           </div>
 
           <!-- Calendrier Statutaire des Sessions & Réunions -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900 mb-3">Calendrier Statutaire Obligatoire des Réunions & Sessions</h3>
+          <div id="print-act-cal" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900">Calendrier Statutaire Obligatoire des Réunions & Sessions</h3>
+              <button type="button" onclick="printSection('print-act-cal', 'Calendrier Statutaire Obligatoire des Réunions & Sessions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+            </div>
             <div class="space-y-2 text-xs text-slate-700">
               <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2">
                 <span class="font-bold text-emeraldInst-900">Conseil Supérieur de l'Islam (Art. 22-23)</span>
@@ -702,10 +774,13 @@
     <div id="tab-registres" class="module-tab hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Calculateur de Cotisations & Droits d'Intégration (Article 15) -->
-        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="border-b border-slate-100 pb-2">
-            <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Barème & Calculateur de Cotisations (Article 15)</h2>
-            <p class="text-xs text-slate-500">Conversion officielle des Francs Fiscaux (FF) en Francs Congolais (FC).</p>
+        <div id="print-reg-dues" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="border-b border-slate-100 pb-2 flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Barème & Calculateur de Cotisations (Article 15)</h2>
+              <p class="text-xs text-slate-500">Conversion officielle des Francs Fiscaux (FF) en Francs Congolais (FC).</p>
+            </div>
+            <button type="button" onclick="printSection('print-reg-dues', 'Barème & Calculateur de Cotisations')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 flex-shrink-0">Imprimer</button>
           </div>
 
           <div class="bg-amber-50 p-3 rounded-xl border border-goldInst-400 flex items-center justify-between gap-3">
@@ -762,12 +837,13 @@
         </div>
 
         <!-- Registres Obligatoires de la Mosquée (Articles 12, 13, 14, 16, 70.2) -->
-        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div id="print-reg-mosq" class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div>
               <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Registres Obligatoires & Recensement de la Mosquée (Art. 12–16 & 70)</h2>
               <p class="text-xs text-slate-500">Tenus par le Comité de Mosquée / Imam Adjoint. Statistiques trimestrielles & recensement annuel (1er oct. – 31 déc.).</p>
             </div>
+            <button type="button" onclick="printSection('print-reg-mosq', 'Registres Obligatoires & Recensement de la Mosquée')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
           </div>
 
           <form id="register-form" class="space-y-3 text-xs sm:text-sm">
@@ -851,13 +927,16 @@
       </div>
 
       <!-- Gestion des Associations Islamiques Intégrées & 21 Clauses de Convention (Articles 6 à 11, 18 & 19) -->
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div id="print-reg-assoc" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Associations Islamiques Intégrées & Convention d'Affiliation (Articles 6 à 11 & 18–19)</h2>
             <p class="text-xs text-slate-500">Voix consultative et contribution au développement. Entrée en vigueur après approbation hiérarchique et <strong>avis favorable de l'Imamat National</strong>.</p>
           </div>
-          <span class="px-3 py-1 rounded-full bg-emeraldInst-50 text-emeraldInst-900 border border-emeraldInst-200 text-xs font-semibold">Art. 11 & 18 : Exclusivité du culte et des mosquées à la COMICO</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 rounded-full bg-emeraldInst-50 text-emeraldInst-900 border border-emeraldInst-200 text-xs font-semibold">Art. 11 & 18 : Exclusivité du culte et des mosquées à la COMICO</span>
+            <button type="button" onclick="printSection('print-reg-assoc', 'Associations Islamiques Intégrées & Convention d\'Affiliation')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1952,7 +2031,9 @@
       ACTS: 'comico_rdc_acts_v1',
       DISCIPLINE: 'comico_rdc_discipline_v1',
       REGISTERS: 'comico_rdc_registers_v1',
-      ASSOCIATIONS: 'comico_rdc_associations_v1'
+      ASSOCIATIONS: 'comico_rdc_associations_v1',
+      WORKZONES: 'comico_rdc_workzones_v1',
+      BP_ACCOUNTS: 'comico_rdc_bp_accounts_v1'
     };
 
     // État applicatif initialisé avec des exemples institutionnels réalistes
@@ -1962,7 +2043,9 @@
       acts: [],
       discipline: [],
       registers: [],
-      associations: []
+      associations: [],
+      workzones: {},
+      bpAccounts: []
     };
 
     // Aplatir tous les postes pour accès rapide
@@ -1984,10 +2067,120 @@
     });
 
     // =========================================================================
+    // AUTHENTIFICATION & INSCRIPTION (ANIMATEURS/FONCTIONNAIRES DES BP - 24H)
+    // =========================================================================
+    function generateSecretCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'COMICO-';
+      for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+      return code;
+    }
+
+    document.getElementById('bp-register-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const account = {
+        id: 'bp-' + Date.now(),
+        fullName: document.getElementById('auth-fullname').value.trim(),
+        contact: document.getElementById('auth-contact').value.trim(),
+        role: 'Animateurs/Fonctionnaires des Bureaux Permanents',
+        jurisdiction: document.getElementById('auth-jur').value.trim(),
+        code: generateSecretCode(),
+        createdAt: new Date().toISOString(),
+        validated: false
+      };
+      state.bpAccounts.unshift(account);
+      saveToStorage();
+
+      document.getElementById('auth-secret-code').textContent = account.code;
+      document.getElementById('auth-login-code').value = account.code;
+      document.getElementById('auth-status-badge').textContent = 'En attente validation 24h (Adm Central)';
+      document.getElementById('auth-status-badge').className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold';
+      document.getElementById('auth-generated-box').classList.remove('hidden');
+      renderAdmCentralPending();
+      showToast('Inscription enregistrée. Code secret généré — en attente de validation 24h par l’Adm Central.');
+    });
+
+    function renderAdmCentralPending() {
+      const list = document.getElementById('adm-central-pending-list');
+      if (!list) return;
+      if (state.bpAccounts.length === 0) {
+        list.innerHTML = '<div class="text-slate-500">Aucune demande d’inscription en attente.</div>';
+        return;
+      }
+      list.innerHTML = state.bpAccounts.map(acc => `
+        <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-900">${escapeHtml(acc.fullName)} — <span class="font-mono text-emeraldInst-800">${acc.code}</span></div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(acc.role)} • ${escapeHtml(acc.jurisdiction)}</div>
+          </div>
+          ${acc.validated
+            ? '<span class="px-2 py-0.5 rounded bg-emeraldInst-100 text-emeraldInst-900 font-bold">Validé</span>'
+            : `<button type="button" onclick="validateBpAccount('${acc.id}')" class="px-2.5 py-1 rounded bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Valider (24h)</button>`
+          }
+        </div>
+      `).join('');
+    }
+
+    function validateBpAccount(id) {
+      const acc = state.bpAccounts.find(a => a.id === id);
+      if (!acc) return;
+      acc.validated = true;
+      saveToStorage();
+      renderAdmCentralPending();
+      if (document.getElementById('auth-secret-code').textContent === acc.code) {
+        document.getElementById('auth-status-badge').textContent = 'Validé par Adm Central';
+        document.getElementById('auth-status-badge').className = 'px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 font-semibold';
+      }
+      showToast(`Code ${acc.code} validé par l’Adm Central.`);
+    }
+
+    function attemptCodeLogin() {
+      const inputCode = document.getElementById('auth-login-code').value.trim().toUpperCase();
+      const acc = state.bpAccounts.find(a => a.code === inputCode);
+      if (!acc) {
+        showToast('Code d’accès secret introuvable.', 'error');
+        return;
+      }
+      if (!acc.validated) {
+        showToast('Accès refusé : votre code est en attente de validation (24h) par l’Adm Central.', 'error');
+        return;
+      }
+      document.getElementById('auth-gate-modal').classList.add('hidden');
+      showToast(`Bienvenue ${acc.fullName} (${acc.role}).`);
+    }
+
+    // =========================================================================
+    // FONCTION D'IMPRESSION CIBLÉE PAR SECTION
+    // =========================================================================
+    function printSection(elementId, title) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const win = window.open('', '_blank', 'width=900,height=700');
+      win.document.write(`
+        <!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
+        <style>
+          body { font-family: Inter, Arial, sans-serif; padding: 20px; color: #1e293b; font-size: 12px; }
+          h1 { color: #064e3b; border-bottom: 2px solid #d4af37; padding-bottom: 6px; font-size: 16px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
+          th { background: #f1f5f9; }
+          button, input[type="submit"] { display: none !important; }
+        </style></head><body>
+        <h1>COMICO RDC — ${escapeHtml(title)}</h1>
+        ${el.innerHTML}
+        </body></html>
+      `);
+      win.document.close();
+      win.focus();
+      win.print();
+    }
+
+    // =========================================================================
     // INITIALISATION & PERSISTANCE LOCALSTORAGE
     // =========================================================================
     function initApp() {
       loadFromStorage();
+      renderAdmCentralPending();
       populateRoleSelect();
       renderOrganigramme();
       renderNominationsTable();
@@ -2130,7 +2323,9 @@
             compliant: true,
             status: 'Convention signée (21 clauses) & Avis favorable de l’Imamat National obtenu (Art. 8 & 9).'
           }
-        ]
+        ],
+        workzones: {},
+        bpAccounts: []
       };
     }
 
@@ -2142,6 +2337,8 @@
         state.discipline = JSON.parse(localStorage.getItem(STORAGE_KEYS.DISCIPLINE)) || defaults.discipline;
         state.registers = JSON.parse(localStorage.getItem(STORAGE_KEYS.REGISTERS)) || defaults.registers;
         state.associations = JSON.parse(localStorage.getItem(STORAGE_KEYS.ASSOCIATIONS)) || defaults.associations;
+        state.workzones = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORKZONES)) || defaults.workzones;
+        state.bpAccounts = JSON.parse(localStorage.getItem(STORAGE_KEYS.BP_ACCOUNTS)) || defaults.bpAccounts;
       } catch (e) {
         state = { ...state, ...defaults };
       }
@@ -2154,6 +2351,8 @@
         localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
         localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
         localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+        localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
+        localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
       } catch (e) {
         showToast('Erreur de sauvegarde locale dans le navigateur.', 'error');
       }
@@ -2265,22 +2464,23 @@
               : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">Poste vacant / À pourvoir</span>`;
 
             const previewAttrs = role.attributions.slice(0, 2).map(a => `<li class="line-clamp-1">• ${escapeHtml(a)}</li>`).join('');
+            const wzCount = (state.workzones[role.id] || []).length;
 
             rolesCardsHtml += `
               <div onclick="openRoleModal('${role.id}')" class="card-hover cursor-pointer bg-offWhite hover:bg-emeraldInst-50/50 border border-slate-200 hover:border-emeraldInst-600 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
                 <div>
                   <div class="flex items-start justify-between gap-2">
                     <h4 class="font-bold text-xs sm:text-sm text-emeraldInst-950 leading-snug">${escapeHtml(role.title)}</h4>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-emeraldInst-800 flex-shrink-0">Détails</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-emeraldInst-800 flex-shrink-0">Détails & Travaux</span>
                   </div>
-                  <div class="mt-1.5">${assignedBadge}</div>
+                  <div class="mt-1.5 flex flex-wrap gap-1">${assignedBadge} ${wzCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-goldInst-100 text-goldInst-700">${wzCount} doc(s)</span>` : ''}</div>
                   <ul class="mt-2 space-y-1 text-[11px] text-slate-600">
                     ${previewAttrs}
                   </ul>
                 </div>
                 <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
                   <span>${role.attributions.length} attribution(s)</span>
-                  <span class="text-emeraldInst-700 font-semibold">Voir fiche complète →</span>
+                  <span class="text-emeraldInst-700 font-semibold">Ouvrir Zone de Travaux →</span>
                 </div>
               </div>
             `;
@@ -2334,7 +2534,7 @@
       });
     }
 
-    // Ouverture de la modale détaillée d'un poste
+    // Ouverture de la modale détaillée d'un poste + ZONE DE TRAVAUX (Correspondance, Archive, Zone de Texte)
     function openRoleModal(roleId) {
       const role = ALL_ROLES.find(r => r.id === roleId);
       if (!role) return;
@@ -2357,6 +2557,7 @@
         : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">Aucun titulaire actuellement enregistré pour ce poste dans le système.</div>`;
 
       const eligSummary = getEligibilityDescription(role.eligibilityType);
+      const transferOptions = ALL_ROLES.filter(r => r.id !== role.id).map(r => `<option value="${r.id}">${escapeHtml(r.title)} (${escapeHtml(r.organName)})</option>`).join('');
 
       document.getElementById('modal-body').innerHTML = `
         <div>
@@ -2379,7 +2580,54 @@
             <p class="text-xs text-slate-700">${escapeHtml(role.mandateRule)}</p>
           </div>
         </div>
+
+        <!-- ZONE DE TRAVAUX (Correspondance, Archive, Zone de Texte & 6 Boutons) -->
+        <div id="workzone-print-area" class="p-4 rounded-2xl bg-emeraldInst-50/70 border-2 border-emeraldInst-600 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emeraldInst-200 pb-2">
+            <div>
+              <h4 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emeraldInst-950">Zone de Travaux — ${escapeHtml(role.title)}</h4>
+              <p class="text-[11px] text-slate-600">Correspondance, Archive, Réception & Réponse aux messages, appels et orientations.</p>
+            </div>
+          </div>
+
+          <input type="hidden" id="wz-edit-id" value="" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Section de travail</label>
+              <select id="wz-type" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                <option value="Correspondance">Correspondance</option>
+                <option value="Archive">Archive</option>
+                <option value="Message / Appel / Orientation">Message / Appel / Orientation</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Transférer vers un autre département / organe</label>
+              <select id="wz-transfer-target" class="w-full p-2 rounded-xl border border-slate-300 bg-white">
+                <option value="">-- Choisir la destination --</option>
+                ${transferOptions}
+              </select>
+            </div>
+          </div>
+
+          <div class="text-xs">
+            <label class="block font-bold text-slate-700 mb-1">Zone de Texte (Recevoir un message / appel, répondre et orienter)</label>
+            <textarea id="wz-text" rows="3" placeholder="Saisissez la correspondance, l'archive, le message/appel reçu ou la réponse/orientation..." class="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none"></textarea>
+          </div>
+
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button type="button" onclick="saveWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Enregistrer</button>
+            <button type="button" onclick="modifyWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-emeraldInst-950 font-semibold">Modifier</button>
+            <button type="button" onclick="deleteSelectedWorkzone('${role.id}')" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold">Supprimer</button>
+            <button type="button" onclick="printSection('workzone-print-area', 'Zone de Travaux — ${escapeHtml(role.title).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold">Imprimer</button>
+            <button type="button" onclick="transferWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Transférer</button>
+            <button type="button" onclick="closeDetailModal()" class="px-3 py-1.5 rounded-lg border border-slate-400 bg-white hover:bg-slate-100 text-slate-800 font-semibold">Fermer</button>
+          </div>
+
+          <div id="wz-entries-list" class="space-y-2 pt-2 border-t border-emeraldInst-200 max-h-48 overflow-y-auto text-xs"></div>
+        </div>
       `;
+
+      renderWorkzoneEntries(role.id);
 
       document.getElementById('modal-assign-btn').onclick = () => {
         closeDetailModal();
@@ -2392,6 +2640,119 @@
       const modal = document.getElementById('detail-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
+
+    function renderWorkzoneEntries(roleId) {
+      const container = document.getElementById('wz-entries-list');
+      if (!container) return;
+      const entries = state.workzones[roleId] || [];
+      if (entries.length === 0) {
+        container.innerHTML = '<div class="text-slate-500 italic">Aucun élément enregistré dans la Zone de Travaux de ce département.</div>';
+        return;
+      }
+      container.innerHTML = entries.map(e => `
+        <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emeraldInst-900">[${escapeHtml(e.type)}]</span>
+            <span class="text-[10px] text-slate-400">${escapeHtml(e.date)}</span>
+          </div>
+          <p class="text-slate-700 whitespace-pre-wrap">${escapeHtml(e.text)}</p>
+          <div class="flex gap-2 pt-1 text-[11px]">
+            <button type="button" onclick="loadWorkzoneToForm('${roleId}', '${e.id}')" class="text-amber-700 font-semibold hover:underline">Sélectionner (Modifier / Suppr. / Transférer)</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveWorkzoneEntry(roleId) {
+      const text = document.getElementById('wz-text').value.trim();
+      const type = document.getElementById('wz-type').value;
+      const editId = document.getElementById('wz-edit-id').value;
+      if (!text) {
+        showToast('Veuillez saisir un texte avant d’enregistrer.', 'error');
+        return;
+      }
+      if (!state.workzones[roleId]) state.workzones[roleId] = [];
+      if (editId) {
+        const idx = state.workzones[roleId].findIndex(i => i.id === editId);
+        if (idx !== -1) {
+          state.workzones[roleId][idx].type = type;
+          state.workzones[roleId][idx].text = text;
+          state.workzones[roleId][idx].date = new Date().toLocaleString('fr-FR');
+        }
+        showToast('Entrée de la Zone de Travaux modifiée.');
+      } else {
+        state.workzones[roleId].unshift({
+          id: 'wz-' + Date.now(),
+          type,
+          text,
+          date: new Date().toLocaleString('fr-FR')
+        });
+        showToast('Enregistré dans la Zone de Travaux.');
+      }
+      document.getElementById('wz-edit-id').value = '';
+      document.getElementById('wz-text').value = '';
+      saveToStorage();
+      renderWorkzoneEntries(roleId);
+      renderOrganigramme();
+    }
+
+    function loadWorkzoneToForm(roleId, entryId) {
+      const item = (state.workzones[roleId] || []).find(i => i.id === entryId);
+      if (!item) return;
+      document.getElementById('wz-edit-id').value = item.id;
+      document.getElementById('wz-type').value = item.type;
+      document.getElementById('wz-text').value = item.text;
+      showToast('Élément chargé. Utilisez Modifier, Supprimer ou Transférer.');
+    }
+
+    function modifyWorkzoneEntry(roleId) {
+      const editId = document.getElementById('wz-edit-id').value;
+      if (!editId) {
+        showToast('Sélectionnez d’abord un élément dans la liste ci-dessous pour le modifier.', 'error');
+        return;
+      }
+      saveWorkzoneEntry(roleId);
+    }
+
+    function deleteSelectedWorkzone(roleId) {
+      const editId = document.getElementById('wz-edit-id').value;
+      if (!editId) {
+        showToast('Sélectionnez d’abord un élément dans la liste pour le supprimer.', 'error');
+        return;
+      }
+      state.workzones[roleId] = (state.workzones[roleId] || []).filter(i => i.id !== editId);
+      document.getElementById('wz-edit-id').value = '';
+      document.getElementById('wz-text').value = '';
+      saveToStorage();
+      renderWorkzoneEntries(roleId);
+      renderOrganigramme();
+      showToast('Élément supprimé de la Zone de Travaux.');
+    }
+
+    function transferWorkzoneEntry(roleId) {
+      const targetRoleId = document.getElementById('wz-transfer-target').value;
+      const text = document.getElementById('wz-text').value.trim();
+      const type = document.getElementById('wz-type').value;
+      if (!targetRoleId) {
+        showToast('Veuillez sélectionner un département de destination.', 'error');
+        return;
+      }
+      if (!text) {
+        showToast('Veuillez saisir ou sélectionner un message à transférer.', 'error');
+        return;
+      }
+      const srcRole = ALL_ROLES.find(r => r.id === roleId);
+      if (!state.workzones[targetRoleId]) state.workzones[targetRoleId] = [];
+      state.workzones[targetRoleId].unshift({
+        id: 'wz-' + Date.now(),
+        type,
+        text: `[Transféré depuis : ${srcRole ? srcRole.title : roleId}]\n${text}`,
+        date: new Date().toLocaleString('fr-FR')
+      });
+      saveToStorage();
+      renderOrganigramme();
+      showToast('Élément transféré avec succès vers le département sélectionné.');
     }
 
     function closeDetailModal() {
@@ -2956,4 +3317,3 @@
   </script>
 </body>
 </html>
-```
