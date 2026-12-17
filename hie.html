@@ -2465,22 +2465,28 @@
     }
 
     // =========================================================================
-    // INITIALISATION & PERSISTANCE LOCALSTORAGE
+    // INITIALISATION & PERSISTANCE LOCALSTORAGE + SYNCHRONISATION FIREBASE
     // =========================================================================
-    function initApp() {
-      loadFromStorage();
+    let isApplyingRemoteSync = false;
+
+    function refreshAllUIViews() {
       syncAllPersonCodesWithNominations();
-      saveToStorage();
       renderAdmCentralPending();
-      populateRoleSelect();
       renderOrganigramme();
       renderNominationsTable();
       renderActsList();
       renderDisciplineList();
       renderRegistersTable();
       renderAssociationsList();
-      calculateDues();
       updateKPIs();
+      evaluateEligibilityLive();
+    }
+
+    function initApp() {
+      loadFromStorage();
+      refreshAllUIViews();
+      saveToStorage();
+      populateRoleSelect();
 
       // Écouteurs temps réel sur le formulaire d'éligibilité
       const eligInputs = ['nom-role-id', 'nom-age', 'nom-islam-years', 'nom-diploma', 'nom-married', 'nom-probity', 'nom-kinshasa', 'nom-dues', 'nom-security-role'];
@@ -2659,6 +2665,9 @@
         showToast('Erreur de sauvegarde locale dans le navigateur.', 'error');
       }
       updateKPIs();
+      if (!isApplyingRemoteSync && typeof window.__pushStateToFirebase === 'function') {
+        window.__pushStateToFirebase();
+      }
     }
 
     function updateKPIs() {
@@ -3678,6 +3687,130 @@
     window.onload = function() {
       initApp();
     };
+  </script>
+
+  <!-- SYNCHRONISATION FIREBASE FIRESTORE EN TEMPS RÉEL ENTRE TÉLÉPHONES -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+      authDomain: "comico-rdc-cce29.firebaseapp.com",
+      projectId: "comico-rdc-cce29",
+      storageBucket: "comico-rdc-cce29.firebasestorage.app",
+      messagingSenderId: "59405008311",
+      appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const syncDocRef = doc(db, "comico_rdc_state", "shared_app_state");
+
+    let isAuthReady = false;
+    let unsubscribeSnapshot = null;
+
+    function buildSyncPayload() {
+      return {
+        nominations: state.nominations || [],
+        acts: state.acts || [],
+        discipline: state.discipline || [],
+        registers: state.registers || [],
+        associations: state.associations || [],
+        workzones: state.workzones || {},
+        bpAccounts: state.bpAccounts || [],
+        personCodes: state.personCodes || [],
+        admConfig: state.admConfig || {
+          secretCode: 'Représentant Légal C@MIC@RDC',
+          mandateYears: 5,
+          mandateNumber: 1,
+          updatedAt: new Date().toISOString().split('T')[0]
+        },
+        updatedAt: Date.now()
+      };
+    }
+
+    window.__pushStateToFirebase = async function() {
+      if (!isAuthReady || !auth.currentUser) return;
+      try {
+        await setDoc(syncDocRef, buildSyncPayload(), { merge: true });
+      } catch (err) {
+        console.error("Erreur synchronisation Firebase:", err);
+      }
+    };
+
+    function startRealtimeListener() {
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      unsubscribeSnapshot = onSnapshot(syncDocRef, (snap) => {
+        if (!snap.exists()) {
+          window.__pushStateToFirebase();
+          return;
+        }
+        const remote = snap.data();
+        if (!remote) return;
+
+        isApplyingRemoteSync = true;
+        try {
+          if (Array.isArray(remote.nominations)) {
+            state.nominations = remote.nominations;
+            localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+          }
+          if (Array.isArray(remote.acts)) {
+            state.acts = remote.acts;
+            localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+          }
+          if (Array.isArray(remote.discipline)) {
+            state.discipline = remote.discipline;
+            localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
+          }
+          if (Array.isArray(remote.registers)) {
+            state.registers = remote.registers;
+            localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
+          }
+          if (Array.isArray(remote.associations)) {
+            state.associations = remote.associations;
+            localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+          }
+          if (remote.workzones && typeof remote.workzones === 'object') {
+            state.workzones = remote.workzones;
+            localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
+          }
+          if (Array.isArray(remote.bpAccounts)) {
+            state.bpAccounts = remote.bpAccounts;
+            localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
+          }
+          if (Array.isArray(remote.personCodes)) {
+            state.personCodes = remote.personCodes;
+            localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
+          }
+          if (remote.admConfig && typeof remote.admConfig === 'object') {
+            state.admConfig = remote.admConfig;
+            localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
+          }
+
+          if (typeof refreshAllUIViews === 'function') {
+            refreshAllUIViews();
+          }
+        } finally {
+          isApplyingRemoteSync = false;
+        }
+      }, (err) => {
+        console.error("Erreur écoute temps réel Firestore:", err);
+      });
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        isAuthReady = true;
+        startRealtimeListener();
+      }
+    });
+
+    signInAnonymously(auth).catch((err) => {
+      console.error("Erreur connexion anonyme Firebase Auth:", err);
+    });
   </script>
 </body>
 </html>
