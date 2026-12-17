@@ -124,6 +124,15 @@
           </button>
         </form>
 
+        <!-- Connexion directe par code secret validé -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+          <div class="font-bold text-emeraldInst-950">Déjà validé ? Accès direct par code secret :</div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="auth-direct-login-code" placeholder="Saisir votre code secret (ex: COMICO-XXXXXX)" class="flex-1 p-2 rounded-lg border border-slate-300 bg-white text-xs font-mono uppercase" />
+            <button type="button" onclick="attemptDirectCodeLogin()" class="px-3.5 py-2 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Se connecter</button>
+          </div>
+        </div>
+
         <!-- Résultat du code généré & statut 24h -->
         <div id="auth-generated-box" class="hidden p-4 rounded-xl bg-amber-50 border border-goldInst-500 text-xs space-y-2">
           <div class="font-bold text-emeraldInst-950">Inscription enregistrée — Statut : <span id="auth-eligibility-label" class="text-emeraldInst-800">Éligible</span> ! Votre code d'accès secret a été généré :</div>
@@ -138,11 +147,35 @@
           </div>
         </div>
 
-        <!-- Contrôle Adm Central (simulation validation après 24h) -->
+        <!-- Contrôle Adm Central (protégé par code secret initial modifiable après chaque mandat de 5 ans) -->
         <div class="pt-3 border-t border-slate-200">
-          <details class="text-xs">
-            <summary class="cursor-pointer font-semibold text-emeraldInst-800 hover:underline">Espace contrôle — Adm Central (Valider un code en attente)</summary>
-            <div id="adm-central-pending-list" class="mt-2 space-y-2 max-h-36 overflow-y-auto"></div>
+          <details id="adm-central-details" class="text-xs">
+            <summary class="cursor-pointer font-semibold text-emeraldInst-800 hover:underline">Espace contrôle — Adm Central (Valider ou supprimer un code en attente)</summary>
+            <div id="adm-central-lock-panel" class="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="font-bold text-slate-800">Authentification Adm Central (Code secret initial : Représentant Légal C@MIC@RDC)</div>
+              <div class="flex flex-wrap gap-2">
+                <input type="password" id="adm-central-secret-input" placeholder="Code secret Adm Central" class="flex-1 p-2 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                <button type="button" onclick="unlockAdmCentral()" class="px-3 py-1.5 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Déverrouiller</button>
+              </div>
+            </div>
+            <div id="adm-central-unlocked-panel" class="hidden mt-2 space-y-3">
+              <div class="p-2.5 rounded-xl bg-emeraldInst-50 border border-emeraldInst-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-emeraldInst-950">Code secret Adm Central actif :</span>
+                  <span id="adm-current-secret-display" class="font-mono font-bold text-emeraldInst-800"></span>
+                  <span id="adm-mandate-info" class="block text-[10px] text-slate-600"></span>
+                </div>
+                <button type="button" onclick="lockAdmCentral()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold">Verrouiller</button>
+              </div>
+              <div class="p-2.5 rounded-xl bg-amber-50/70 border border-goldInst-400/60 space-y-1.5">
+                <div class="font-bold text-emeraldInst-950">Modification du code secret (après chaque mandat de 5 ans) :</div>
+                <div class="flex flex-wrap gap-2">
+                  <input type="text" id="adm-new-secret-input" placeholder="Nouveau code secret (fin du mandat de 5 ans)" class="flex-1 p-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                  <button type="button" onclick="updateAdmCentralSecretAfterMandate()" class="px-3 py-1.5 rounded-lg bg-goldInst-500 hover:bg-goldInst-600 text-emeraldInst-950 font-bold">Mettre à jour (Mandat 5 ans)</button>
+                </div>
+              </div>
+              <div id="adm-central-pending-list" class="space-y-2 max-h-36 overflow-y-auto"></div>
+            </div>
           </details>
         </div>
       </div>
@@ -735,7 +768,7 @@
           <div id="print-act-cal" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             <div class="flex items-center justify-between gap-2 mb-3">
               <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900">Calendrier Statutaire Obligatoire des Réunions & Sessions</h3>
-              <button type="button" onclick="printSection('print-act-cal', 'Calendrier Statutaire Obligatoire des Réunions & Sessions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
+              <button onclick="printSection('print-act-cal', 'Calendrier Statutaire Obligatoire des Réunions & Sessions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
             </div>
             <div class="space-y-2 text-xs text-slate-700">
               <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2">
@@ -2033,7 +2066,9 @@
       REGISTERS: 'comico_rdc_registers_v1',
       ASSOCIATIONS: 'comico_rdc_associations_v1',
       WORKZONES: 'comico_rdc_workzones_v1',
-      BP_ACCOUNTS: 'comico_rdc_bp_accounts_v1'
+      BP_ACCOUNTS: 'comico_rdc_bp_accounts_v1',
+      ADM_CONFIG: 'comico_rdc_adm_central_v1',
+      PERSON_CODES: 'comico_rdc_person_codes_v1'
     };
 
     // État applicatif initialisé avec des exemples institutionnels réalistes
@@ -2045,7 +2080,16 @@
       registers: [],
       associations: [],
       workzones: {},
-      bpAccounts: []
+      bpAccounts: [],
+      personCodes: [],
+      admConfig: {
+        secretCode: 'Représentant Légal C@MIC@RDC',
+        mandateYears: 5,
+        mandateNumber: 1,
+        updatedAt: new Date().toISOString().split('T')[0]
+      },
+      admUnlocked: false,
+      activeSession: null
     };
 
     // Aplatir tous les postes pour accès rapide
@@ -2067,7 +2111,7 @@
     });
 
     // =========================================================================
-    // AUTHENTIFICATION & INSCRIPTION (CONSIGNE SECRÈTE - 24H)
+    // AUTHENTIFICATION, INSCRIPTION, CODES PAR PERSONNE & ADM CENTRAL
     // =========================================================================
     const SECRET_CONSIGNE_KEY = ['Animateurs', 'Fonctionnaires des Bureaux Permanents'].join('/');
 
@@ -2084,11 +2128,47 @@
       return normalizeSecretConsigne(val) === normalizeSecretConsigne(SECRET_CONSIGNE_KEY);
     }
 
-    function generateSecretCode() {
+    function generateSecretCode(prefix = 'COMICO') {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = 'COMICO-';
+      let code = `${prefix}-`;
       for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
       return code;
+    }
+
+    function ensurePersonCodeForNomination(nom) {
+      let existing = state.personCodes.find(p => p.nominationId === nom.id);
+      const role = ALL_ROLES.find(r => r.id === nom.roleId) || {};
+      if (!existing) {
+        existing = {
+          id: 'pcode-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          nominationId: nom.id,
+          fullName: nom.fullName,
+          roleId: nom.roleId,
+          roleTitle: role.title || nom.roleId,
+          organId: role.organId || '',
+          organName: role.organName || '',
+          sectionCode: role.sectionCode || '',
+          jurisdiction: nom.jurisdiction,
+          code: generateSecretCode('ACC'),
+          validated: true,
+          suppressed: false,
+          createdAt: new Date().toISOString().split('T')[0]
+        };
+        state.personCodes.unshift(existing);
+      } else {
+        existing.fullName = nom.fullName;
+        existing.roleId = nom.roleId;
+        existing.roleTitle = role.title || nom.roleId;
+        existing.organId = role.organId || '';
+        existing.organName = role.organName || '';
+        existing.sectionCode = role.sectionCode || '';
+        existing.jurisdiction = nom.jurisdiction;
+      }
+      return existing;
+    }
+
+    function syncAllPersonCodesWithNominations() {
+      state.nominations.forEach(n => ensurePersonCodeForNomination(n));
     }
 
     document.getElementById('bp-register-form').addEventListener('submit', function(e) {
@@ -2107,9 +2187,10 @@
         role: SECRET_CONSIGNE_KEY,
         eligible: true,
         jurisdiction: document.getElementById('auth-jur').value.trim(),
-        code: generateSecretCode(),
+        code: generateSecretCode('COMICO'),
         createdAt: new Date().toISOString(),
-        validated: false
+        validated: false,
+        suppressed: false
       };
       state.bpAccounts.unshift(account);
       saveToStorage();
@@ -2127,28 +2208,71 @@
     function renderAdmCentralPending() {
       const list = document.getElementById('adm-central-pending-list');
       if (!list) return;
-      if (state.bpAccounts.length === 0) {
-        list.innerHTML = '<div class="text-slate-500">Aucune demande d’inscription en attente.</div>';
+      if (!state.admUnlocked) {
+        list.innerHTML = '';
         return;
       }
-      list.innerHTML = state.bpAccounts.map(acc => `
-        <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-slate-900">${escapeHtml(acc.fullName)} — <span class="font-mono text-emeraldInst-800">${acc.code}</span> <span class="text-[10px] text-emeraldInst-700 font-semibold">(Éligible)</span></div>
-            <div class="text-[10px] text-slate-500">${escapeHtml(acc.jurisdiction)}</div>
-          </div>
-          ${acc.validated
-            ? '<span class="px-2 py-0.5 rounded bg-emeraldInst-100 text-emeraldInst-900 font-bold">Validé</span>'
-            : `<button type="button" onclick="validateBpAccount('${acc.id}')" class="px-2.5 py-1 rounded bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Valider (24h)</button>`
-          }
-        </div>
-      `).join('');
+
+      let html = '';
+
+      if (state.bpAccounts.length > 0) {
+        html += '<div class="text-[11px] font-bold text-emeraldInst-900">Comptes d’accès & Bureaux Permanents :</div>';
+        html += state.bpAccounts.map(acc => {
+          const statusLabel = acc.suppressed
+            ? '<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold">Supprimé</span>'
+            : acc.validated
+              ? '<span class="px-2 py-0.5 rounded bg-emeraldInst-100 text-emeraldInst-900 font-bold">Validé</span>'
+              : `<button type="button" onclick="validateBpAccount('${acc.id}')" class="px-2.5 py-1 rounded bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Valider (24h)</button>`;
+
+          const suppressBtn = !acc.suppressed
+            ? `<button type="button" onclick="suppressBpAccount('${acc.id}')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold">Supprimer</button>`
+            : '';
+
+          return `
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(acc.fullName)} — <span class="font-mono text-emeraldInst-800">${acc.code}</span> <span class="text-[10px] text-emeraldInst-700 font-semibold">(Éligible)</span></div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(acc.jurisdiction)}</div>
+              </div>
+              <div class="flex items-center gap-1">${statusLabel}${suppressBtn}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (state.personCodes.length > 0) {
+        html += '<div class="text-[11px] font-bold text-emeraldInst-900 pt-1">Codes secrets individuels par poste / département :</div>';
+        html += state.personCodes.map(pc => {
+          const st = pc.suppressed
+            ? '<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold">Annulé / Supprimé</span>'
+            : '<span class="px-2 py-0.5 rounded bg-emeraldInst-100 text-emeraldInst-900 font-bold">Actif</span>';
+          const delBtn = !pc.suppressed
+            ? `<button type="button" onclick="suppressPersonCode('${pc.id}')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-semibold">Supprimer</button>`
+            : '';
+          return `
+            <div class="p-2 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(pc.fullName)} — <span class="font-mono text-emeraldInst-800">${pc.code}</span></div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(pc.roleTitle)} (${escapeHtml(pc.organName)})</div>
+              </div>
+              <div class="flex items-center gap-1">${st}${delBtn}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      list.innerHTML = html || '<div class="text-slate-500">Aucune inscription enregistrée.</div>';
     }
 
     function validateBpAccount(id) {
+      if (!state.admUnlocked) {
+        showToast('Accès réservé à l’Adm Central.', 'error');
+        return;
+      }
       const acc = state.bpAccounts.find(a => a.id === id);
       if (!acc) return;
       acc.validated = true;
+      acc.suppressed = false;
       saveToStorage();
       renderAdmCentralPending();
       if (document.getElementById('auth-secret-code').textContent === acc.code) {
@@ -2158,19 +2282,164 @@
       showToast(`Code ${acc.code} validé par l’Adm Central.`);
     }
 
+    function suppressBpAccount(id) {
+      if (!state.admUnlocked) {
+        showToast('Accès réservé à l’Adm Central.', 'error');
+        return;
+      }
+      const acc = state.bpAccounts.find(a => a.id === id);
+      if (!acc) return;
+      acc.suppressed = true;
+      acc.validated = false;
+      if (state.activeSession && state.activeSession.code === acc.code) {
+        state.activeSession = null;
+        document.getElementById('auth-gate-modal').classList.remove('hidden');
+      }
+      saveToStorage();
+      renderAdmCentralPending();
+      showToast(`Inscription de ${acc.fullName} supprimée : accès annulé.`);
+    }
+
+    function suppressPersonCode(id) {
+      if (!state.admUnlocked) {
+        showToast('Accès réservé à l’Adm Central.', 'error');
+        return;
+      }
+      const pc = state.personCodes.find(p => p.id === id);
+      if (!pc) return;
+      pc.suppressed = true;
+      if (state.activeSession && state.activeSession.code === pc.code) {
+        state.activeSession = null;
+        document.getElementById('auth-gate-modal').classList.remove('hidden');
+      }
+      saveToStorage();
+      renderAdmCentralPending();
+      showToast(`Code ${pc.code} supprimé : accès annulé.`);
+    }
+
+    function unlockAdmCentral() {
+      const entered = document.getElementById('adm-central-secret-input').value.trim();
+      if (!entered || entered !== state.admConfig.secretCode) {
+        showToast('Code secret Adm Central incorrect.', 'error');
+        return;
+      }
+      state.admUnlocked = true;
+      document.getElementById('adm-central-lock-panel').classList.add('hidden');
+      document.getElementById('adm-central-unlocked-panel').classList.remove('hidden');
+      document.getElementById('adm-current-secret-display').textContent = state.admConfig.secretCode;
+      document.getElementById('adm-mandate-info').textContent = `Mandat n°${state.admConfig.mandateNumber} (${state.admConfig.mandateYears} ans) — Dernière MAJ : ${state.admConfig.updatedAt}`;
+      renderAdmCentralPending();
+      showToast('Espace contrôle Adm Central déverrouillé.');
+    }
+
+    function lockAdmCentral() {
+      state.admUnlocked = false;
+      document.getElementById('adm-central-secret-input').value = '';
+      document.getElementById('adm-central-unlocked-panel').classList.add('hidden');
+      document.getElementById('adm-central-lock-panel').classList.remove('hidden');
+      showToast('Espace contrôle Adm Central verrouillé.');
+    }
+
+    function updateAdmCentralSecretAfterMandate() {
+      if (!state.admUnlocked) {
+        showToast('Déverrouillez d’abord l’Espace contrôle Adm Central.', 'error');
+        return;
+      }
+      const newSecret = document.getElementById('adm-new-secret-input').value.trim();
+      if (!newSecret) {
+        showToast('Veuillez saisir le nouveau code secret pour le mandat suivant (5 ans).', 'error');
+        return;
+      }
+      state.admConfig.secretCode = newSecret;
+      state.admConfig.mandateNumber += 1;
+      state.admConfig.updatedAt = new Date().toISOString().split('T')[0];
+      saveToStorage();
+      document.getElementById('adm-new-secret-input').value = '';
+      document.getElementById('adm-current-secret-display').textContent = state.admConfig.secretCode;
+      document.getElementById('adm-mandate-info').textContent = `Mandat n°${state.admConfig.mandateNumber} (${state.admConfig.mandateYears} ans) — Dernière MAJ : ${state.admConfig.updatedAt}`;
+      showToast(`Code secret Adm Central mis à jour pour le mandat n°${state.admConfig.mandateNumber} (5 ans).`);
+    }
+
+    function applySessionRestrictions() {
+      const session = state.activeSession;
+      if (!session) return;
+
+      if (session.restrictedRoleId) {
+        const restrictedRole = ALL_ROLES.find(r => r.id === session.restrictedRoleId);
+        state.activeSectionFilter = restrictedRole ? restrictedRole.sectionCode : 'ALL';
+        renderOrganigramme();
+        showToast(`Accès limité à votre fonction : ${session.roleTitle} (${session.organName}).`);
+      } else {
+        state.activeSectionFilter = 'ALL';
+        renderOrganigramme();
+        showToast(`Bienvenue ${session.fullName} (Éligible). Vous pouvez enregistrer le personnel selon les postes de l’organigramme.`);
+      }
+    }
+
+    function loginWithSecretCode(rawCode) {
+      const inputCode = String(rawCode || '').trim().toUpperCase();
+      if (!inputCode) {
+        showToast('Veuillez saisir un code secret.', 'error');
+        return;
+      }
+
+      const bpAcc = state.bpAccounts.find(a => a.code.toUpperCase() === inputCode);
+      if (bpAcc) {
+        if (bpAcc.suppressed) {
+          showToast('Accès annulé : votre inscription a été supprimée par l’Adm Central.', 'error');
+          return;
+        }
+        if (!bpAcc.validated) {
+          showToast('Accès refusé : votre code est en attente de validation (24h) par l’Adm Central.', 'error');
+          return;
+        }
+        state.activeSession = {
+          type: 'BP_VALIDATED',
+          fullName: bpAcc.fullName,
+          code: bpAcc.code,
+          jurisdiction: bpAcc.jurisdiction,
+          restrictedRoleId: null,
+          roleTitle: 'Membre validé — Enregistrement des postes de l’organigramme',
+          organName: bpAcc.jurisdiction
+        };
+        document.getElementById('auth-gate-modal').classList.add('hidden');
+        applySessionRestrictions();
+        return;
+      }
+
+      const pCode = state.personCodes.find(p => p.code.toUpperCase() === inputCode);
+      if (pCode) {
+        if (pCode.suppressed) {
+          showToast('Accès annulé : ce code secret a été supprimé par l’Adm Central.', 'error');
+          return;
+        }
+        if (!pCode.validated) {
+          showToast('Accès refusé : ce code est en attente de validation.', 'error');
+          return;
+        }
+        state.activeSession = {
+          type: 'PERSON_RESTRICTED',
+          fullName: pCode.fullName,
+          code: pCode.code,
+          jurisdiction: pCode.jurisdiction,
+          restrictedRoleId: pCode.roleId,
+          roleTitle: pCode.roleTitle,
+          organName: pCode.organName
+        };
+        document.getElementById('auth-gate-modal').classList.add('hidden');
+        applySessionRestrictions();
+        return;
+      }
+
+      showToast('Code d’accès secret introuvable ou supprimé.', 'error');
+    }
+
     function attemptCodeLogin() {
-      const inputCode = document.getElementById('auth-login-code').value.trim().toUpperCase();
-      const acc = state.bpAccounts.find(a => a.code === inputCode);
-      if (!acc) {
-        showToast('Code d’accès secret introuvable.', 'error');
-        return;
-      }
-      if (!acc.validated) {
-        showToast('Accès refusé : votre code est en attente de validation (24h) par l’Adm Central.', 'error');
-        return;
-      }
-      document.getElementById('auth-gate-modal').classList.add('hidden');
-      showToast(`Bienvenue ${acc.fullName} (Éligible).`);
+      loginWithSecretCode(document.getElementById('auth-login-code').value);
+    }
+
+    function attemptDirectCodeLogin() {
+      loginWithSecretCode(document.getElementById('auth-direct-login-code').value);
     }
 
     // =========================================================================
@@ -2204,6 +2473,8 @@
     // =========================================================================
     function initApp() {
       loadFromStorage();
+      syncAllPersonCodesWithNominations();
+      saveToStorage();
       renderAdmCentralPending();
       populateRoleSelect();
       renderOrganigramme();
@@ -2349,7 +2620,14 @@
           }
         ],
         workzones: {},
-        bpAccounts: []
+        bpAccounts: [],
+        personCodes: [],
+        admConfig: {
+          secretCode: 'Représentant Légal C@MIC@RDC',
+          mandateYears: 5,
+          mandateNumber: 1,
+          updatedAt: new Date().toISOString().split('T')[0]
+        }
       };
     }
 
@@ -2363,6 +2641,8 @@
         state.associations = JSON.parse(localStorage.getItem(STORAGE_KEYS.ASSOCIATIONS)) || defaults.associations;
         state.workzones = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORKZONES)) || defaults.workzones;
         state.bpAccounts = JSON.parse(localStorage.getItem(STORAGE_KEYS.BP_ACCOUNTS)) || defaults.bpAccounts;
+        state.personCodes = JSON.parse(localStorage.getItem(STORAGE_KEYS.PERSON_CODES)) || defaults.personCodes;
+        state.admConfig = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADM_CONFIG)) || defaults.admConfig;
       } catch (e) {
         state = { ...state, ...defaults };
       }
@@ -2377,6 +2657,8 @@
         localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
         localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
         localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
+        localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
+        localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
       } catch (e) {
         showToast('Erreur de sauvegarde locale dans le navigateur.', 'error');
       }
@@ -2447,9 +2729,19 @@
     // MODULE 1 : RENDU INTERACTIF DE L'ORGANIGRAMME COMPLET (A -> G)
     // =========================================================================
     function filterOrgSection(code) {
-      state.activeSectionFilter = code;
+      if (state.activeSession && state.activeSession.restrictedRoleId) {
+        const restrictedRole = ALL_ROLES.find(r => r.id === state.activeSession.restrictedRoleId);
+        if (restrictedRole && code !== 'ALL' && code !== restrictedRole.sectionCode) {
+          showToast('Accès restreint à votre département et fonction uniquement.', 'error');
+          return;
+        }
+        state.activeSectionFilter = restrictedRole ? restrictedRole.sectionCode : 'ALL';
+      } else {
+        state.activeSectionFilter = code;
+      }
+
       document.querySelectorAll('.filter-chip').forEach(btn => {
-        if (btn.dataset.filter === code) {
+        if (btn.dataset.filter === state.activeSectionFilter) {
           btn.classList.add('bg-emeraldInst-800', 'text-white');
           btn.classList.remove('bg-slate-100', 'text-slate-700');
         } else {
@@ -2470,18 +2762,31 @@
       const container = document.getElementById('org-tree-container');
       container.innerHTML = '';
 
-      const filteredSections = state.activeSectionFilter === 'ALL'
-        ? ORG_STRUCTURE
-        : ORG_STRUCTURE.filter(s => s.sectionCode === state.activeSectionFilter);
+      const restrictedRoleId = state.activeSession && state.activeSession.restrictedRoleId ? state.activeSession.restrictedRoleId : null;
+      const restrictedRole = restrictedRoleId ? ALL_ROLES.find(r => r.id === restrictedRoleId) : null;
+
+      const filteredSections = restrictedRole
+        ? ORG_STRUCTURE.filter(s => s.sectionCode === restrictedRole.sectionCode)
+        : (state.activeSectionFilter === 'ALL'
+            ? ORG_STRUCTURE
+            : ORG_STRUCTURE.filter(s => s.sectionCode === state.activeSectionFilter));
 
       filteredSections.forEach(section => {
         const secEl = document.createElement('div');
         secEl.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
 
         let organsHtml = '';
-        section.organs.forEach(organ => {
+        const visibleOrgans = restrictedRole
+          ? section.organs.filter(o => o.id === restrictedRole.organId)
+          : section.organs;
+
+        visibleOrgans.forEach(organ => {
           let rolesCardsHtml = '';
-          organ.roles.forEach(role => {
+          const visibleRoles = restrictedRole
+            ? organ.roles.filter(r => r.id === restrictedRole.id)
+            : organ.roles;
+
+          visibleRoles.forEach(role => {
             const assigned = state.nominations.filter(n => n.roleId === role.id);
             const assignedBadge = assigned.length > 0
               ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emeraldInst-100 text-emeraldInst-900">✓ ${assigned.map(a => escapeHtml(a.fullName)).join(', ')}</span>`
@@ -2548,7 +2853,7 @@
               <h2 class="text-sm sm:text-base font-extrabold tracking-wide">${escapeHtml(section.sectionTitle)}</h2>
               <p class="text-xs opacity-90">${escapeHtml(section.sectionSubtitle)}</p>
             </div>
-            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-white/15 self-start sm:self-center">${section.organs.length} organe(s)</span>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-white/15 self-start sm:self-center">${visibleOrgans.length} organe(s)</span>
           </div>
           <div class="p-4 sm:p-5 space-y-4">
             ${organsHtml}
@@ -2560,6 +2865,11 @@
 
     // Ouverture de la modale détaillée d'un poste + ZONE DE TRAVAUX (Correspondance, Archive, Zone de Texte)
     function openRoleModal(roleId) {
+      if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== roleId) {
+        showToast('Accès refusé : votre code secret limite l’accès à votre propre fonction et département.', 'error');
+        return;
+      }
+
       const role = ALL_ROLES.find(r => r.id === roleId);
       if (!role) return;
 
@@ -2569,15 +2879,19 @@
 
       const holders = state.nominations.filter(n => n.roleId === role.id);
       const holdersHtml = holders.length > 0
-        ? holders.map(h => `
-            <div class="p-3 rounded-xl bg-emeraldInst-50 border border-emeraldInst-300 flex items-center justify-between">
+        ? holders.map(h => {
+            const pCodeObj = state.personCodes.find(p => p.nominationId === h.id && !p.suppressed);
+            return `
+            <div class="p-3 rounded-xl bg-emeraldInst-50 border border-emeraldInst-300 flex items-center justify-between gap-2">
               <div>
                 <div class="font-bold text-emeraldInst-950">${escapeHtml(h.fullName)}</div>
                 <div class="text-xs text-slate-600">Juridiction : ${escapeHtml(h.jurisdiction)} • Prise de fonction : ${h.startDate}</div>
+                ${pCodeObj ? `<div class="text-xs font-mono font-bold text-emeraldInst-800 mt-0.5">Code secret individuel : ${pCodeObj.code}</div>` : ''}
               </div>
               <span class="px-2.5 py-1 rounded-lg bg-emeraldInst-800 text-white text-xs font-semibold">Mandat ${h.termNumber === 'ILLIMITE' ? 'Permanent (Mosquée)' : h.termNumber + '/2 (5 ans)'}</span>
             </div>
-          `).join('')
+          `;
+          }).join('')
         : `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">Aucun titulaire actuellement enregistré pour ce poste dans le système.</div>`;
 
       const eligSummary = getEligibilityDescription(role.eligibilityType);
@@ -2821,7 +3135,7 @@
 
     function checkEligibility(data) {
       const role = ALL_ROLES.find(r => r.id === data.roleId);
-      if (!role) return { valid: false, errors: ['Poste introuvable.'] };
+      if (!role) return { valid: false, errors: ['Poste introuvable dans l’organigramme.'] };
 
       const errors = [];
       if (!data.probity) errors.push('La maîtrise des facultés physiques/mentales et la probité morale/intellectuelle sont obligatoires (Art. 71–72).');
@@ -2854,7 +3168,6 @@
         if (!data.dues) errors.push('Le candidat doit être en règle avec ses cotisations et coopté par les membres actifs recensés (Art. 72).');
       }
 
-      // Vérification règle mandat Art. 80
       const isMosqueImam = role.id === 'MOSQ_IMAM_PRINCIPAL' || role.id === 'MOSQ_IMAM_ADJOINT';
       if (!isMosqueImam && data.termNumber === 'ILLIMITE') {
         errors.push('Exception de mandat illimité réservée uniquement aux Imams des Mosquées (Art. 80 : 5 ans renouvelable une seule fois pour tous les autres organes).');
@@ -2900,6 +3213,12 @@
     document.getElementById('nomination-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const data = getFormDataNomination();
+      const validRole = ALL_ROLES.find(r => r.id === data.roleId);
+      if (!validRole) {
+        showToast('Seuls les départements et postes déjà en place dans l’organigramme sont reconnus.', 'error');
+        return;
+      }
+
       const check = checkEligibility(data);
       if (!check.valid) {
         showToast('Nomination bloquée : veuillez corriger les critères d’éligibilité statutaires.', 'error');
@@ -2907,16 +3226,26 @@
       }
 
       const editId = document.getElementById('nom-edit-id').value;
+      let savedNom;
       if (editId) {
         const idx = state.nominations.findIndex(n => n.id === editId);
-        if (idx !== -1) state.nominations[idx] = { id: editId, ...data };
-        showToast('Affectation mise à jour avec succès.');
+        if (idx !== -1) {
+          savedNom = { id: editId, ...data };
+          state.nominations[idx] = savedNom;
+        }
+        const pCode = ensurePersonCodeForNomination(savedNom);
+        saveToStorage();
+        renderAdmCentralPending();
+        showToast(`Affectation mise à jour — Code secret : ${pCode.code} (limité à ${validRole.title}).`);
       } else {
-        state.nominations.unshift({ id: 'nom-' + Date.now(), ...data });
-        showToast('Titulaire nommé et enregistré dans l’organigramme COMICO.');
+        savedNom = { id: 'nom-' + Date.now(), ...data };
+        state.nominations.unshift(savedNom);
+        const pCode = ensurePersonCodeForNomination(savedNom);
+        saveToStorage();
+        renderAdmCentralPending();
+        showToast(`Validé ! Code secret généré : ${pCode.code} (accès exclusif à : ${validRole.title}).`);
       }
 
-      saveToStorage();
       resetNominationForm();
       renderNominationsTable();
       renderOrganigramme();
@@ -2962,10 +3291,14 @@
     function deleteNomination(id) {
       showConfirmDialog('Révoquer / Retirer l’affectation', 'Voulez-vous retirer ce titulaire de son poste dans l’organigramme ?', () => {
         state.nominations = state.nominations.filter(n => n.id !== id);
+        state.personCodes.forEach(p => {
+          if (p.nominationId === id) p.suppressed = true;
+        });
         saveToStorage();
+        renderAdmCentralPending();
         renderNominationsTable();
         renderOrganigramme();
-        showToast('Affectation retirée du registre.');
+        showToast('Affectation retirée du registre et code secret désactivé.');
       });
     }
 
@@ -2985,6 +3318,7 @@
 
       tbody.innerHTML = state.nominations.map(n => {
         const role = ALL_ROLES.find(r => r.id === n.roleId) || { title: n.roleId, organName: '' };
+        const pCode = state.personCodes.find(p => p.nominationId === n.id && !p.suppressed);
         const endDate = n.termNumber === 'ILLIMITE' ? 'Exception Mosquée (Art. 80)' : `Fin : ${computeEndDate(n.startDate)}`;
         const termBadge = n.termNumber === 'ILLIMITE'
           ? '<span class="px-2 py-0.5 rounded-full bg-goldInst-100 text-goldInst-700 text-[11px] font-bold">Imam Mosquée</span>'
@@ -2995,6 +3329,7 @@
             <td class="py-3 px-3">
               <div class="font-bold text-slate-900">${escapeHtml(n.fullName)}</div>
               <div class="text-xs text-slate-500">${escapeHtml(n.jurisdiction)} • ${n.age} ans</div>
+              ${pCode ? `<div class="text-[11px] font-mono font-bold text-emeraldInst-800 mt-0.5">Code : ${escapeHtml(pCode.code)}</div>` : ''}
             </td>
             <td class="py-3 px-3">
               <div class="font-semibold text-emeraldInst-900 text-xs">${escapeHtml(role.title)}</div>
@@ -3236,6 +3571,9 @@
 
       // Recherche dans tous les postes, organes et attributions
       ALL_ROLES.forEach(role => {
+        if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== role.id) {
+          return;
+        }
         const haystack = `${role.title} ${role.organName} ${role.sectionTitle} ${role.organArticles} ${role.organActType} ${role.attributions.join(' ')}`.toLowerCase();
         if (haystack.includes(q)) {
           const matchingAttr = role.attributions.find(a => a.toLowerCase().includes(q)) || role.attributions[0];
@@ -3251,6 +3589,9 @@
 
       // Recherche dans les titulaires nommés
       state.nominations.forEach(n => {
+        if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== n.roleId) {
+          return;
+        }
         if (`${n.fullName} ${n.jurisdiction}`.toLowerCase().includes(q)) {
           const r = ALL_ROLES.find(role => role.id === n.roleId);
           matches.push({
@@ -3312,6 +3653,9 @@
         () => {
           Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
           loadFromStorage();
+          syncAllPersonCodesWithNominations();
+          saveToStorage();
+          renderAdmCentralPending();
           renderOrganigramme();
           renderNominationsTable();
           renderActsList();
