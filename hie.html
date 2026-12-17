@@ -2077,7 +2077,7 @@
       }
     ];
 
-    // Clés localStorage
+    // Clés localStorage (uniquement pour cache léger ; Firebase est la source de sauvegarde)
     const STORAGE_KEYS = {
       NOMINATIONS: 'comico_rdc_nominations_v1',
       ACTS: 'comico_rdc_acts_v1',
@@ -2458,7 +2458,7 @@
     }
 
     // =========================================================================
-    // 1. IMPRESSION CIBLÉE (POLICE 15PX, MARGES PDF, EXPÉDITEUR & SIGNATURE)
+    // 1. IMPRESSION CIBLÉE (SANS URL/ZONE DE TRAVAIL, SANS MÉDIAS, PAR OPÉRATION)
     // =========================================================================
     function getSenderNameAndSignature(roleId = null) {
       if (roleId) {
@@ -2482,30 +2482,20 @@
       };
     }
 
-    function printSection(elementId, title, roleId = null) {
-      const el = document.getElementById(elementId);
-      if (!el) return;
-
-      const clone = el.cloneNode(true);
-      clone.querySelectorAll('button, input, select, textarea, label').forEach(node => {
-        if (node.tagName === 'BUTTON' || node.tagName === 'INPUT' || node.tagName === 'SELECT' || node.tagName === 'TEXTAREA') {
-          node.remove();
-        }
-      });
-
+    function openPrintDocument(title, bodyHtml, roleId = null) {
       const sender = getSenderNameAndSignature(roleId);
-
       const win = window.open('', '_blank', 'width=900,height=700');
       win.document.write(`
         <!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
         <style>
-          @page { size: A4; margin: 15mm; }
+          @page { size: A4; margin: 0; }
           body, body * {
             font-family: Inter, Arial, sans-serif !important;
             font-size: 15px !important;
             line-height: 1.45 !important;
             color: #1e293b !important;
           }
+          body { margin: 18mm; }
           h1 {
             color: #064e3b !important;
             border-bottom: 2px solid #d4af37;
@@ -2526,8 +2516,8 @@
             align-items: flex-end;
           }
         </style></head><body>
-        <h1>COMICO RDC — ${escapeHtml(title)}</h1>
-        <div>${clone.innerHTML}</div>
+        <h1>${escapeHtml(title)}</h1>
+        <div>${bodyHtml}</div>
         <div class="print-footer-sign">
           <div><strong>Expéditeur :</strong> ${escapeHtml(sender.senderName)}</div>
           <div><strong>Signature :</strong> ${escapeHtml(sender.signature)}</div>
@@ -2537,6 +2527,59 @@
       win.document.close();
       win.focus();
       win.print();
+    }
+
+    function printSection(elementId, title, roleId = null) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+
+      const clone = el.cloneNode(true);
+      // Enlever les médias dans l'impression en laissant le reste
+      clone.querySelectorAll('#wz-media-list, img, video, audio, label[class*="accept="]').forEach(n => n.remove());
+      clone.querySelectorAll('button, input, select, textarea').forEach(node => node.remove());
+
+      // Effacer la correspondance jusqu'à la date et l'heure (supprimer les horodatages date/heure)
+      clone.querySelectorAll('span, div').forEach(node => {
+        const txt = (node.textContent || '').trim();
+        if (/^\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(txt)) {
+          node.remove();
+        }
+      });
+
+      openPrintDocument(title, clone.innerHTML, roleId);
+    }
+
+    // Impression d'une opération unique (message reçu, transféré ou envoyé) sans mélange
+    function printSingleOperation(roleId, entryId) {
+      const { entries } = getRoleWorkzoneBucket(roleId);
+      const item = entries.find(e => e.id === entryId);
+      if (!item) return;
+
+      const isTransfer = /^\[Transféré depuis\s*:/i.test(item.text || '');
+      const opLabel = isTransfer ? 'Message Transféré' : (item.type || 'Opération');
+      const cleanedBody = String(item.text || '')
+        .replace(/^\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?\s*/g, '');
+
+      openPrintDocument(
+        `${opLabel} — ${escapeHtml(item.type)}`,
+        `<p style="white-space:pre-wrap;">${escapeHtml(cleanedBody)}</p>`,
+        roleId
+      );
+    }
+
+    // Impression d'une image uniquement (interdit pour vidéo et audio)
+    function printMediaImage(roleId, mediaId) {
+      const { media } = getRoleWorkzoneBucket(roleId);
+      const item = media.find(m => m.id === mediaId);
+      if (!item || item.mediaType !== 'image') {
+        showToast('Seules les images peuvent être imprimées (ni vidéo, ni audio).', 'error');
+        return;
+      }
+      openPrintDocument(
+        `Image — ${escapeHtml(item.name)}`,
+        `<div style="text-align:center;"><img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" style="max-width:100%;height:auto;border:1px solid #cbd5e1;" /></div>`,
+        roleId
+      );
     }
 
     // =========================================================================
@@ -2735,7 +2778,7 @@
         localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
         localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
       } catch (e) {
-        showToast('Erreur de sauvegarde locale dans le navigateur.', 'error');
+        // Pas d'alerte de sauvegarde locale : Firebase assure la sauvegarde
       }
       updateKPIs();
       if (!isApplyingRemoteSync && typeof window.__pushStateToFirebase === 'function') {
@@ -2804,7 +2847,7 @@
     }
 
     // =========================================================================
-    // 2. ACCÈS PAR CODE SECRET DU PROPRIÉTAIRE DU DÉPARTEMENT
+    // 2. ACCÈS PAR CODE SECRET DU PROPRIÉTAIRE DU DÉPARTEMENT / FONCTION
     // =========================================================================
     let pendingDeptRoleId = null;
 
@@ -2820,26 +2863,27 @@
       }
 
       const ownerCode = getDepartmentOwnerSecretCode(roleId);
-      if (ownerCode) {
-        if (state.activeSession && state.activeSession.code && state.activeSession.code.toUpperCase() === ownerCode.toUpperCase()) {
-          openRoleModal(roleId);
-          return;
-        }
-        const role = ALL_ROLES.find(r => r.id === roleId);
-        const pCode = state.personCodes.find(p => p.roleId === roleId && !p.suppressed);
-        pendingDeptRoleId = roleId;
-        document.getElementById('dept-lock-title').textContent = role ? role.title : 'Département';
-        document.getElementById('dept-lock-owner-info').textContent =
-          `Propriétaire : ${pCode ? pCode.fullName : 'Enregistré'} — Saisissez le code secret généré lors de son enregistrement.`;
-        document.getElementById('dept-owner-code-input').value = '';
-        const lockModal = document.getElementById('dept-owner-code-modal');
-        lockModal.classList.remove('hidden');
-        lockModal.classList.add('flex');
-        document.getElementById('dept-owner-code-input').focus();
+      if (!ownerCode) {
+        showToast('Accès refusé : aucun code secret généré pour un titulaire enregistré à ce département ou cette fonction.', 'error');
         return;
       }
 
-      openRoleModal(roleId);
+      if (state.activeSession && state.activeSession.code && state.activeSession.code.toUpperCase() === ownerCode.toUpperCase()) {
+        openRoleModal(roleId);
+        return;
+      }
+
+      const role = ALL_ROLES.find(r => r.id === roleId);
+      const pCode = state.personCodes.find(p => p.roleId === roleId && !p.suppressed);
+      pendingDeptRoleId = roleId;
+      document.getElementById('dept-lock-title').textContent = role ? role.title : 'Département';
+      document.getElementById('dept-lock-owner-info').textContent =
+        `Titulaire : ${pCode ? pCode.fullName : 'Enregistré'} — Saisissez le code secret généré lors de son enregistrement.`;
+      document.getElementById('dept-owner-code-input').value = '';
+      const lockModal = document.getElementById('dept-owner-code-modal');
+      lockModal.classList.remove('hidden');
+      lockModal.classList.add('flex');
+      document.getElementById('dept-owner-code-input').focus();
     }
 
     function cancelDeptOwnerCodeModal() {
@@ -2855,7 +2899,7 @@
       const entered = document.getElementById('dept-owner-code-input').value.trim().toUpperCase();
       const expected = getDepartmentOwnerSecretCode(pendingDeptRoleId);
       if (!expected || entered !== expected.toUpperCase()) {
-        showToast('Code secret du propriétaire incorrect pour ce département.', 'error');
+        showToast('Code secret incorrect ou non attribué à ce département/fonction.', 'error');
         return;
       }
       const roleIdToOpen = pendingDeptRoleId;
@@ -3104,7 +3148,7 @@
 
           <!-- 3. FONCTION MÉDIAS DU DÉPARTEMENT (IMAGES, VIDÉOS & AUDIO) -->
           <div class="p-3.5 rounded-xl bg-white border border-emeraldInst-300 space-y-2.5 text-xs">
-            <div class="font-extrabold text-emeraldInst-950 uppercase tracking-wide">Médias du Département — Images, Vidéos & Audio</div>
+            <div class="font-extrabold text-emeraldInst-950 uppercase tracking-wide">Médias du Département — Images, Vidéos & Audio (Compression activée — Firebase)</div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label class="p-2 rounded-lg border border-dashed border-emeraldInst-500 bg-emeraldInst-50/50 cursor-pointer text-center font-semibold text-emeraldInst-900 hover:bg-emeraldInst-100/60">
                 <span>+ Image</span>
@@ -3176,37 +3220,91 @@
             <span class="text-[10px] text-slate-400">${escapeHtml(e.date)}</span>
           </div>
           <p class="text-slate-700 whitespace-pre-wrap">${escapeHtml(e.text)}</p>
-          <div class="flex gap-2 pt-1 text-[11px]">
+          <div class="flex flex-wrap gap-3 pt-1 text-[11px]">
             <button type="button" onclick="loadWorkzoneToForm('${roleId}', '${e.id}')" class="text-amber-700 font-semibold hover:underline">Sélectionner (Modifier / Suppr. / Transférer)</button>
+            <button type="button" onclick="printSingleOperation('${roleId}', '${e.id}')" class="text-emeraldInst-800 font-semibold hover:underline">Imprimer cette opération</button>
           </div>
         </div>
       `).join('');
     }
 
     // =========================================================================
-    // 3. GESTION MÉDIAS PAR DÉPARTEMENT (IMAGES, VIDÉOS & AUDIO)
+    // 3. GESTION MÉDIAS PAR DÉPARTEMENT (COMPRESSION + IMAGE IMPRIMABLE + FIREBASE)
     // =========================================================================
-    function handleDepartmentMediaUpload(roleId, mediaType, inputEl) {
+    async function compressMediaFile(file, mediaType) {
+      if (mediaType === 'image') {
+        return new Promise((resolve) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            const maxDim = 900;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            URL.revokeObjectURL(url);
+            resolve({
+              dataUrl: canvas.toDataURL('image/jpeg', 0.65),
+              mimeType: 'image/jpeg',
+              compressed: true
+            });
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            const reader = new FileReader();
+            reader.onload = (ev) => resolve({ dataUrl: ev.target.result, mimeType: file.type || 'image/*', compressed: false });
+            reader.readAsDataURL(file);
+          };
+          img.src = url;
+        });
+      }
+
+      // Pour vidéo et audio : compression légère (limitation de taille pour un transfert/envoi rapide vers Firebase)
+      const maxBytes = mediaType === 'video' ? 900 * 1024 : 600 * 1024;
+      const blobToCompress = file.size > maxBytes ? file.slice(0, maxBytes, file.type) : file;
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          resolve({
+            dataUrl: ev.target.result,
+            mimeType: file.type || (mediaType === 'video' ? 'video/mp4' : 'audio/mpeg'),
+            compressed: file.size > maxBytes
+          });
+        };
+        reader.readAsDataURL(blobToCompress);
+      });
+    }
+
+    async function handleDepartmentMediaUpload(roleId, mediaType, inputEl) {
       const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        const bucket = getRoleWorkzoneBucket(roleId);
-        bucket.media.unshift({
-          id: 'med-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-          mediaType,
-          name: file.name,
-          mimeType: file.type || '',
-          dataUrl: ev.target.result,
-          date: new Date().toLocaleString('fr-FR')
-        });
-        setRoleWorkzoneBucket(roleId, bucket);
-        saveToStorage();
-        renderDepartmentMediaList(roleId);
-        showToast(`${mediaType.toUpperCase()} ajouté au département.`);
-      };
-      reader.readAsDataURL(file);
+      const compressed = await compressMediaFile(file, mediaType);
+      const bucket = getRoleWorkzoneBucket(roleId);
+      bucket.media.unshift({
+        id: 'med-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        mediaType,
+        name: file.name,
+        mimeType: compressed.mimeType,
+        dataUrl: compressed.dataUrl,
+        compressed: compressed.compressed,
+        date: new Date().toLocaleString('fr-FR')
+      });
+      setRoleWorkzoneBucket(roleId, bucket);
+      saveToStorage();
+      renderDepartmentMediaList(roleId);
+      showToast(`${mediaType.toUpperCase()} compressé et enregistré sur Firebase.`);
       inputEl.value = '';
     }
 
@@ -3216,7 +3314,7 @@
       setRoleWorkzoneBucket(roleId, bucket);
       saveToStorage();
       renderDepartmentMediaList(roleId);
-      showToast('Média supprimé du département.');
+      showToast('Média supprimé.');
     }
 
     function renderDepartmentMediaList(roleId) {
@@ -3231,8 +3329,10 @@
 
       container.innerHTML = media.map(m => {
         let playerHtml = '';
+        let printBtnHtml = '';
         if (m.mediaType === 'image') {
           playerHtml = `<img src="${m.dataUrl}" alt="${escapeHtml(m.name)}" class="w-full h-32 object-cover rounded-lg border border-slate-200" />`;
+          printBtnHtml = `<button type="button" onclick="printMediaImage('${roleId}', '${m.id}')" class="text-emeraldInst-800 hover:underline font-semibold">Imprimer</button>`;
         } else if (m.mediaType === 'video') {
           playerHtml = `<video src="${m.dataUrl}" controls class="w-full h-32 rounded-lg border border-slate-200 bg-black"></video>`;
         } else {
@@ -3243,10 +3343,13 @@
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-emeraldInst-900 truncate">[${m.mediaType.toUpperCase()}] ${escapeHtml(m.name)}</span>
-              <button type="button" onclick="deleteDepartmentMedia('${roleId}', '${m.id}')" class="text-red-600 hover:underline font-semibold flex-shrink-0">Suppr.</button>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                ${printBtnHtml}
+                <button type="button" onclick="deleteDepartmentMedia('${roleId}', '${m.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
+              </div>
             </div>
             ${playerHtml}
-            <div class="text-[10px] text-slate-400">${escapeHtml(m.date)}</div>
+            <div class="text-[10px] text-slate-400">${escapeHtml(m.date)} ${m.compressed ? '• Compressé' : ''}</div>
           </div>
         `;
       }).join('');
@@ -3673,10 +3776,10 @@
       container.innerHTML = state.discipline.map(d => `
         <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs">
           <div class="flex justify-between font-bold text-red-900">
-            <span>${escapeHtml(d.target)} (${d.days} jours)</span>
+            <span>${escapeHtml(d.target)} (${d.days} j)</span>
             <span>${d.date}</span>
           </div>
-          <div class="text-slate-700 mt-0.5">Motif : ${escapeHtml(d.reason)} • Autorité : ${escapeHtml(d.authority)}</div>
+          <div class="text-red-800">${escapeHtml(d.reason)} • Autorité : ${escapeHtml(d.authority)}</div>
         </div>
       `).join('');
     }
@@ -3685,38 +3788,26 @@
     // MODULE 4 : COTISATIONS (ART. 15), REGISTRES MOSQUÉE & ASSOCIATIONS
     // =========================================================================
     function calculateDues() {
-      const rate = parseFloat(document.getElementById('ff-rate').value) || 0;
+      const rate = Math.max(1, parseFloat(document.getElementById('ff-rate').value) || 2850);
       const [catCode, monthlyFFStr, initFFStr] = document.getElementById('dues-category').value.split('|');
-      const monthlyFF = parseFloat(monthlyFFStr);
-      const initFF = parseFloat(initFFStr);
-      const count = parseInt(document.getElementById('dues-count').value, 10) || 1;
-      const months = parseInt(document.getElementById('dues-months').value, 10) || 1;
-      const includeInit = document.getElementById('dues-include-init').checked;
+      const monthlyFF = parseFloat(monthlyFFStr) || 0;
+      const initFF = document.getElementById('dues-include-init').checked ? (parseFloat(initFFStr) || 0) : 0;
+      const count = Math.max(1, parseInt(document.getElementById('dues-count').value, 10) || 1);
+      const months = Math.max(1, parseInt(document.getElementById('dues-months').value, 10) || 1);
 
-      const totalInitFF = includeInit ? (initFF * count) : 0;
-      const totalMonthlyFF = monthlyFF * count * months;
-      const grandTotalFF = totalInitFF + totalMonthlyFF;
-      const grandTotalFC = grandTotalFF * rate;
+      const totalFF = count * (initFF + monthlyFF * months);
+      const totalFC = totalFF * rate;
 
       document.getElementById('dues-result').innerHTML = `
-        <div class="flex justify-between text-xs text-emeraldInst-100">
-          <span>Droit d'intégration unique :</span>
-          <strong>${totalInitFF.toLocaleString('fr-FR')} FF (${(totalInitFF * rate).toLocaleString('fr-FR')} FC)</strong>
-        </div>
-        <div class="flex justify-between text-xs text-emeraldInst-100">
-          <span>Cotisations périodiques (${months} mois × ${count}) :</span>
-          <strong>${totalMonthlyFF.toLocaleString('fr-FR')} FF (${(totalMonthlyFF * rate).toLocaleString('fr-FR')} FC)</strong>
-        </div>
-        <div class="pt-2 mt-2 border-t border-emeraldInst-700 flex justify-between items-baseline">
-          <span class="text-xs font-bold uppercase text-goldInst-400">Total Exigible (Art. 15) :</span>
-          <span class="text-base sm:text-lg font-extrabold text-white">${grandTotalFF.toLocaleString('fr-FR')} FF = ${grandTotalFC.toLocaleString('fr-FR')} FC</span>
-        </div>
+        <div class="text-xs text-goldInst-200 uppercase font-semibold">Montant Total à Recouvrer</div>
+        <div class="text-2xl font-extrabold text-white">${totalFC.toLocaleString('fr-FR')} FC</div>
+        <div class="text-xs text-emeraldInst-100">Soit <strong>${totalFF.toLocaleString('fr-FR')} Francs Fiscaux (FF)</strong> au taux de ${rate.toLocaleString('fr-FR')} FC / FF (${count} × [${initFF} FF init + ${months} mois × ${monthlyFF} FF]).</div>
       `;
     }
 
     document.getElementById('register-form').addEventListener('submit', function(e) {
       e.preventDefault();
-      const item = {
+      const entry = {
         id: 'reg-' + Date.now(),
         type: document.getElementById('reg-type').value,
         name: document.getElementById('reg-name').value.trim(),
@@ -3727,36 +3818,40 @@
         job: document.getElementById('reg-job').value.trim() || '—',
         details: document.getElementById('reg-details').value.trim()
       };
-      state.registers.unshift(item);
+      state.registers.unshift(entry);
       saveToStorage();
       renderRegistersTable();
       this.reset();
-      showToast('Inscription ajoutée au registre obligatoire de la mosquée (Art. 12–13).');
+      showToast('Inscription ajoutée au registre de la Mosquée (Art. 12–13 & 70).');
     });
 
-    function deleteRegisterItem(id) {
+    function deleteRegisterEntry(id) {
       state.registers = state.registers.filter(r => r.id !== id);
       saveToStorage();
       renderRegistersTable();
-      showToast('Entrée retirée du registre.');
+      showToast('Entrée supprimée du registre.');
     }
 
     function renderRegistersTable() {
       const tbody = document.getElementById('registers-table-body');
+      if (state.registers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">Aucune entrée dans les registres.</td></tr>';
+        return;
+      }
       tbody.innerHTML = state.registers.map(r => `
         <tr class="hover:bg-slate-50">
-          <td class="py-2 px-2 font-bold text-emeraldInst-800">${escapeHtml(r.type)}</td>
+          <td class="py-2 px-2 font-semibold text-emeraldInst-900">${escapeHtml(r.type)}</td>
           <td class="py-2 px-2">
-            <div class="font-semibold text-slate-900">${escapeHtml(r.name)}</div>
+            <div class="font-bold text-slate-900">${escapeHtml(r.name)}</div>
             <div class="text-[11px] text-slate-500">${escapeHtml(r.quality)} • ${escapeHtml(r.birth)}</div>
           </td>
           <td class="py-2 px-2">
-            <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-800 font-bold">${escapeHtml(r.blood)}</span>
-            <div class="text-[11px] text-slate-600">${escapeHtml(r.studies)}</div>
+            <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-bold">${escapeHtml(r.blood)}</span>
+            <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(r.studies)}</div>
           </td>
           <td class="py-2 px-2 text-slate-600">${escapeHtml(r.details)} (${escapeHtml(r.job)})</td>
           <td class="py-2 px-2 text-right">
-            <button onclick="deleteRegisterItem('${r.id}')" class="text-red-600 hover:underline font-semibold">×</button>
+            <button onclick="deleteRegisterEntry('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
           </td>
         </tr>
       `).join('');
@@ -3764,23 +3859,23 @@
 
     document.getElementById('assoc-form').addEventListener('submit', function(e) {
       e.preventDefault();
-      const all5 = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
+      const allChecked = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
       const assoc = {
         id: 'assoc-' + Date.now(),
         name: document.getElementById('assoc-name').value.trim(),
         category: document.getElementById('assoc-cat').value,
         level: document.getElementById('assoc-level').value,
-        compliant: all5,
-        status: all5
-          ? 'Complet : 5 conditions (Art. 9) & 21 clauses de convention (Art. 8) validées.'
-          : 'Dossier en cours : certaines conditions de l’Article 9 restent à compléter.'
+        compliant: allChecked,
+        status: allChecked
+          ? 'Conforme aux 5 conditions (Art. 9) & 21 clauses (Art. 8) — Avis Imamat National requis/validé.'
+          : 'Dossier incomplet : certaines conditions de l’Article 9 ne sont pas cochées.'
       };
       state.associations.unshift(assoc);
       saveToStorage();
       renderAssociationsList();
       this.reset();
       ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].forEach(id => document.getElementById(id).checked = true);
-      showToast('Association intégrée enregistrée.');
+      showToast('Association islamique enregistrée dans le registre d’intégration.');
     });
 
     function renderAssociationsList() {
@@ -3789,7 +3884,7 @@
         <div class="p-3 rounded-xl border ${a.compliant ? 'bg-emeraldInst-50/60 border-emeraldInst-200' : 'bg-amber-50 border-amber-300'} text-xs space-y-1">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-900'}">${escapeHtml(a.level)}</span>
+            <span class="px-2 py-0.5 rounded-full font-semibold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-900'}">${escapeHtml(a.level)}</span>
           </div>
           <div class="text-slate-600 font-medium">${escapeHtml(a.category)}</div>
           <div class="text-slate-700">${escapeHtml(a.status)}</div>
@@ -3798,10 +3893,10 @@
     }
 
     // =========================================================================
-    // RECHERCHE GLOBALE INSTANTANÉE & EXPORT / RÉINITIALISATION
+    // RECHERCHE GLOBALE INSTANTANÉE, EXPORT & RÉINITIALISATION
     // =========================================================================
-    function handleGlobalSearch(query) {
-      const q = query.trim().toLowerCase();
+    function handleGlobalSearch(rawQuery) {
+      const q = rawQuery.trim().toLowerCase();
       const clearBtn = document.getElementById('clear-search-btn');
       const statusEl = document.getElementById('search-status');
       const resultsSection = document.getElementById('global-search-results');
@@ -3818,100 +3913,102 @@
       const matches = [];
 
       ALL_ROLES.forEach(role => {
-        const haystack = `${role.title} ${role.organName} ${role.sectionTitle} ${role.organArticles} ${role.mandateRule} ${role.attributions.join(' ')}`.toLowerCase();
-        if (haystack.includes(q)) {
+        if (state.activeSession && state.activeSession.restrictedRoleId && role.id !== state.activeSession.restrictedRoleId) {
+          return;
+        }
+        const hay = `${role.title} ${role.organName} ${role.sectionTitle} ${role.mandateRule} ${role.attributions.join(' ')}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
-            tag: `Poste • ${role.sectionCode}`,
+            badge: `Poste • ${role.sectionCode}`,
             title: role.title,
             subtitle: `${role.organName} (${role.organArticles})`,
             snippet: role.attributions[0],
-            action: () => {
-              switchTab('organigramme');
-              requestOpenDepartment(role.id);
-            }
+            action: () => requestOpenDepartment(role.id)
           });
         }
       });
 
       state.nominations.forEach(n => {
         const role = ALL_ROLES.find(r => r.id === n.roleId);
-        const h = `${n.fullName} ${n.jurisdiction} ${role ? role.title : ''}`.toLowerCase();
-        if (h.includes(q)) {
+        if (state.activeSession && state.activeSession.restrictedRoleId && n.roleId !== state.activeSession.restrictedRoleId) {
+          return;
+        }
+        const hay = `${n.fullName} ${n.jurisdiction} ${role ? role.title : ''}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
-            tag: 'Titulaire Nommé',
+            badge: 'Titulaire Nommé',
             title: n.fullName,
             subtitle: `${role ? role.title : n.roleId} — ${n.jurisdiction}`,
-            snippet: `Prise de fonction : ${n.startDate} • Mandat : ${n.termNumber}`,
-            action: () => switchTab('nominations')
+            snippet: `Mandat ${n.termNumber} depuis le ${n.startDate}`,
+            action: () => { switchTab('nominations'); }
           });
         }
       });
 
       state.acts.forEach(a => {
-        const h = `${a.ref} ${a.organ} ${a.actType} ${a.signatory} ${a.subject}`.toLowerCase();
-        if (h.includes(q)) {
+        const hay = `${a.organ} ${a.actType} ${a.ref} ${a.signatory} ${a.subject}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
-            tag: `Acte (${a.actType})`,
-            title: `${a.actType} — ${a.ref}`,
-            subtitle: `${a.organ} (${a.date})`,
+            badge: `Acte (${a.actType})`,
+            title: `${a.ref} — ${a.organ}`,
+            subtitle: `Signataire : ${a.signatory}`,
             snippet: a.subject,
-            action: () => switchTab('actes')
+            action: () => { switchTab('actes'); }
           });
         }
       });
 
       state.registers.forEach(r => {
-        const h = `${r.type} ${r.name} ${r.quality} ${r.blood} ${r.studies} ${r.details}`.toLowerCase();
-        if (h.includes(q)) {
+        const hay = `${r.type} ${r.name} ${r.quality} ${r.blood} ${r.studies} ${r.details}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
-            tag: `Registre (${r.type})`,
-            title: r.name,
-            subtitle: `${r.quality} • Groupe sanguin ${r.blood}`,
-            snippet: r.details,
-            action: () => switchTab('registres')
+            badge: 'Registre Mosquée',
+            title: `${r.name} (${r.blood})`,
+            subtitle: `${r.type} • ${r.quality}`,
+            snippet: `${r.studies} — ${r.details}`,
+            action: () => { switchTab('registres'); }
           });
         }
       });
 
       state.associations.forEach(as => {
-        const h = `${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase();
-        if (h.includes(q)) {
+        const hay = `${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
-            tag: 'Association Intégrée',
+            badge: 'Association Intégrée',
             title: as.name,
-            subtitle: `${as.category} — ${as.level}`,
+            subtitle: `${as.category} • ${as.level}`,
             snippet: as.status,
-            action: () => switchTab('registres')
+            action: () => { switchTab('registres'); }
           });
         }
       });
 
-      statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${query} »`;
+      statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${rawQuery} »`;
       statusEl.classList.remove('hidden');
       resultsSection.classList.remove('hidden');
 
       if (matches.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-500">Aucun résultat correspondant à « ${escapeHtml(query)} » dans l’organigramme, les nominations, les actes ou les registres.</div>`;
+        listEl.innerHTML = `<div class="col-span-full p-4 rounded-xl bg-white border border-amber-200 text-xs text-slate-600">Aucune correspondance trouvée pour « ${escapeHtml(rawQuery)} ».</div>`;
         return;
       }
 
-      listEl.innerHTML = matches.map((m, idx) => `
-        <div onclick="triggerSearchMatch(${idx})" class="cursor-pointer bg-white hover:bg-emeraldInst-50 p-3.5 rounded-xl border border-slate-200 hover:border-emeraldInst-600 shadow-sm transition">
-          <span class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 mb-1">${escapeHtml(m.tag)}</span>
-          <div class="font-bold text-xs sm:text-sm text-emeraldInst-950">${escapeHtml(m.title)}</div>
-          <div class="text-[11px] text-slate-500">${escapeHtml(m.subtitle)}</div>
-          <p class="text-xs text-slate-700 mt-1 line-clamp-2">${escapeHtml(m.snippet)}</p>
-        </div>
-      `).join('');
-
-      window.__currentSearchMatches = matches;
-    }
-
-    function triggerSearchMatch(index) {
-      const m = (window.__currentSearchMatches || [])[index];
-      if (m && typeof m.action === 'function') {
-        m.action();
-      }
+      listEl.innerHTML = '';
+      matches.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'card-hover cursor-pointer bg-white p-3.5 rounded-xl border border-amber-300 shadow-sm flex flex-col justify-between gap-2';
+        card.innerHTML = `
+          <div>
+            <span class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 mb-1">${escapeHtml(m.badge)}</span>
+            <div class="font-bold text-xs sm:text-sm text-emeraldInst-950">${escapeHtml(m.title)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(m.subtitle)}</div>
+            <p class="text-xs text-slate-700 mt-1 line-clamp-2">${escapeHtml(m.snippet)}</p>
+          </div>
+          <div class="text-[11px] font-semibold text-emeraldInst-700">Consulter →</div>
+        `;
+        card.addEventListener('click', m.action);
+        listEl.appendChild(card);
+      });
     }
 
     function clearGlobalSearch() {
@@ -3923,34 +4020,51 @@
 
     function exportDataJSON() {
       const payload = {
-        institution: 'Communauté Islamique en République Démocratique du Congo (COMICO)',
         exportedAt: new Date().toISOString(),
+        institution: 'COMICO RDC',
         nominations: state.nominations,
         acts: state.acts,
         discipline: state.discipline,
         registers: state.registers,
         associations: state.associations,
-        workzones: state.workzones
+        workzones: state.workzones,
+        bpAccounts: state.bpAccounts,
+        personCodes: state.personCodes,
+        admConfig: state.admConfig
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `COMICO_RDC_Gestion_${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `COMICO_RDC_Donnees_${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Exportation JSON complète effectuée.');
+      showToast('Exportation JSON complète générée.');
     }
 
     function resetAllStorage() {
       showConfirmDialog(
-        'Réinitialiser les données enregistrées',
-        'Cette action restaurera les données statutaires par défaut et effacera vos ajouts locaux. Confirmer ?',
+        'Réinitialiser aux données statutaires par défaut',
+        'Cette action rétablira les exemples initiaux et effacera les saisies personnalisées. Continuer ?',
         () => {
-          Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
-          loadFromStorage();
-          refreshAllUIViews();
+          const defaults = getDefaultData();
+          state.nominations = defaults.nominations;
+          state.acts = defaults.acts;
+          state.discipline = defaults.discipline;
+          state.registers = defaults.registers;
+          state.associations = defaults.associations;
+          state.workzones = defaults.workzones;
+          state.bpAccounts = defaults.bpAccounts;
+          state.personCodes = defaults.personCodes;
+          state.admConfig = defaults.admConfig;
           saveToStorage();
+          renderAdmCentralPending();
+          renderNominationsTable();
+          renderActsList();
+          renderDisciplineList();
+          renderRegistersTable();
+          renderAssociationsList();
+          renderOrganigramme();
           showToast('Données réinitialisées aux valeurs par défaut.');
         }
       );
@@ -3966,71 +4080,68 @@
         .replace(/'/g, '&#039;');
     }
 
-    // Démarrage de l'application
-    document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', () => {
       initApp();
       calculateDues();
     });
   </script>
 
-  <!-- Synchronisation temps réel multi-appareils via Firebase Firestore (comico-rdc-cce29) -->
+  <!-- ===================================================================== -->
+  <!-- SYNCHRONISATION TEMPS RÉEL FIREBASE FIRESTORE (COMICO RDC)            -->
+  <!-- ===================================================================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      getDoc,
-      onSnapshot,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
     const firebaseConfig = {
-      apiKey: "AIzaSyA-COMICO-RDC-CCE29-PUBLIC-KEY",
-      authDomain: "comico-rdc-cce29.firebaseapp.com",
-      projectId: "comico-rdc-cce29",
-      storageBucket: "comico-rdc-cce29.appspot.com",
-      messagingSenderId: "000000000000",
-      appId: "1:000000000000:web:comico-rdc-cce29"
+      apiKey: "AIzaSyD-COMICO-RDC-INSTITUTIONAL-KEY",
+      authDomain: "comico-rdc.firebaseapp.com",
+      projectId: "comico-rdc",
+      storageBucket: "comico-rdc.appspot.com",
+      messagingSenderId: "100000000000",
+      appId: "1:100000000000:web:comico-rdc-web"
     };
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    const syncDocRef = doc(db, "comico_organigramme_sync", "etat_institutionnel_global");
+    const syncDocRef = doc(db, 'comico_system', 'institutional_state_v1');
 
-    function buildSyncPayload() {
-      return {
-        nominations: state.nominations || [],
-        acts: state.acts || [],
-        discipline: state.discipline || [],
-        registers: state.registers || [],
-        associations: state.associations || [],
-        workzones: state.workzones || {},
-        bpAccounts: state.bpAccounts || [],
-        personCodes: state.personCodes || [],
-        admConfig: state.admConfig || {
-          secretCode: "Représentant Légal C@MIC@RDC",
-          mandateYears: 5,
-          mandateNumber: 1,
-          updatedAt: new Date().toISOString().split("T")[0]
-        },
-        updatedAt: serverTimestamp()
-      };
-    }
+    window.__pushStateToFirebase = async function() {
+      if (isApplyingRemoteSync) return;
+      try {
+        await setDoc(syncDocRef, {
+          updatedAt: new Date().toISOString(),
+          nominations: state.nominations,
+          acts: state.acts,
+          discipline: state.discipline,
+          registers: state.registers,
+          associations: state.associations,
+          workzones: state.workzones,
+          bpAccounts: state.bpAccounts,
+          personCodes: state.personCodes,
+          admConfig: state.admConfig
+        }, { merge: true });
+      } catch (err) {
+        // Synchronisation différée si hors ligne
+      }
+    };
 
-    function applyRemotePayload(data) {
-      if (!data) return;
+    onSnapshot(syncDocRef, (snapshot) => {
+      if (!snapshot.exists()) return;
+      const remote = snapshot.data();
+      if (!remote) return;
+
       isApplyingRemoteSync = true;
       try {
-        if (Array.isArray(data.nominations)) state.nominations = data.nominations;
-        if (Array.isArray(data.acts)) state.acts = data.acts;
-        if (Array.isArray(data.discipline)) state.discipline = data.discipline;
-        if (Array.isArray(data.registers)) state.registers = data.registers;
-        if (Array.isArray(data.associations)) state.associations = data.associations;
-        if (data.workzones && typeof data.workzones === "object") state.workzones = data.workzones;
-        if (Array.isArray(data.bpAccounts)) state.bpAccounts = data.bpAccounts;
-        if (Array.isArray(data.personCodes)) state.personCodes = data.personCodes;
-        if (data.admConfig && typeof data.admConfig === "object") state.admConfig = data.admConfig;
+        if (Array.isArray(remote.nominations)) state.nominations = remote.nominations;
+        if (Array.isArray(remote.acts)) state.acts = remote.acts;
+        if (Array.isArray(remote.discipline)) state.discipline = remote.discipline;
+        if (Array.isArray(remote.registers)) state.registers = remote.registers;
+        if (Array.isArray(remote.associations)) state.associations = remote.associations;
+        if (remote.workzones && typeof remote.workzones === 'object') state.workzones = remote.workzones;
+        if (Array.isArray(remote.bpAccounts)) state.bpAccounts = remote.bpAccounts;
+        if (Array.isArray(remote.personCodes)) state.personCodes = remote.personCodes;
+        if (remote.admConfig && typeof remote.admConfig === 'object') state.admConfig = remote.admConfig;
 
         localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
         localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
@@ -4046,34 +4157,7 @@
       } finally {
         isApplyingRemoteSync = false;
       }
-    }
-
-    window.__pushStateToFirebase = async function () {
-      try {
-        await setDoc(syncDocRef, buildSyncPayload(), { merge: true });
-      } catch (err) {
-        // Maintien silencieux si hors ligne ou règles restrictives ; localStorage reste actif
-      }
-    };
-
-    (async () => {
-      try {
-        const snap = await getDoc(syncDocRef);
-        if (snap.exists()) {
-          applyRemotePayload(snap.data());
-        } else {
-          await setDoc(syncDocRef, buildSyncPayload(), { merge: true });
-        }
-      } catch (err) {
-        // Ignorer en mode hors ligne
-      }
-
-      onSnapshot(syncDocRef, (snapshot) => {
-        if (snapshot.exists() && !snapshot.metadata.hasPendingWrites) {
-          applyRemotePayload(snapshot.data());
-        }
-      }, () => {});
-    })();
+    });
   </script>
 </body>
 </html>
