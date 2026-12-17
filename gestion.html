@@ -150,6 +150,10 @@
         pendingAction
       };
       renderApp();
+      setTimeout(() => {
+        const el = document.getElementById("charge-consigne-input");
+        if (el) el.focus();
+      }, 20);
     }
 
     function closeChargeAdminModal() {
@@ -165,12 +169,19 @@
 
     function activateChargeAdminSession(e) {
       if (e && typeof e.preventDefault === "function") e.preventDefault();
-      const consigneSaisie = (chargeModalState.consigneInput || "").trim();
-      const codeSaisi = (chargeModalState.secretInput || "").trim() || chargeAdminSession.secretCode || generateChargeSecretCode();
+      const inputEl = document.getElementById("charge-consigne-input");
+      const rawConsigne = inputEl ? inputEl.value : chargeModalState.consigneInput;
+      const consigneSaisie = String(rawConsigne || "").trim();
+      const codeSaisi = String(chargeModalState.secretInput || "").trim() || chargeAdminSession.secretCode || generateChargeSecretCode();
 
       if (consigneSaisie !== CHARGE_CONSIGNE_REQUISE) {
+        chargeModalState.consigneInput = rawConsigne || "";
         chargeModalState.errorMsg = "Consigne invalide. Veuillez réessayer.";
         renderApp();
+        setTimeout(() => {
+          const el = document.getElementById("charge-consigne-input");
+          if (el) el.focus();
+        }, 20);
         return;
       }
 
@@ -182,10 +193,19 @@
       };
 
       const actionToRun = chargeModalState.pendingAction;
-      closeChargeAdminModal();
+      chargeModalState = {
+        open: false,
+        consigneInput: "",
+        secretInput: "",
+        errorMsg: "",
+        pendingAction: null
+      };
+      renderApp();
       notify(`Accès Chargé Admin activé • Code secret : ${codeSaisi} • Consigne validée.`);
       if (typeof actionToRun === "function") {
-        actionToRun();
+        setTimeout(() => {
+          actionToRun();
+        }, 10);
       }
     }
 
@@ -200,16 +220,20 @@
       notify("Session Chargé d'Administration fermée.");
     }
 
+    function isChargeSessionValid() {
+      return Boolean(
+        chargeAdminSession.active &&
+        chargeAdminSession.secretCode &&
+        chargeAdminSession.consigneValidee
+      );
+    }
+
     function ensureChargeAuthorizedForWrite(rubriqueKey, actionFn) {
       if (!RUBRIQUES_PROTEGEES_CHARGE.has(rubriqueKey)) {
         if (typeof actionFn === "function") actionFn();
         return true;
       }
-      if (!chargeAdminSession.active || !chargeAdminSession.secretCode || !chargeAdminSession.consigneValidee) {
-        openChargeAdminModal(actionFn);
-        return false;
-      }
-      if (chargeModalState.consigneInput && chargeModalState.consigneInput.trim() !== CHARGE_CONSIGNE_REQUISE) {
+      if (!isChargeSessionValid()) {
         openChargeAdminModal(actionFn);
         return false;
       }
@@ -217,7 +241,7 @@
     }
 
     function canDeleteProtectedRecord(record) {
-      if (!chargeAdminSession.active || !chargeAdminSession.secretCode || !chargeAdminSession.consigneValidee) {
+      if (!isChargeSessionValid()) {
         return false;
       }
       if (record && record.createdByChargeCode) {
@@ -231,7 +255,7 @@
         if (typeof actionFn === "function") actionFn();
         return true;
       }
-      if (!chargeAdminSession.active || !chargeAdminSession.secretCode || !chargeAdminSession.consigneValidee) {
+      if (!isChargeSessionValid()) {
         openChargeAdminModal(() => {
           if (canDeleteProtectedRecord(record)) {
             if (typeof actionFn === "function") actionFn();
@@ -1110,11 +1134,14 @@
       } catch (_) {
       } finally {
         syncingFromFirebase.delete(sectionKey);
-        renderApp();
+        if (!chargeModalState.open) {
+          renderApp();
+        }
       }
     }
 
     function flushPendingRemoteIfIdle() {
+      if (chargeModalState.open) return;
       const activeTag = document.activeElement?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
       const keys = Object.keys(pendingRemoteBySection);
@@ -1226,7 +1253,9 @@
         } else {
           writeLocalBackup(state);
           cloudStatus = "Synchronisé";
-          renderApp();
+          if (!chargeModalState.open) {
+            renderApp();
+          }
         }
 
         // Écoute temps réel document par document
@@ -1240,7 +1269,7 @@
               if (serialized === lastSerializedBySection[sectionKey]) return;
 
               const activeTag = document.activeElement?.tagName;
-              if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
+              if (chargeModalState.open || activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
                 pendingRemoteBySection[sectionKey] = remoteData;
                 return;
               }
@@ -1255,7 +1284,9 @@
       signInAnonymously(auth).catch((err) => {
         console.warn("Anonymous auth warning:", err);
         cloudStatus = "Auth requise";
-        renderApp();
+        if (!chargeModalState.open) {
+          renderApp();
+        }
       });
     }
 
@@ -2625,8 +2656,8 @@
             </div>
 
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Consigne d'enregistrement *</label>
-              <input type="password" autocomplete="off" required value="${escapeHtml(chargeModalState.consigneInput)}" oninput="chargeModalState.consigneInput = this.value; chargeModalState.errorMsg = '';" class="w-full px-3 py-2 font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <label for="charge-consigne-input" class="block font-semibold text-slate-700 mb-1">Consigne d'enregistrement *</label>
+              <input id="charge-consigne-input" type="password" autocomplete="off" required value="${escapeHtml(chargeModalState.consigneInput)}" oninput="chargeModalState.consigneInput = this.value; chargeModalState.errorMsg = '';" class="w-full px-3 py-2 font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600" />
             </div>
 
             ${chargeModalState.errorMsg ? `
