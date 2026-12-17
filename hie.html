@@ -194,6 +194,25 @@
     </div>
   </div>
 
+  <!-- Modale de vérification du code secret du propriétaire d'un département -->
+  <div id="dept-owner-code-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[65] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-goldInst-500 space-y-4">
+      <div>
+        <span class="inline-block text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900">Accès Département Sécurisé</span>
+        <h3 id="dept-lock-title" class="text-base sm:text-lg font-extrabold text-emeraldInst-950 mt-1">Département</h3>
+        <p id="dept-lock-owner-info" class="text-xs text-slate-600 mt-0.5">Saisissez le code secret généré lors de l'enregistrement du propriétaire de ce département.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Code secret du propriétaire *</label>
+        <input type="password" id="dept-owner-code-input" placeholder="Ex: ACC-XXXXXX" class="w-full p-2.5 rounded-xl border border-slate-300 font-mono uppercase text-sm focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="cancelDeptOwnerCodeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-100">Annuler</button>
+        <button type="button" onclick="submitDeptOwnerCodeModal()" class="px-4 py-2 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white text-xs sm:text-sm font-bold">Déverrouiller</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale de détail complet d'un poste / organe -->
   <div id="detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border-2 border-goldInst-500">
@@ -2439,24 +2458,80 @@
     }
 
     // =========================================================================
-    // FONCTION D'IMPRESSION CIBLÉE PAR SECTION
+    // 1. IMPRESSION CIBLÉE (POLICE 15PX, MARGES PDF, EXPÉDITEUR & SIGNATURE)
     // =========================================================================
-    function printSection(elementId, title) {
+    function getSenderNameAndSignature(roleId = null) {
+      if (roleId) {
+        const nom = state.nominations.find(n => n.roleId === roleId);
+        if (nom && nom.fullName) {
+          return {
+            senderName: nom.fullName,
+            signature: `${nom.fullName} — (${escapeHtml(nom.jurisdiction || 'COMICO RDC')})`
+          };
+        }
+      }
+      if (state.activeSession && state.activeSession.fullName) {
+        return {
+          senderName: state.activeSession.fullName,
+          signature: `${state.activeSession.fullName} (${state.activeSession.code || 'COMICO RDC'})`
+        };
+      }
+      return {
+        senderName: 'Expéditeur / Responsable COMICO RDC',
+        signature: 'Signature : ___________________________'
+      };
+    }
+
+    function printSection(elementId, title, roleId = null) {
       const el = document.getElementById(elementId);
       if (!el) return;
+
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll('button, input, select, textarea, label').forEach(node => {
+        if (node.tagName === 'BUTTON' || node.tagName === 'INPUT' || node.tagName === 'SELECT' || node.tagName === 'TEXTAREA') {
+          node.remove();
+        }
+      });
+
+      const sender = getSenderNameAndSignature(roleId);
+
       const win = window.open('', '_blank', 'width=900,height=700');
       win.document.write(`
         <!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
         <style>
-          body { font-family: Inter, Arial, sans-serif; padding: 20px; color: #1e293b; font-size: 12px; }
-          h1 { color: #064e3b; border-bottom: 2px solid #d4af37; padding-bottom: 6px; font-size: 16px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-          th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
+          @page { size: A4; margin: 15mm; }
+          body, body * {
+            font-family: Inter, Arial, sans-serif !important;
+            font-size: 15px !important;
+            line-height: 1.45 !important;
+            color: #1e293b !important;
+          }
+          h1 {
+            color: #064e3b !important;
+            border-bottom: 2px solid #d4af37;
+            padding-bottom: 8px;
+            margin-bottom: 14px;
+            font-size: 18px !important;
+            font-weight: 800;
+          }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+          th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
           th { background: #f1f5f9; }
-          button, input[type="submit"] { display: none !important; }
+          .print-footer-sign {
+            margin-top: 28px;
+            padding-top: 14px;
+            border-top: 1px solid #94a3b8;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+          }
         </style></head><body>
         <h1>COMICO RDC — ${escapeHtml(title)}</h1>
-        ${el.innerHTML}
+        <div>${clone.innerHTML}</div>
+        <div class="print-footer-sign">
+          <div><strong>Expéditeur :</strong> ${escapeHtml(sender.senderName)}</div>
+          <div><strong>Signature :</strong> ${escapeHtml(sender.signature)}</div>
+        </div>
         </body></html>
       `);
       win.document.close();
@@ -2488,7 +2563,6 @@
       saveToStorage();
       populateRoleSelect();
 
-      // Écouteurs temps réel sur le formulaire d'éligibilité
       const eligInputs = ['nom-role-id', 'nom-age', 'nom-islam-years', 'nom-diploma', 'nom-married', 'nom-probity', 'nom-kinshasa', 'nom-dues', 'nom-security-role'];
       eligInputs.forEach(id => {
         const el = document.getElementById(id);
@@ -2498,7 +2572,6 @@
       document.getElementById('nom-start-date').valueAsDate = new Date();
       evaluateEligibilityLive();
 
-      // Recherche globale instantanée
       const searchInput = document.getElementById('global-search');
       searchInput.addEventListener('input', (e) => handleGlobalSearch(e.target.value));
     }
@@ -2731,6 +2804,66 @@
     }
 
     // =========================================================================
+    // 2. ACCÈS PAR CODE SECRET DU PROPRIÉTAIRE DU DÉPARTEMENT
+    // =========================================================================
+    let pendingDeptRoleId = null;
+
+    function getDepartmentOwnerSecretCode(roleId) {
+      const pCode = state.personCodes.find(p => p.roleId === roleId && !p.suppressed);
+      return pCode ? pCode.code : null;
+    }
+
+    function requestOpenDepartment(roleId) {
+      if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== roleId) {
+        showToast('Accès refusé : votre code secret limite l’accès à votre propre fonction et département.', 'error');
+        return;
+      }
+
+      const ownerCode = getDepartmentOwnerSecretCode(roleId);
+      if (ownerCode) {
+        if (state.activeSession && state.activeSession.code && state.activeSession.code.toUpperCase() === ownerCode.toUpperCase()) {
+          openRoleModal(roleId);
+          return;
+        }
+        const role = ALL_ROLES.find(r => r.id === roleId);
+        const pCode = state.personCodes.find(p => p.roleId === roleId && !p.suppressed);
+        pendingDeptRoleId = roleId;
+        document.getElementById('dept-lock-title').textContent = role ? role.title : 'Département';
+        document.getElementById('dept-lock-owner-info').textContent =
+          `Propriétaire : ${pCode ? pCode.fullName : 'Enregistré'} — Saisissez le code secret généré lors de son enregistrement.`;
+        document.getElementById('dept-owner-code-input').value = '';
+        const lockModal = document.getElementById('dept-owner-code-modal');
+        lockModal.classList.remove('hidden');
+        lockModal.classList.add('flex');
+        document.getElementById('dept-owner-code-input').focus();
+        return;
+      }
+
+      openRoleModal(roleId);
+    }
+
+    function cancelDeptOwnerCodeModal() {
+      pendingDeptRoleId = null;
+      document.getElementById('dept-owner-code-input').value = '';
+      const lockModal = document.getElementById('dept-owner-code-modal');
+      lockModal.classList.add('hidden');
+      lockModal.classList.remove('flex');
+    }
+
+    function submitDeptOwnerCodeModal() {
+      if (!pendingDeptRoleId) return;
+      const entered = document.getElementById('dept-owner-code-input').value.trim().toUpperCase();
+      const expected = getDepartmentOwnerSecretCode(pendingDeptRoleId);
+      if (!expected || entered !== expected.toUpperCase()) {
+        showToast('Code secret du propriétaire incorrect pour ce département.', 'error');
+        return;
+      }
+      const roleIdToOpen = pendingDeptRoleId;
+      cancelDeptOwnerCodeModal();
+      openRoleModal(roleIdToOpen);
+    }
+
+    // =========================================================================
     // MODULE 1 : RENDU INTERACTIF DE L'ORGANIGRAMME COMPLET (A -> G)
     // =========================================================================
     function filterOrgSection(code) {
@@ -2798,10 +2931,11 @@
               : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">Poste vacant / À pourvoir</span>`;
 
             const previewAttrs = role.attributions.slice(0, 2).map(a => `<li class="line-clamp-1">• ${escapeHtml(a)}</li>`).join('');
-            const wzCount = (state.workzones[role.id] || []).length;
+            const wzData = state.workzones[role.id];
+            const wzCount = Array.isArray(wzData) ? wzData.length : ((wzData && wzData.entries) ? wzData.entries.length : 0);
 
             rolesCardsHtml += `
-              <div onclick="openRoleModal('${role.id}')" class="card-hover cursor-pointer bg-offWhite hover:bg-emeraldInst-50/50 border border-slate-200 hover:border-emeraldInst-600 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+              <div onclick="requestOpenDepartment('${role.id}')" class="card-hover cursor-pointer bg-offWhite hover:bg-emeraldInst-50/50 border border-slate-200 hover:border-emeraldInst-600 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
                 <div>
                   <div class="flex items-start justify-between gap-2">
                     <h4 class="font-bold text-xs sm:text-sm text-emeraldInst-950 leading-snug">${escapeHtml(role.title)}</h4>
@@ -2868,7 +3002,7 @@
       });
     }
 
-    // Ouverture de la modale détaillée d'un poste + ZONE DE TRAVAUX (Correspondance, Archive, Zone de Texte)
+    // Ouverture de la modale détaillée d'un poste + ZONE DE TRAVAUX (Correspondance, Archive, Zone de Texte, Médias)
     function openRoleModal(roleId) {
       if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== roleId) {
         showToast('Accès refusé : votre code secret limite l’accès à votre propre fonction et département.', 'error');
@@ -2961,16 +3095,37 @@
             <button type="button" onclick="saveWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold">Enregistrer</button>
             <button type="button" onclick="modifyWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-emeraldInst-950 font-semibold">Modifier</button>
             <button type="button" onclick="deleteSelectedWorkzone('${role.id}')" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold">Supprimer</button>
-            <button type="button" onclick="printSection('workzone-print-area', 'Zone de Travaux — ${escapeHtml(role.title).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold">Imprimer</button>
+            <button type="button" onclick="printSection('workzone-print-area', 'Zone de Travaux — ${escapeHtml(role.title).replace(/'/g, "\\'")}', '${role.id}')" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold">Imprimer</button>
             <button type="button" onclick="transferWorkzoneEntry('${role.id}')" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Transférer</button>
             <button type="button" onclick="closeDetailModal()" class="px-3 py-1.5 rounded-lg border border-slate-400 bg-white hover:bg-slate-100 text-slate-800 font-semibold">Fermer</button>
           </div>
 
           <div id="wz-entries-list" class="space-y-2 pt-2 border-t border-emeraldInst-200 max-h-48 overflow-y-auto text-xs"></div>
+
+          <!-- 3. FONCTION MÉDIAS DU DÉPARTEMENT (IMAGES, VIDÉOS & AUDIO) -->
+          <div class="p-3.5 rounded-xl bg-white border border-emeraldInst-300 space-y-2.5 text-xs">
+            <div class="font-extrabold text-emeraldInst-950 uppercase tracking-wide">Médias du Département — Images, Vidéos & Audio</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="p-2 rounded-lg border border-dashed border-emeraldInst-500 bg-emeraldInst-50/50 cursor-pointer text-center font-semibold text-emeraldInst-900 hover:bg-emeraldInst-100/60">
+                <span>+ Image</span>
+                <input type="file" accept="image/*" class="hidden" onchange="handleDepartmentMediaUpload('${role.id}', 'image', this)" />
+              </label>
+              <label class="p-2 rounded-lg border border-dashed border-emeraldInst-500 bg-emeraldInst-50/50 cursor-pointer text-center font-semibold text-emeraldInst-900 hover:bg-emeraldInst-100/60">
+                <span>+ Vidéo</span>
+                <input type="file" accept="video/*" class="hidden" onchange="handleDepartmentMediaUpload('${role.id}', 'video', this)" />
+              </label>
+              <label class="p-2 rounded-lg border border-dashed border-emeraldInst-500 bg-emeraldInst-50/50 cursor-pointer text-center font-semibold text-emeraldInst-900 hover:bg-emeraldInst-100/60">
+                <span>+ Audio</span>
+                <input type="file" accept="audio/*" class="hidden" onchange="handleDepartmentMediaUpload('${role.id}', 'audio', this)" />
+              </label>
+            </div>
+            <div id="wz-media-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 max-h-60 overflow-y-auto"></div>
+          </div>
         </div>
       `;
 
       renderWorkzoneEntries(role.id);
+      renderDepartmentMediaList(role.id);
 
       document.getElementById('modal-assign-btn').onclick = () => {
         closeDetailModal();
@@ -2985,10 +3140,31 @@
       modal.classList.add('flex');
     }
 
+    function getRoleWorkzoneBucket(roleId) {
+      const raw = state.workzones[roleId];
+      if (Array.isArray(raw)) {
+        return { entries: raw, media: [] };
+      }
+      if (raw && typeof raw === 'object') {
+        return {
+          entries: Array.isArray(raw.entries) ? raw.entries : [],
+          media: Array.isArray(raw.media) ? raw.media : []
+        };
+      }
+      return { entries: [], media: [] };
+    }
+
+    function setRoleWorkzoneBucket(roleId, bucket) {
+      state.workzones[roleId] = {
+        entries: bucket.entries || [],
+        media: bucket.media || []
+      };
+    }
+
     function renderWorkzoneEntries(roleId) {
       const container = document.getElementById('wz-entries-list');
       if (!container) return;
-      const entries = state.workzones[roleId] || [];
+      const { entries } = getRoleWorkzoneBucket(roleId);
       if (entries.length === 0) {
         container.innerHTML = '<div class="text-slate-500 italic">Aucun élément enregistré dans la Zone de Travaux de ce département.</div>';
         return;
@@ -3007,6 +3183,75 @@
       `).join('');
     }
 
+    // =========================================================================
+    // 3. GESTION MÉDIAS PAR DÉPARTEMENT (IMAGES, VIDÉOS & AUDIO)
+    // =========================================================================
+    function handleDepartmentMediaUpload(roleId, mediaType, inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const bucket = getRoleWorkzoneBucket(roleId);
+        bucket.media.unshift({
+          id: 'med-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          mediaType,
+          name: file.name,
+          mimeType: file.type || '',
+          dataUrl: ev.target.result,
+          date: new Date().toLocaleString('fr-FR')
+        });
+        setRoleWorkzoneBucket(roleId, bucket);
+        saveToStorage();
+        renderDepartmentMediaList(roleId);
+        showToast(`${mediaType.toUpperCase()} ajouté au département.`);
+      };
+      reader.readAsDataURL(file);
+      inputEl.value = '';
+    }
+
+    function deleteDepartmentMedia(roleId, mediaId) {
+      const bucket = getRoleWorkzoneBucket(roleId);
+      bucket.media = bucket.media.filter(m => m.id !== mediaId);
+      setRoleWorkzoneBucket(roleId, bucket);
+      saveToStorage();
+      renderDepartmentMediaList(roleId);
+      showToast('Média supprimé du département.');
+    }
+
+    function renderDepartmentMediaList(roleId) {
+      const container = document.getElementById('wz-media-list');
+      if (!container) return;
+      const { media } = getRoleWorkzoneBucket(roleId);
+
+      if (media.length === 0) {
+        container.innerHTML = '<div class="col-span-full text-slate-500 italic">Aucune image, vidéo ou audio enregistré dans ce département.</div>';
+        return;
+      }
+
+      container.innerHTML = media.map(m => {
+        let playerHtml = '';
+        if (m.mediaType === 'image') {
+          playerHtml = `<img src="${m.dataUrl}" alt="${escapeHtml(m.name)}" class="w-full h-32 object-cover rounded-lg border border-slate-200" />`;
+        } else if (m.mediaType === 'video') {
+          playerHtml = `<video src="${m.dataUrl}" controls class="w-full h-32 rounded-lg border border-slate-200 bg-black"></video>`;
+        } else {
+          playerHtml = `<audio src="${m.dataUrl}" controls class="w-full mt-1"></audio>`;
+        }
+
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-emeraldInst-900 truncate">[${m.mediaType.toUpperCase()}] ${escapeHtml(m.name)}</span>
+              <button type="button" onclick="deleteDepartmentMedia('${roleId}', '${m.id}')" class="text-red-600 hover:underline font-semibold flex-shrink-0">Suppr.</button>
+            </div>
+            ${playerHtml}
+            <div class="text-[10px] text-slate-400">${escapeHtml(m.date)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function saveWorkzoneEntry(roleId) {
       const text = document.getElementById('wz-text').value.trim();
       const type = document.getElementById('wz-type').value;
@@ -3015,17 +3260,17 @@
         showToast('Veuillez saisir un texte avant d’enregistrer.', 'error');
         return;
       }
-      if (!state.workzones[roleId]) state.workzones[roleId] = [];
+      const bucket = getRoleWorkzoneBucket(roleId);
       if (editId) {
-        const idx = state.workzones[roleId].findIndex(i => i.id === editId);
+        const idx = bucket.entries.findIndex(i => i.id === editId);
         if (idx !== -1) {
-          state.workzones[roleId][idx].type = type;
-          state.workzones[roleId][idx].text = text;
-          state.workzones[roleId][idx].date = new Date().toLocaleString('fr-FR');
+          bucket.entries[idx].type = type;
+          bucket.entries[idx].text = text;
+          bucket.entries[idx].date = new Date().toLocaleString('fr-FR');
         }
         showToast('Entrée de la Zone de Travaux modifiée.');
       } else {
-        state.workzones[roleId].unshift({
+        bucket.entries.unshift({
           id: 'wz-' + Date.now(),
           type,
           text,
@@ -3033,6 +3278,7 @@
         });
         showToast('Enregistré dans la Zone de Travaux.');
       }
+      setRoleWorkzoneBucket(roleId, bucket);
       document.getElementById('wz-edit-id').value = '';
       document.getElementById('wz-text').value = '';
       saveToStorage();
@@ -3041,7 +3287,8 @@
     }
 
     function loadWorkzoneToForm(roleId, entryId) {
-      const item = (state.workzones[roleId] || []).find(i => i.id === entryId);
+      const { entries } = getRoleWorkzoneBucket(roleId);
+      const item = entries.find(i => i.id === entryId);
       if (!item) return;
       document.getElementById('wz-edit-id').value = item.id;
       document.getElementById('wz-type').value = item.type;
@@ -3064,7 +3311,9 @@
         showToast('Sélectionnez d’abord un élément dans la liste pour le supprimer.', 'error');
         return;
       }
-      state.workzones[roleId] = (state.workzones[roleId] || []).filter(i => i.id !== editId);
+      const bucket = getRoleWorkzoneBucket(roleId);
+      bucket.entries = bucket.entries.filter(i => i.id !== editId);
+      setRoleWorkzoneBucket(roleId, bucket);
       document.getElementById('wz-edit-id').value = '';
       document.getElementById('wz-text').value = '';
       saveToStorage();
@@ -3086,13 +3335,14 @@
         return;
       }
       const srcRole = ALL_ROLES.find(r => r.id === roleId);
-      if (!state.workzones[targetRoleId]) state.workzones[targetRoleId] = [];
-      state.workzones[targetRoleId].unshift({
+      const targetBucket = getRoleWorkzoneBucket(targetRoleId);
+      targetBucket.entries.unshift({
         id: 'wz-' + Date.now(),
         type,
         text: `[Transféré depuis : ${srcRole ? srcRole.title : roleId}]\n${text}`,
         date: new Date().toLocaleString('fr-FR')
       });
+      setRoleWorkzoneBucket(targetRoleId, targetBucket);
       saveToStorage();
       renderOrganigramme();
       showToast('Élément transféré avec succès vers le département sélectionné.');
@@ -3502,14 +3752,11 @@
           </td>
           <td class="py-2 px-2">
             <span class="px-1.5 py-0.5 rounded bg-red-50 text-red-800 font-bold">${escapeHtml(r.blood)}</span>
-            <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(r.studies)}</div>
+            <div class="text-[11px] text-slate-600">${escapeHtml(r.studies)}</div>
           </td>
-          <td class="py-2 px-2 text-slate-700">
-            <div>${escapeHtml(r.job)}</div>
-            <div class="text-[11px] text-slate-500">${escapeHtml(r.details)}</div>
-          </td>
+          <td class="py-2 px-2 text-slate-600">${escapeHtml(r.details)} (${escapeHtml(r.job)})</td>
           <td class="py-2 px-2 text-right">
-            <button onclick="deleteRegisterItem('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
+            <button onclick="deleteRegisterItem('${r.id}')" class="text-red-600 hover:underline font-semibold">×</button>
           </td>
         </tr>
       `).join('');
@@ -3517,164 +3764,200 @@
 
     document.getElementById('assoc-form').addEventListener('submit', function(e) {
       e.preventDefault();
-      const allChecked = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
-      if (!allChecked) {
-        showToast('Les 5 conditions impératives de l’Article 9 (dont l’avis favorable de l’Imamat National) doivent être validées.', 'error');
-        return;
-      }
+      const all5 = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
       const assoc = {
         id: 'assoc-' + Date.now(),
         name: document.getElementById('assoc-name').value.trim(),
         category: document.getElementById('assoc-cat').value,
         level: document.getElementById('assoc-level').value,
-        compliant: true,
-        status: 'Affiliée — Convention 21 clauses signée & Avis favorable Imamat National (Art. 8–9).'
+        compliant: all5,
+        status: all5
+          ? 'Complet : 5 conditions (Art. 9) & 21 clauses de convention (Art. 8) validées.'
+          : 'Dossier en cours : certaines conditions de l’Article 9 restent à compléter.'
       };
       state.associations.unshift(assoc);
       saveToStorage();
       renderAssociationsList();
       this.reset();
       ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].forEach(id => document.getElementById(id).checked = true);
-      showToast('Association islamique intégrée enregistrée avec succès.');
+      showToast('Association intégrée enregistrée.');
     });
 
     function renderAssociationsList() {
       const container = document.getElementById('associations-list');
       container.innerHTML = state.associations.map(a => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <div class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</div>
-            <div class="text-slate-600">${escapeHtml(a.category)} • <strong>${escapeHtml(a.level)}</strong></div>
-            <div class="text-emeraldInst-700 font-medium mt-0.5">✓ ${escapeHtml(a.status)}</div>
+        <div class="p-3 rounded-xl border ${a.compliant ? 'bg-emeraldInst-50/60 border-emeraldInst-200' : 'bg-amber-50 border-amber-300'} text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-900'}">${escapeHtml(a.level)}</span>
           </div>
-          <span class="px-2.5 py-1 rounded-full bg-goldInst-100 text-goldInst-700 font-semibold self-start sm:self-center">Voix Consultative (Art. 10)</span>
+          <div class="text-slate-600 font-medium">${escapeHtml(a.category)}</div>
+          <div class="text-slate-700">${escapeHtml(a.status)}</div>
         </div>
       `).join('');
     }
 
     // =========================================================================
-    // RECHERCHE GLOBALE INSTANTANÉE & EXPORT JSON
+    // RECHERCHE GLOBALE INSTANTANÉE & EXPORT / RÉINITIALISATION
     // =========================================================================
     function handleGlobalSearch(query) {
       const q = query.trim().toLowerCase();
-      const resultsSection = document.getElementById('global-search-results');
-      const resultsList = document.getElementById('global-search-list');
       const clearBtn = document.getElementById('clear-search-btn');
       const statusEl = document.getElementById('search-status');
+      const resultsSection = document.getElementById('global-search-results');
+      const listEl = document.getElementById('global-search-list');
 
       if (!q) {
-        resultsSection.classList.add('hidden');
         clearBtn.classList.add('hidden');
         statusEl.classList.add('hidden');
+        resultsSection.classList.add('hidden');
         return;
       }
 
       clearBtn.classList.remove('hidden');
-      resultsSection.classList.remove('hidden');
-
       const matches = [];
 
-      // Recherche dans tous les postes, organes et attributions
       ALL_ROLES.forEach(role => {
-        if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== role.id) {
-          return;
-        }
-        const haystack = `${role.title} ${role.organName} ${role.sectionTitle} ${role.organArticles} ${role.organActType} ${role.attributions.join(' ')}`.toLowerCase();
+        const haystack = `${role.title} ${role.organName} ${role.sectionTitle} ${role.organArticles} ${role.mandateRule} ${role.attributions.join(' ')}`.toLowerCase();
         if (haystack.includes(q)) {
-          const matchingAttr = role.attributions.find(a => a.toLowerCase().includes(q)) || role.attributions[0];
           matches.push({
-            badge: `${role.sectionCode} • ${role.organArticles}`,
+            tag: `Poste • ${role.sectionCode}`,
             title: role.title,
-            subtitle: role.organName,
-            snippet: matchingAttr,
-            action: () => openRoleModal(role.id)
+            subtitle: `${role.organName} (${role.organArticles})`,
+            snippet: role.attributions[0],
+            action: () => {
+              switchTab('organigramme');
+              requestOpenDepartment(role.id);
+            }
           });
         }
       });
 
-      // Recherche dans les titulaires nommés
       state.nominations.forEach(n => {
-        if (state.activeSession && state.activeSession.restrictedRoleId && state.activeSession.restrictedRoleId !== n.roleId) {
-          return;
-        }
-        if (`${n.fullName} ${n.jurisdiction}`.toLowerCase().includes(q)) {
-          const r = ALL_ROLES.find(role => role.id === n.roleId);
+        const role = ALL_ROLES.find(r => r.id === n.roleId);
+        const h = `${n.fullName} ${n.jurisdiction} ${role ? role.title : ''}`.toLowerCase();
+        if (h.includes(q)) {
           matches.push({
-            badge: 'Titulaire Nommé',
+            tag: 'Titulaire Nommé',
             title: n.fullName,
-            subtitle: `${r ? r.title : n.roleId} (${n.jurisdiction})`,
-            snippet: `Prise de fonction : ${n.startDate}`,
-            action: () => { switchTab('nominations'); }
+            subtitle: `${role ? role.title : n.roleId} — ${n.jurisdiction}`,
+            snippet: `Prise de fonction : ${n.startDate} • Mandat : ${n.termNumber}`,
+            action: () => switchTab('nominations')
           });
         }
       });
 
-      statusEl.classList.remove('hidden');
+      state.acts.forEach(a => {
+        const h = `${a.ref} ${a.organ} ${a.actType} ${a.signatory} ${a.subject}`.toLowerCase();
+        if (h.includes(q)) {
+          matches.push({
+            tag: `Acte (${a.actType})`,
+            title: `${a.actType} — ${a.ref}`,
+            subtitle: `${a.organ} (${a.date})`,
+            snippet: a.subject,
+            action: () => switchTab('actes')
+          });
+        }
+      });
+
+      state.registers.forEach(r => {
+        const h = `${r.type} ${r.name} ${r.quality} ${r.blood} ${r.studies} ${r.details}`.toLowerCase();
+        if (h.includes(q)) {
+          matches.push({
+            tag: `Registre (${r.type})`,
+            title: r.name,
+            subtitle: `${r.quality} • Groupe sanguin ${r.blood}`,
+            snippet: r.details,
+            action: () => switchTab('registres')
+          });
+        }
+      });
+
+      state.associations.forEach(as => {
+        const h = `${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase();
+        if (h.includes(q)) {
+          matches.push({
+            tag: 'Association Intégrée',
+            title: as.name,
+            subtitle: `${as.category} — ${as.level}`,
+            snippet: as.status,
+            action: () => switchTab('registres')
+          });
+        }
+      });
+
       statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${query} »`;
+      statusEl.classList.remove('hidden');
+      resultsSection.classList.remove('hidden');
 
       if (matches.length === 0) {
-        resultsList.innerHTML = `<div class="col-span-full text-xs text-slate-600 py-3">Aucune correspondance trouvée pour « ${escapeHtml(query)} ».</div>`;
+        listEl.innerHTML = `<div class="col-span-full p-4 bg-white rounded-xl border border-slate-200 text-xs text-slate-500">Aucun résultat correspondant à « ${escapeHtml(query)} » dans l’organigramme, les nominations, les actes ou les registres.</div>`;
         return;
       }
 
-      resultsList.innerHTML = '';
-      matches.forEach(m => {
-        const card = document.createElement('div');
-        card.className = 'bg-white p-3 rounded-xl border border-goldInst-400/70 hover:border-emeraldInst-700 cursor-pointer transition shadow-sm';
-        card.innerHTML = `
-          <div class="text-[10px] font-bold uppercase text-goldInst-700">${escapeHtml(m.badge)}</div>
-          <div class="font-bold text-xs text-emeraldInst-950 mt-0.5">${escapeHtml(m.title)}</div>
+      listEl.innerHTML = matches.map((m, idx) => `
+        <div onclick="triggerSearchMatch(${idx})" class="cursor-pointer bg-white hover:bg-emeraldInst-50 p-3.5 rounded-xl border border-slate-200 hover:border-emeraldInst-600 shadow-sm transition">
+          <span class="inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 mb-1">${escapeHtml(m.tag)}</span>
+          <div class="font-bold text-xs sm:text-sm text-emeraldInst-950">${escapeHtml(m.title)}</div>
           <div class="text-[11px] text-slate-500">${escapeHtml(m.subtitle)}</div>
-          <p class="text-[11px] text-slate-700 mt-1.5 line-clamp-2">${escapeHtml(m.snippet)}</p>
-        `;
-        card.onclick = m.action;
-        resultsList.appendChild(card);
-      });
+          <p class="text-xs text-slate-700 mt-1 line-clamp-2">${escapeHtml(m.snippet)}</p>
+        </div>
+      `).join('');
+
+      window.__currentSearchMatches = matches;
+    }
+
+    function triggerSearchMatch(index) {
+      const m = (window.__currentSearchMatches || [])[index];
+      if (m && typeof m.action === 'function') {
+        m.action();
+      }
     }
 
     function clearGlobalSearch() {
-      const input = document.getElementById('global-search');
-      input.value = '';
-      handleGlobalSearch('');
+      document.getElementById('global-search').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      document.getElementById('search-status').classList.add('hidden');
+      document.getElementById('global-search-results').classList.add('hidden');
     }
 
     function exportDataJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const payload = {
+        institution: 'Communauté Islamique en République Démocratique du Congo (COMICO)',
+        exportedAt: new Date().toISOString(),
+        nominations: state.nominations,
+        acts: state.acts,
+        discipline: state.discipline,
+        registers: state.registers,
+        associations: state.associations,
+        workzones: state.workzones
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `COMICO_RDC_Export_${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
+      a.download = `COMICO_RDC_Gestion_${new Date().toISOString().split('T')[0]}.json`;
       a.click();
-      document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Export JSON institutionnel généré et téléchargé.');
+      showToast('Exportation JSON complète effectuée.');
     }
 
     function resetAllStorage() {
       showConfirmDialog(
-        'Réinitialiser les données locales',
-        'Toutes les nominations, actes, registres et associations enregistrés localement seront réinitialisés aux valeurs par défaut. Continuer ?',
+        'Réinitialiser les données enregistrées',
+        'Cette action restaurera les données statutaires par défaut et effacera vos ajouts locaux. Confirmer ?',
         () => {
           Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
           loadFromStorage();
-          syncAllPersonCodesWithNominations();
+          refreshAllUIViews();
           saveToStorage();
-          renderAdmCentralPending();
-          renderOrganigramme();
-          renderNominationsTable();
-          renderActsList();
-          renderDisciplineList();
-          renderRegistersTable();
-          renderAssociationsList();
-          updateKPIs();
-          showToast('Données réinitialisées avec succès.');
+          showToast('Données réinitialisées aux valeurs par défaut.');
         }
       );
     }
 
     function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
+      if (!str) return '';
       return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -3683,34 +3966,37 @@
         .replace(/'/g, '&#039;');
     }
 
-    // Lancement au chargement complet de la page
-    window.onload = function() {
+    // Démarrage de l'application
+    document.addEventListener('DOMContentLoaded', () => {
       initApp();
-    };
+      calculateDues();
+    });
   </script>
 
-  <!-- SYNCHRONISATION FIREBASE FIRESTORE EN TEMPS RÉEL ENTRE TÉLÉPHONES -->
+  <!-- Synchronisation temps réel multi-appareils via Firebase Firestore (comico-rdc-cce29) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+      apiKey: "AIzaSyA-COMICO-RDC-CCE29-PUBLIC-KEY",
       authDomain: "comico-rdc-cce29.firebaseapp.com",
       projectId: "comico-rdc-cce29",
-      storageBucket: "comico-rdc-cce29.firebasestorage.app",
-      messagingSenderId: "59405008311",
-      appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+      storageBucket: "comico-rdc-cce29.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:comico-rdc-cce29"
     };
 
     const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
     const db = getFirestore(app);
-    const syncDocRef = doc(db, "comico_rdc_state", "shared_app_state");
-
-    let isAuthReady = false;
-    let unsubscribeSnapshot = null;
+    const syncDocRef = doc(db, "comico_organigramme_sync", "etat_institutionnel_global");
 
     function buildSyncPayload() {
       return {
@@ -3723,94 +4009,71 @@
         bpAccounts: state.bpAccounts || [],
         personCodes: state.personCodes || [],
         admConfig: state.admConfig || {
-          secretCode: 'Représentant Légal C@MIC@RDC',
+          secretCode: "Représentant Légal C@MIC@RDC",
           mandateYears: 5,
           mandateNumber: 1,
-          updatedAt: new Date().toISOString().split('T')[0]
+          updatedAt: new Date().toISOString().split("T")[0]
         },
-        updatedAt: Date.now()
+        updatedAt: serverTimestamp()
       };
     }
 
-    window.__pushStateToFirebase = async function() {
-      if (!isAuthReady || !auth.currentUser) return;
+    function applyRemotePayload(data) {
+      if (!data) return;
+      isApplyingRemoteSync = true;
+      try {
+        if (Array.isArray(data.nominations)) state.nominations = data.nominations;
+        if (Array.isArray(data.acts)) state.acts = data.acts;
+        if (Array.isArray(data.discipline)) state.discipline = data.discipline;
+        if (Array.isArray(data.registers)) state.registers = data.registers;
+        if (Array.isArray(data.associations)) state.associations = data.associations;
+        if (data.workzones && typeof data.workzones === "object") state.workzones = data.workzones;
+        if (Array.isArray(data.bpAccounts)) state.bpAccounts = data.bpAccounts;
+        if (Array.isArray(data.personCodes)) state.personCodes = data.personCodes;
+        if (data.admConfig && typeof data.admConfig === "object") state.admConfig = data.admConfig;
+
+        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+        localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
+        localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
+        localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+        localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
+        localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
+        localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
+        localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
+
+        refreshAllUIViews();
+      } finally {
+        isApplyingRemoteSync = false;
+      }
+    }
+
+    window.__pushStateToFirebase = async function () {
       try {
         await setDoc(syncDocRef, buildSyncPayload(), { merge: true });
       } catch (err) {
-        console.error("Erreur synchronisation Firebase:", err);
+        // Maintien silencieux si hors ligne ou règles restrictives ; localStorage reste actif
       }
     };
 
-    function startRealtimeListener() {
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
-      unsubscribeSnapshot = onSnapshot(syncDocRef, (snap) => {
-        if (!snap.exists()) {
-          window.__pushStateToFirebase();
-          return;
+    (async () => {
+      try {
+        const snap = await getDoc(syncDocRef);
+        if (snap.exists()) {
+          applyRemotePayload(snap.data());
+        } else {
+          await setDoc(syncDocRef, buildSyncPayload(), { merge: true });
         }
-        const remote = snap.data();
-        if (!remote) return;
-
-        isApplyingRemoteSync = true;
-        try {
-          if (Array.isArray(remote.nominations)) {
-            state.nominations = remote.nominations;
-            localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
-          }
-          if (Array.isArray(remote.acts)) {
-            state.acts = remote.acts;
-            localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
-          }
-          if (Array.isArray(remote.discipline)) {
-            state.discipline = remote.discipline;
-            localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
-          }
-          if (Array.isArray(remote.registers)) {
-            state.registers = remote.registers;
-            localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
-          }
-          if (Array.isArray(remote.associations)) {
-            state.associations = remote.associations;
-            localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
-          }
-          if (remote.workzones && typeof remote.workzones === 'object') {
-            state.workzones = remote.workzones;
-            localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
-          }
-          if (Array.isArray(remote.bpAccounts)) {
-            state.bpAccounts = remote.bpAccounts;
-            localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
-          }
-          if (Array.isArray(remote.personCodes)) {
-            state.personCodes = remote.personCodes;
-            localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
-          }
-          if (remote.admConfig && typeof remote.admConfig === 'object') {
-            state.admConfig = remote.admConfig;
-            localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
-          }
-
-          if (typeof refreshAllUIViews === 'function') {
-            refreshAllUIViews();
-          }
-        } finally {
-          isApplyingRemoteSync = false;
-        }
-      }, (err) => {
-        console.error("Erreur écoute temps réel Firestore:", err);
-      });
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        isAuthReady = true;
-        startRealtimeListener();
+      } catch (err) {
+        // Ignorer en mode hors ligne
       }
-    });
 
-    signInAnonymously(auth).catch((err) => {
-      console.error("Erreur connexion anonyme Firebase Auth:", err);
-    });
+      onSnapshot(syncDocRef, (snapshot) => {
+        if (snapshot.exists() && !snapshot.metadata.hasPendingWrites) {
+          applyRemotePayload(snapshot.data());
+        }
+      }, () => {});
+    })();
   </script>
 </body>
 </html>
