@@ -3804,37 +3804,35 @@
       saveToStorage();
       renderActsList();
       this.reset();
-      showToast(`Acte officiel (${act.actType}) archivé.`);
+      showToast(`Acte officiel (${act.actType}) archivé avec succès.`);
     });
 
     function renderActsList() {
-      const list = document.getElementById('acts-list');
-      if (state.acts.length === 0) {
-        list.innerHTML = '<div class="text-xs text-slate-400">Aucun acte archivé.</div>';
-        return;
-      }
-      list.innerHTML = state.acts.map(a => {
-        const isFatwa = a.actType === 'FATWA';
-        const badgeClass = isFatwa
-          ? 'bg-goldInst-500 text-emeraldInst-950'
-          : 'bg-emeraldInst-800 text-white';
-        return `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${badgeClass}">${escapeHtml(a.actType)} (Rang ${a.rank})</span>
-              <span class="text-[11px] font-mono text-slate-500">${escapeHtml(a.ref)} • ${a.date}</span>
-            </div>
-            <div class="text-xs font-bold text-emeraldInst-950">${escapeHtml(a.organ)} — <span class="font-normal text-slate-600">Signé : ${escapeHtml(a.signatory)}</span></div>
-            <p class="text-xs text-slate-700">${escapeHtml(a.subject)}</p>
+      const container = document.getElementById('acts-list');
+      container.innerHTML = state.acts.map(a => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emeraldInst-900">Rang ${a.rank} • ${escapeHtml(a.actType)} — ${escapeHtml(a.ref)}</span>
+            <button onclick="deleteAct('${a.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
           </div>
-        `;
-      }).join('');
+          <div class="text-slate-500">${escapeHtml(a.organ)} • Signataire : ${escapeHtml(a.signatory)} • ${a.date}</div>
+          <p class="text-slate-700">${escapeHtml(a.subject)}</p>
+        </div>
+      `).join('');
+    }
+
+    function deleteAct(id) {
+      state.acts = state.acts.filter(a => a.id !== id);
+      saveToStorage();
+      renderActsList();
+      showToast('Acte supprimé.');
     }
 
     document.getElementById('discipline-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const authSelect = document.getElementById('disc-authority');
       const days = Math.min(90, Math.max(1, parseInt(document.getElementById('disc-days').value, 10) || 30));
+
       const item = {
         id: 'disc-' + Date.now(),
         authority: authSelect.options[authSelect.selectedIndex].text,
@@ -3843,25 +3841,33 @@
         days,
         date: new Date().toISOString().split('T')[0]
       };
+
       state.discipline.unshift(item);
       saveToStorage();
       renderDisciplineList();
       this.reset();
-      showToast('Mesure disciplinaire enregistrée (plafond 90 jours respecté).');
+      showToast(`Mesure disciplinaire (${days} jours max) enregistrée.`);
     });
 
     function renderDisciplineList() {
-      const list = document.getElementById('discipline-list');
-      list.innerHTML = state.discipline.map(d => `
-        <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs flex flex-col gap-0.5">
-          <div class="flex justify-between font-bold text-red-900">
-            <span>${escapeHtml(d.target)} (${d.days} jours)</span>
-            <span>${d.date}</span>
+      const container = document.getElementById('discipline-list');
+      container.innerHTML = state.discipline.map(d => `
+        <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-red-900">${escapeHtml(d.target)} — ${d.days} jours</div>
+            <div class="text-red-800">${escapeHtml(d.reason)}</div>
+            <div class="text-[11px] text-slate-600">${escapeHtml(d.authority)} • ${d.date}</div>
           </div>
-          <div class="text-red-800">Motif : ${escapeHtml(d.reason)}</div>
-          <div class="text-[11px] text-slate-600">Autorité : ${escapeHtml(d.authority)}</div>
+          <button onclick="deleteDiscipline('${d.id}')" class="text-red-700 hover:underline font-semibold">Suppr.</button>
         </div>
       `).join('');
+    }
+
+    function deleteDiscipline(id) {
+      state.discipline = state.discipline.filter(d => d.id !== id);
+      saveToStorage();
+      renderDisciplineList();
+      showToast('Mesure disciplinaire retirée.');
     }
 
     // =========================================================================
@@ -3869,9 +3875,9 @@
     // =========================================================================
     function calculateDues() {
       const rate = Math.max(1, parseFloat(document.getElementById('ff-rate').value) || 2850);
-      const [code, monthlyStr, initStr] = document.getElementById('dues-category').value.split('|');
-      const monthlyFF = parseFloat(monthlyStr) || 0;
-      const initFF = parseFloat(initStr) || 0;
+      const [code, monthlyFFStr, initFFStr] = document.getElementById('dues-category').value.split('|');
+      const monthlyFF = parseFloat(monthlyFFStr) || 0;
+      const initFF = parseFloat(initFFStr) || 0;
       const count = Math.max(1, parseInt(document.getElementById('dues-count').value, 10) || 1);
       const months = Math.max(1, parseInt(document.getElementById('dues-months').value, 10) || 1);
       const includeInit = document.getElementById('dues-include-init').checked;
@@ -3882,9 +3888,10 @@
       const totalFC = totalFF * rate;
 
       document.getElementById('dues-result').innerHTML = `
-        <div class="text-xs text-emeraldInst-100">Total dû en Francs Fiscaux (FF) : <strong class="text-goldInst-300 text-sm">${totalFF.toLocaleString('fr-FR')} FF</strong></div>
-        <div class="text-lg font-extrabold text-white">${totalFC.toLocaleString('fr-FR')} FC</div>
-        <div class="text-[11px] text-emeraldInst-200">Détail : Droit d'intégration ${totalInitFF} FF + Cotisations ${totalMonthlyFF} FF (Taux : ${rate.toLocaleString('fr-FR')} FC / FF)</div>
+        <div class="text-xs uppercase tracking-wider text-goldInst-300 font-bold">Total Calculé (${code.replace(/_/g, ' ')})</div>
+        <div class="text-2xl font-extrabold text-white">${totalFF.toLocaleString('fr-FR')} FF</div>
+        <div class="text-sm font-semibold text-goldInst-200">≈ ${totalFC.toLocaleString('fr-FR')} FC (au taux de ${rate.toLocaleString('fr-FR')} FC / FF)</div>
+        <div class="text-[11px] text-emeraldInst-100 pt-1">Détail : Droit initial ${totalInitFF} FF + Cotisations ${months} mois : ${totalMonthlyFF} FF</div>
       `;
     }
 
@@ -3905,15 +3912,8 @@
       saveToStorage();
       renderRegistersTable();
       this.reset();
-      showToast('Inscription ajoutée au registre officiel de la mosquée.');
+      showToast('Inscription ajoutée au registre officiel de la Mosquée.');
     });
-
-    function deleteRegisterEntry(id) {
-      state.registers = state.registers.filter(r => r.id !== id);
-      saveToStorage();
-      renderRegistersTable();
-      showToast('Entrée supprimée du registre.');
-    }
 
     function renderRegistersTable() {
       const tbody = document.getElementById('registers-table-body');
@@ -3928,12 +3928,22 @@
             <div>${escapeHtml(r.studies)}</div>
             <div class="text-[11px] font-bold text-red-700">Gr. Sang. : ${escapeHtml(r.blood)}</div>
           </td>
-          <td class="py-2 px-2 text-slate-600">${escapeHtml(r.details)} <span class="text-slate-400">(${escapeHtml(r.job)})</span></td>
+          <td class="py-2 px-2">
+            <div>${escapeHtml(r.details)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.job)}</div>
+          </td>
           <td class="py-2 px-2 text-right">
-            <button onclick="deleteRegisterEntry('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
+            <button onclick="deleteRegister('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
           </td>
         </tr>
       `).join('');
+    }
+
+    function deleteRegister(id) {
+      state.registers = state.registers.filter(r => r.id !== id);
+      saveToStorage();
+      renderRegistersTable();
+      showToast('Entrée retirée du registre.');
     }
 
     document.getElementById('assoc-form').addEventListener('submit', function(e) {
@@ -3946,36 +3956,43 @@
         level: document.getElementById('assoc-level').value,
         compliant: allChecked,
         status: allChecked
-          ? 'Complet (5/5 conditions Art. 9 + 21 clauses + Avis favorable Imamat National)'
-          : 'Incomplet — En attente de régularisation des conditions de l’Article 9'
+          ? 'Dossier complet (5 conditions Art. 9 + 21 clauses + Avis Imamat National).'
+          : 'En attente de régularisation des conditions impératives d’affiliation (Art. 9).'
       };
       state.associations.unshift(assoc);
       saveToStorage();
       renderAssociationsList();
       this.reset();
-      ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].forEach(id => document.getElementById(id).checked = true);
+      ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].forEach(id => { document.getElementById(id).checked = true; });
       showToast('Association intégrée enregistrée.');
     });
 
     function renderAssociationsList() {
-      const list = document.getElementById('associations-list');
-      list.innerHTML = state.associations.map(a => `
-        <div class="p-3 rounded-xl border ${a.compliant ? 'border-emeraldInst-200 bg-emeraldInst-50/50' : 'border-amber-300 bg-amber-50'} text-xs space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</span>
-            <span class="px-2 py-0.5 rounded-full font-semibold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-900'}">${escapeHtml(a.level)}</span>
+      const container = document.getElementById('associations-list');
+      container.innerHTML = state.associations.map(a => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</div>
+            <div class="text-slate-600">${escapeHtml(a.category)} • <strong>${escapeHtml(a.level)}</strong></div>
+            <div class="mt-1 ${a.compliant ? 'text-emeraldInst-700 font-semibold' : 'text-amber-700 font-semibold'}">${a.compliant ? '✓' : '⚠'} ${escapeHtml(a.status)}</div>
           </div>
-          <div class="text-slate-600">Catégorie : ${escapeHtml(a.category)}</div>
-          <div class="text-[11px] font-medium ${a.compliant ? 'text-emeraldInst-800' : 'text-amber-900'}">${escapeHtml(a.status)}</div>
+          <button onclick="deleteAssociation('${a.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
         </div>
       `).join('');
     }
 
+    function deleteAssociation(id) {
+      state.associations = state.associations.filter(a => a.id !== id);
+      saveToStorage();
+      renderAssociationsList();
+      showToast('Association retirée.');
+    }
+
     // =========================================================================
-    // 5. RECHERCHE GLOBALE, EXPORT & RÉINITIALISATION
+    // 5. RECHERCHE GLOBALE INSTANTANÉE
     // =========================================================================
-    function handleGlobalSearch(query) {
-      const q = query.trim().toLowerCase();
+    function handleGlobalSearch(rawQuery) {
+      const q = rawQuery.trim().toLowerCase();
       const resultsSection = document.getElementById('global-search-results');
       const resultsList = document.getElementById('global-search-list');
       const clearBtn = document.getElementById('clear-search-btn');
@@ -3995,59 +4012,99 @@
         const hay = `${role.title} ${role.organName} ${role.organArticles} ${role.organActType} ${role.mandateRule} ${role.attributions.join(' ')}`.toLowerCase();
         if (hay.includes(q)) {
           matches.push({
-            type: 'Poste / Organe',
+            type: 'Poste / Attribution',
             title: role.title,
             subtitle: `${role.organName} (${role.organArticles})`,
-            roleId: role.id
+            snippet: role.attributions.find(a => a.toLowerCase().includes(q)) || role.attributions[0],
+            action: () => requestOpenDepartment(role.id)
+          });
+        }
+      });
+
+      state.nominations.forEach(n => {
+        const role = ALL_ROLES.find(r => r.id === n.roleId);
+        const hay = `${n.fullName} ${n.jurisdiction} ${role ? role.title : ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          matches.push({
+            type: 'Titulaire Nommé',
+            title: n.fullName,
+            subtitle: `${role ? role.title : n.roleId} • ${n.jurisdiction}`,
+            snippet: `Prise de fonction : ${n.startDate} • Mandat : ${n.termNumber}`,
+            action: () => { switchTab('nominations'); clearGlobalSearch(); }
           });
         }
       });
 
       state.acts.forEach(a => {
-        if (`${a.organ} ${a.actType} ${a.ref} ${a.subject}`.toLowerCase().includes(q)) {
+        const hay = `${a.ref} ${a.organ} ${a.actType} ${a.signatory} ${a.subject}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
             type: `Acte (${a.actType})`,
             title: a.ref,
-            subtitle: `${a.organ} — ${a.subject.slice(0, 90)}...`,
-            tab: 'actes'
+            subtitle: `${a.organ} • ${a.signatory}`,
+            snippet: a.subject,
+            action: () => { switchTab('actes'); clearGlobalSearch(); }
           });
         }
       });
 
-      state.associations.forEach(as => {
-        if (`${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase().includes(q)) {
+      state.registers.forEach(r => {
+        const hay = `${r.type} ${r.name} ${r.quality} ${r.blood} ${r.studies} ${r.details}`.toLowerCase();
+        if (hay.includes(q)) {
+          matches.push({
+            type: 'Registre Mosquée',
+            title: r.name,
+            subtitle: `${r.type} • Groupe ${r.blood}`,
+            snippet: r.details,
+            action: () => { switchTab('registres'); clearGlobalSearch(); }
+          });
+        }
+      });
+
+      state.associations.forEach(a => {
+        const hay = `${a.name} ${a.category} ${a.level} ${a.status}`.toLowerCase();
+        if (hay.includes(q)) {
           matches.push({
             type: 'Association Intégrée',
-            title: as.name,
-            subtitle: `${as.level} — ${as.status}`,
-            tab: 'registres'
+            title: a.name,
+            subtitle: `${a.category} • ${a.level}`,
+            snippet: a.status,
+            action: () => { switchTab('registres'); clearGlobalSearch(); }
           });
         }
       });
 
-      statusEl.textContent = `${matches.length} résultat(s) trouvé(s)`;
+      statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${rawQuery} »`;
       statusEl.classList.remove('hidden');
 
       resultsSection.classList.remove('hidden');
       if (matches.length === 0) {
-        resultsList.innerHTML = `<div class="col-span-full text-sm text-slate-600">Aucun résultat correspondant à « ${escapeHtml(query)} ».</div>`;
+        resultsList.innerHTML = `<div class="col-span-full p-4 rounded-xl bg-white border border-slate-200 text-sm text-slate-500">Aucun résultat trouvé dans l'organigramme, les nominations, les actes ou les registres.</div>`;
         return;
       }
 
-      resultsList.innerHTML = matches.slice(0, 30).map(m => `
-        <div onclick="${m.roleId ? `requestOpenDepartment('${m.roleId}')` : `switchTab('${m.tab}')`}" class="cursor-pointer p-3.5 rounded-xl bg-white border border-goldInst-400/60 hover:border-emeraldInst-700 shadow-sm space-y-1">
-          <div class="text-[10px] font-bold uppercase text-goldInst-700">${escapeHtml(m.type)}</div>
-          <div class="text-sm font-bold text-emeraldInst-950">${escapeHtml(m.title)}</div>
-          <div class="text-xs text-slate-600 line-clamp-2">${escapeHtml(m.subtitle)}</div>
+      resultsList.innerHTML = matches.slice(0, 30).map((m, idx) => `
+        <div onclick="window.__searchActions[${idx}]()" class="cursor-pointer bg-white hover:bg-emeraldInst-50 p-3.5 rounded-xl border border-slate-200 hover:border-emeraldInst-600 transition space-y-1">
+          <div class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-goldInst-100 text-goldInst-700 inline-block">${escapeHtml(m.type)}</div>
+          <div class="font-bold text-sm text-emeraldInst-950">${escapeHtml(m.title)}</div>
+          <div class="text-xs text-slate-500">${escapeHtml(m.subtitle)}</div>
+          <p class="text-xs text-slate-700 line-clamp-2">${escapeHtml(m.snippet)}</p>
         </div>
       `).join('');
+
+      window.__searchActions = matches.slice(0, 30).map(m => m.action);
     }
 
     function clearGlobalSearch() {
       document.getElementById('global-search').value = '';
-      handleGlobalSearch('');
+      document.getElementById('global-search-results').classList.add('hidden');
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      document.getElementById('search-status').classList.add('hidden');
     }
 
+    // =========================================================================
+    // 6. EXPORT / IMPORT / RÉINITIALISATION & SÉCURITÉ XSS
+    // =========================================================================
     function exportDataJSON() {
       const payload = {
         exportedAt: new Date().toISOString(),
@@ -4066,20 +4123,20 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `comico-rdc-donnees-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `comico-rdc-backup-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Export JSON téléchargé.');
+      showToast('Sauvegarde JSON exportée.');
     }
 
     function resetAllStorage() {
       showConfirmDialog(
         'Réinitialiser les données',
-        'Voulez-vous restaurer les données statutaires par défaut et effacer vos ajouts locaux ?',
+        'Voulez-vous restaurer les données statutaires par défaut et effacer vos saisies locales ?',
         () => {
           Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
           const defaults = getDefaultData();
-          state = { ...state, ...defaults, admUnlocked: false, nominationsRegisterUnlocked: false, activeSession: null };
+          state = { ...state, ...defaults };
           saveToStorage();
           refreshAllUIViews();
           showToast('Données réinitialisées aux valeurs par défaut.');
@@ -4088,7 +4145,8 @@
     }
 
     function escapeHtml(str) {
-      return String(str || '')
+      if (!str) return '';
+      return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -4096,81 +4154,123 @@
         .replace(/'/g, '&#039;');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      initApp();
-      calculateDues();
-    });
+    calculateDues();
+    initApp();
   </script>
 
-  <!-- Synchronisation Firebase Realtime Database (Multi-téléphones / Multi-appareils) -->
+  <!-- Firebase App + Auth Anonyme + Cloud Firestore Temps Réel (tous téléphones) -->
   <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-    import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     const firebaseConfig = {
-      apiKey: 'AIzaSyDemoKeyComicoRdc2026',
-      authDomain: 'comico-rdc-app.firebaseapp.com',
-      databaseURL: 'https://comico-rdc-app-default-rtdb.firebaseio.com',
-      projectId: 'comico-rdc-app',
-      storageBucket: 'comico-rdc-app.appspot.com',
-      messagingSenderId: '100000000000',
-      appId: '1:100000000000:web:comico2026'
+      apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+      authDomain: "comico-rdc-cce29.firebaseapp.com",
+      projectId: "comico-rdc-cce29",
+      storageBucket: "comico-rdc-cce29.firebasestorage.app",
+      messagingSenderId: "59405008311",
+      appId: "1:59405008311:web:0eda5469402a2586e6fc32"
     };
 
-    try {
-      const app = initializeApp(firebaseConfig);
-      const db = getDatabase(app);
-      const sharedRef = ref(db, 'comico_rdc/shared_state');
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const syncDocRef = doc(db, 'comico_rdc_sync', 'global_state');
 
-      window.__pushStateToFirebase = function() {
-        const snapshot = {
-          updatedAt: Date.now(),
-          nominations: state.nominations,
-          acts: state.acts,
-          discipline: state.discipline,
-          registers: state.registers,
-          associations: state.associations,
-          workzones: state.workzones,
-          bpAccounts: state.bpAccounts,
-          personCodes: state.personCodes,
-          admConfig: state.admConfig
-        };
-        set(sharedRef, snapshot).catch(() => {});
+    let isAuthReady = false;
+    let lastRemoteUpdatedAt = 0;
+    let pushTimer = null;
+
+    function buildSyncPayload() {
+      return {
+        updatedAt: Date.now(),
+        nominations: state.nominations || [],
+        acts: state.acts || [],
+        discipline: state.discipline || [],
+        registers: state.registers || [],
+        associations: state.associations || [],
+        workzones: state.workzones || {},
+        bpAccounts: state.bpAccounts || [],
+        personCodes: state.personCodes || [],
+        admConfig: state.admConfig || {
+          secretCode: 'Représentant Légal C@MIC@RDC',
+          mandateYears: 5,
+          mandateNumber: 1,
+          updatedAt: new Date().toISOString().split('T')[0]
+        }
       };
+    }
 
-      onValue(sharedRef, (snap) => {
-        const remote = snap.val();
-        if (!remote || typeof remote !== 'object') return;
+    async function pushStateNow() {
+      if (!isAuthReady || isApplyingRemoteSync) return;
+      try {
+        const payload = buildSyncPayload();
+        lastRemoteUpdatedAt = payload.updatedAt;
+        await setDoc(syncDocRef, payload, { merge: true });
+      } catch (err) {
+        console.warn('Firestore push error:', err);
+      }
+    }
 
-        isApplyingRemoteSync = true;
-        if (Array.isArray(remote.nominations)) state.nominations = remote.nominations;
-        if (Array.isArray(remote.acts)) state.acts = remote.acts;
-        if (Array.isArray(remote.discipline)) state.discipline = remote.discipline;
-        if (Array.isArray(remote.registers)) state.registers = remote.registers;
-        if (Array.isArray(remote.associations)) state.associations = remote.associations;
-        if (remote.workzones && typeof remote.workzones === 'object') state.workzones = remote.workzones;
-        if (Array.isArray(remote.bpAccounts)) state.bpAccounts = remote.bpAccounts;
-        if (Array.isArray(remote.personCodes)) state.personCodes = remote.personCodes;
-        if (remote.admConfig && typeof remote.admConfig === 'object') state.admConfig = remote.admConfig;
+    window.__pushStateToFirebase = function() {
+      if (!isAuthReady || isApplyingRemoteSync) return;
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(pushStateNow, 250);
+    };
 
-        try {
-          localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
-          localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
-          localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
-          localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
-          localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
-          localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
-          localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
-          localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
-          localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
-        } catch (e) {}
+    function applyRemotePayload(data) {
+      if (!data || typeof data !== 'object') return;
+      const remoteTs = Number(data.updatedAt || 0);
+      if (remoteTs > 0 && remoteTs <= lastRemoteUpdatedAt) return;
+      lastRemoteUpdatedAt = remoteTs || Date.now();
+
+      isApplyingRemoteSync = true;
+      try {
+        if (Array.isArray(data.nominations)) state.nominations = data.nominations;
+        if (Array.isArray(data.acts)) state.acts = data.acts;
+        if (Array.isArray(data.discipline)) state.discipline = data.discipline;
+        if (Array.isArray(data.registers)) state.registers = data.registers;
+        if (Array.isArray(data.associations)) state.associations = data.associations;
+        if (data.workzones && typeof data.workzones === 'object') state.workzones = data.workzones;
+        if (Array.isArray(data.bpAccounts)) state.bpAccounts = data.bpAccounts;
+        if (Array.isArray(data.personCodes)) state.personCodes = data.personCodes;
+        if (data.admConfig && typeof data.admConfig === 'object') state.admConfig = data.admConfig;
+
+        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+        localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
+        localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
+        localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+        localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
+        localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
+        localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
+        localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
 
         refreshAllUIViews();
+      } finally {
         isApplyingRemoteSync = false;
-      });
-    } catch (err) {
-      // Mode local de repli si Firebase n'est pas joignable
+      }
     }
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) return;
+      isAuthReady = true;
+
+      onSnapshot(syncDocRef, (snap) => {
+        if (snap.exists()) {
+          applyRemotePayload(snap.data());
+        } else {
+          pushStateNow();
+        }
+      }, (err) => {
+        console.warn('Firestore snapshot error:', err);
+      });
+    });
+
+    signInAnonymously(auth).catch((err) => {
+      console.warn('Firebase anonymous sign-in error:', err);
+    });
   </script>
 </body>
 </html>
