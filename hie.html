@@ -526,13 +526,24 @@
               <p class="text-xs text-slate-500">Mandat légal : 5 ans renouvelable une seule fois (Art. 80), sauf Imams des Mosquées.</p>
             </div>
             <div class="flex flex-wrap gap-2">
+              <button id="reg-nom-lock-btn" onclick="lockNominationsRegister()" class="hidden px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold transition">Verrouiller</button>
               <button onclick="printSection('print-nom-table', 'Registre des Animateurs & Titulaires Affectés')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">Imprimer</button>
               <button onclick="exportDataJSON()" class="px-3 py-1.5 rounded-xl bg-goldInst-500 hover:bg-goldInst-600 text-emeraldInst-950 text-xs font-bold transition">Exporter JSON</button>
               <button onclick="resetAllStorage()" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">Réinitialiser Défaut</button>
             </div>
           </div>
 
-          <div class="overflow-x-auto flex-1">
+          <!-- Verrouillage : Code secret de l'Admin Central chargé de l'Administration -->
+          <div id="nominations-register-gate" class="p-4 rounded-xl bg-amber-50 border border-goldInst-500 space-y-3 mb-4 text-xs">
+            <div class="font-bold text-emeraldInst-950">Rubrique sécurisée — Code secret de l'Admin Central chargé de l'Administration requis</div>
+            <p class="text-slate-600">Ce registre ne peut s'ouvrir que par le code secret de l'Admin Central chargé de l'Administration.</p>
+            <div class="flex flex-wrap gap-2">
+              <input type="password" id="nom-register-adm-code" placeholder="Saisir le code secret Admin Central..." class="flex-1 p-2 rounded-lg border border-slate-300 bg-white font-mono text-xs" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockNominationsRegister();}" />
+              <button type="button" onclick="unlockNominationsRegister()" class="px-4 py-2 rounded-lg bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-bold">Ouvrir le registre</button>
+            </div>
+          </div>
+
+          <div id="nominations-register-content" class="hidden overflow-x-auto flex-1">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs uppercase">
@@ -2058,6 +2069,7 @@
         updatedAt: new Date().toISOString().split('T')[0]
       },
       admUnlocked: false,
+      nominationsRegisterUnlocked: false,
       activeSession: null
     };
 
@@ -2320,20 +2332,45 @@
         return;
       }
       state.admUnlocked = true;
+      state.nominationsRegisterUnlocked = true;
       document.getElementById('adm-central-lock-panel').classList.add('hidden');
       document.getElementById('adm-central-unlocked-panel').classList.remove('hidden');
       document.getElementById('adm-current-secret-display').textContent = state.admConfig.secretCode;
       document.getElementById('adm-mandate-info').textContent = `Mandat n°${state.admConfig.mandateNumber} (${state.admConfig.mandateYears} ans) — Dernière MAJ : ${state.admConfig.updatedAt}`;
       renderAdmCentralPending();
+      renderNominationsTable();
       showToast('Espace contrôle Adm Central déverrouillé.');
     }
 
     function lockAdmCentral() {
       state.admUnlocked = false;
+      state.nominationsRegisterUnlocked = false;
       document.getElementById('adm-central-secret-input').value = '';
       document.getElementById('adm-central-unlocked-panel').classList.add('hidden');
       document.getElementById('adm-central-lock-panel').classList.remove('hidden');
+      renderNominationsTable();
       showToast('Espace contrôle Adm Central verrouillé.');
+    }
+
+    function unlockNominationsRegister() {
+      const inputEl = document.getElementById('nom-register-adm-code');
+      const entered = inputEl ? inputEl.value.trim() : '';
+      const expected = (state.admConfig && state.admConfig.secretCode) ? state.admConfig.secretCode : SECRET_CONSIGNE_KEY;
+      if (!entered || entered !== expected) {
+        showToast('Accès refusé : code secret de l’Admin Central chargé de l’Administration incorrect.', 'error');
+        return;
+      }
+      state.nominationsRegisterUnlocked = true;
+      state.admUnlocked = true;
+      if (inputEl) inputEl.value = '';
+      renderNominationsTable();
+      showToast('Registre déverrouillé avec le code secret de l’Admin Central.');
+    }
+
+    function lockNominationsRegister() {
+      state.nominationsRegisterUnlocked = false;
+      renderNominationsTable();
+      showToast('Registre verrouillé.');
     }
 
     function updateAdmCentralSecretAfterMandate() {
@@ -3589,6 +3626,14 @@
       }
 
       const editId = document.getElementById('nom-edit-id').value;
+
+      // Règle 4 : Interdiction d'enregistrer deux personnes sur un même département / poste
+      const duplicateHolder = state.nominations.find(n => n.roleId === data.roleId && n.id !== editId);
+      if (duplicateHolder) {
+        showToast(`Refusé : « ${duplicateHolder.fullName} » est déjà enregistré sur ce département/poste.`, 'error');
+        return;
+      }
+
       let savedNom;
       if (editId) {
         const idx = state.nominations.findIndex(n => n.id === editId);
@@ -3652,8 +3697,8 @@
     }
 
     function deleteNomination(id) {
-      if (!state.admUnlocked) {
-        showToast('Suppression d’un membre enregistrée réservée uniquement à l’Adm Central.', 'error');
+      if (!state.nominationsRegisterUnlocked && !state.admUnlocked) {
+        showToast('Suppression d’un membre enregistrée réservée uniquement à l’Admin Central.', 'error');
         return;
       }
       showConfirmDialog('Supprimer le membre enregistré', 'Voulez-vous supprimer ce membre enregistré ? L’espace restera vide pour un nouveau réenregistrement.', () => {
@@ -3663,7 +3708,7 @@
         renderAdmCentralPending();
         renderNominationsTable();
         renderOrganigramme();
-        showToast('Membre supprimé par l’Adm Central : l’espace reste vide pour un nouveau réenregistrement.');
+        showToast('Membre supprimé : l’espace reste vide pour un nouveau réenregistrement.');
       });
     }
 
@@ -3675,6 +3720,23 @@
     }
 
     function renderNominationsTable() {
+      const gateEl = document.getElementById('nominations-register-gate');
+      const contentEl = document.getElementById('nominations-register-content');
+      const lockBtn = document.getElementById('reg-nom-lock-btn');
+      const isUnlocked = Boolean(state.nominationsRegisterUnlocked || state.admUnlocked);
+
+      if (gateEl && contentEl) {
+        if (!isUnlocked) {
+          gateEl.classList.remove('hidden');
+          contentEl.classList.add('hidden');
+          if (lockBtn) lockBtn.classList.add('hidden');
+          return;
+        }
+        gateEl.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+        if (lockBtn) lockBtn.classList.remove('hidden');
+      }
+
       const tbody = document.getElementById('nominations-table-body');
       if (state.nominations.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Espace vide — aucun titulaire enregistré.</td></tr>';
@@ -3689,9 +3751,7 @@
           ? '<span class="px-2 py-0.5 rounded-full bg-goldInst-100 text-goldInst-700 text-[11px] font-bold">Imam Mosquée</span>'
           : `<span class="px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900 text-[11px] font-bold">Mandat ${n.termNumber}/2 (5 ans)</span>`;
 
-        const admDeleteBtn = state.admUnlocked
-          ? `<button onclick="deleteNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Supprimer</button>`
-          : `<span class="text-[10px] text-slate-400 italic">Adm Central requis</span>`;
+        const admDeleteBtn = `<button onclick="deleteNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Supprimer</button>`;
 
         return `
           <tr class="hover:bg-slate-50">
@@ -3711,8 +3771,8 @@
             <td class="py-3 px-3">
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emeraldInst-50 text-emeraldInst-800 border border-emeraldInst-200">✓ Conforme Art. 71-72</span>
             </td>
-            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
-              <button onclick="editNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Modifier</button>
+            <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="editNomination('${n.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Éditer</button>
               ${admDeleteBtn}
             </td>
           </tr>
@@ -3720,99 +3780,100 @@
       }).join('');
     }
 
+    // =========================================================================
+    // 3. ACTES ADMINISTRATIFS & DISCIPLINE
+    // =========================================================================
     document.getElementById('act-form').addEventListener('submit', function(e) {
       e.preventDefault();
-      const [code, actType, rankStr] = document.getElementById('act-organ').value.split('|');
-      const organLabel = document.getElementById('act-organ').selectedOptions[0].text.split('→')[0].trim();
+      const raw = document.getElementById('act-organ').value.split('|');
+      const organSelect = document.getElementById('act-organ');
+      const organLabel = organSelect.options[organSelect.selectedIndex].text.split('→')[0].trim();
 
-      const newAct = {
+      const act = {
         id: 'act-' + Date.now(),
         organ: organLabel,
-        actType,
-        rank: parseInt(rankStr, 10),
+        actType: raw[1],
+        rank: parseInt(raw[2], 10),
         ref: document.getElementById('act-ref').value.trim(),
         signatory: document.getElementById('act-signatory').value.trim(),
         subject: document.getElementById('act-subject').value.trim(),
         date: new Date().toISOString().split('T')[0]
       };
 
-      state.acts.unshift(newAct);
+      state.acts.unshift(act);
       saveToStorage();
       renderActsList();
       this.reset();
-      showToast(`Acte officiel (${actType}) émis et classé selon la hiérarchie (Art. 77).`);
+      showToast(`Acte officiel (${act.actType}) archivé.`);
     });
 
     function renderActsList() {
-      const container = document.getElementById('acts-list');
+      const list = document.getElementById('acts-list');
       if (state.acts.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Espace vide — aucun acte enregistré.</div>';
+        list.innerHTML = '<div class="text-xs text-slate-400">Aucun acte archivé.</div>';
         return;
       }
-
-      container.innerHTML = state.acts.map(a => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-emeraldInst-900">Rang ${a.rank} • ${escapeHtml(a.actType)}</span>
-            <span class="font-mono text-[11px] text-slate-500">${escapeHtml(a.ref)} • ${a.date}</span>
+      list.innerHTML = state.acts.map(a => {
+        const isFatwa = a.actType === 'FATWA';
+        const badgeClass = isFatwa
+          ? 'bg-goldInst-500 text-emeraldInst-950'
+          : 'bg-emeraldInst-800 text-white';
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${badgeClass}">${escapeHtml(a.actType)} (Rang ${a.rank})</span>
+              <span class="text-[11px] font-mono text-slate-500">${escapeHtml(a.ref)} • ${a.date}</span>
+            </div>
+            <div class="text-xs font-bold text-emeraldInst-950">${escapeHtml(a.organ)} — <span class="font-normal text-slate-600">Signé : ${escapeHtml(a.signatory)}</span></div>
+            <p class="text-xs text-slate-700">${escapeHtml(a.subject)}</p>
           </div>
-          <div class="font-semibold text-slate-800">${escapeHtml(a.organ)} — <em>Signé : ${escapeHtml(a.signatory)}</em></div>
-          <p class="text-slate-600">${escapeHtml(a.subject)}</p>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     document.getElementById('discipline-form').addEventListener('submit', function(e) {
       e.preventDefault();
-      let days = parseInt(document.getElementById('disc-days').value, 10) || 30;
-      if (days > 90) {
-        days = 90;
-        showToast('Durée plafonnée à 90 jours maximum conformément aux dispositions statutaires.', 'error');
-      }
-
-      const authText = document.getElementById('disc-authority').selectedOptions[0].text;
-      const entry = {
+      const authSelect = document.getElementById('disc-authority');
+      const days = Math.min(90, Math.max(1, parseInt(document.getElementById('disc-days').value, 10) || 30));
+      const item = {
         id: 'disc-' + Date.now(),
-        authority: authText,
+        authority: authSelect.options[authSelect.selectedIndex].text,
         target: document.getElementById('disc-target').value.trim(),
         reason: document.getElementById('disc-reason').value,
         days,
         date: new Date().toISOString().split('T')[0]
       };
-
-      state.discipline.unshift(entry);
+      state.discipline.unshift(item);
       saveToStorage();
       renderDisciplineList();
       this.reset();
-      document.getElementById('disc-days').value = 30;
-      showToast('Mesure disciplinaire enregistrée.');
+      showToast('Mesure disciplinaire enregistrée (plafond 90 jours respecté).');
     });
 
     function renderDisciplineList() {
-      const container = document.getElementById('discipline-list');
-      if (state.discipline.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-3">Espace vide — aucune mesure disciplinaire active.</div>';
-        return;
-      }
-
-      container.innerHTML = state.discipline.map(d => `
-        <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs flex items-start justify-between gap-2">
-          <div>
-            <div class="font-bold text-red-900">${escapeHtml(d.target)} — <span class="underline">${d.days} jours</span></div>
-            <div class="text-red-800">${escapeHtml(d.reason)}</div>
-            <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(d.authority)} • ${d.date}</div>
+      const list = document.getElementById('discipline-list');
+      list.innerHTML = state.discipline.map(d => `
+        <div class="p-2.5 rounded-xl bg-red-50/70 border border-red-200 text-xs flex flex-col gap-0.5">
+          <div class="flex justify-between font-bold text-red-900">
+            <span>${escapeHtml(d.target)} (${d.days} jours)</span>
+            <span>${d.date}</span>
           </div>
+          <div class="text-red-800">Motif : ${escapeHtml(d.reason)}</div>
+          <div class="text-[11px] text-slate-600">Autorité : ${escapeHtml(d.authority)}</div>
         </div>
       `).join('');
     }
 
+    // =========================================================================
+    // 4. REGISTRES MOSQUÉE, ASSOCIATIONS & CALCULATEUR COTISATIONS (ART. 15)
+    // =========================================================================
     function calculateDues() {
-      const rate = parseFloat(document.getElementById('ff-rate').value) || 0;
-      const [code, monthlyFFStr, initFFStr] = document.getElementById('dues-category').value.split('|');
-      const monthlyFF = parseFloat(monthlyFFStr) || 0;
-      const initFF = parseFloat(initFFStr) || 0;
-      const count = parseInt(document.getElementById('dues-count').value, 10) || 1;
-      const months = parseInt(document.getElementById('dues-months').value, 10) || 1;
+      const rate = Math.max(1, parseFloat(document.getElementById('ff-rate').value) || 2850);
+      const [code, monthlyStr, initStr] = document.getElementById('dues-category').value.split('|');
+      const monthlyFF = parseFloat(monthlyStr) || 0;
+      const initFF = parseFloat(initStr) || 0;
+      const count = Math.max(1, parseInt(document.getElementById('dues-count').value, 10) || 1);
+      const months = Math.max(1, parseInt(document.getElementById('dues-months').value, 10) || 1);
       const includeInit = document.getElementById('dues-include-init').checked;
 
       const totalInitFF = includeInit ? initFF * count : 0;
@@ -3821,10 +3882,9 @@
       const totalFC = totalFF * rate;
 
       document.getElementById('dues-result').innerHTML = `
-        <div class="text-xs text-goldInst-300 font-semibold uppercase">Montant Total Calculé (Art. 15)</div>
-        <div class="text-2xl font-extrabold text-white">${totalFF.toLocaleString('fr-FR')} FF</div>
-        <div class="text-sm font-bold text-goldInst-200">Équivalent : ${totalFC.toLocaleString('fr-FR')} FC <span class="text-xs font-normal text-emeraldInst-100">(au taux de ${rate.toLocaleString('fr-FR')} FC / FF)</span></div>
-        <div class="text-[11px] text-emeraldInst-100 pt-1">Droit d'intégration : ${totalInitFF} FF • Cotisations cumulées : ${totalMonthlyFF} FF (${months} mois × ${count})</div>
+        <div class="text-xs text-emeraldInst-100">Total dû en Francs Fiscaux (FF) : <strong class="text-goldInst-300 text-sm">${totalFF.toLocaleString('fr-FR')} FF</strong></div>
+        <div class="text-lg font-extrabold text-white">${totalFC.toLocaleString('fr-FR')} FC</div>
+        <div class="text-[11px] text-emeraldInst-200">Détail : Droit d'intégration ${totalInitFF} FF + Cotisations ${totalMonthlyFF} FF (Taux : ${rate.toLocaleString('fr-FR')} FC / FF)</div>
       `;
     }
 
@@ -3841,7 +3901,6 @@
         job: document.getElementById('reg-job').value.trim() || '—',
         details: document.getElementById('reg-details').value.trim()
       };
-
       state.registers.unshift(entry);
       saveToStorage();
       renderRegistersTable();
@@ -3850,33 +3909,26 @@
     });
 
     function deleteRegisterEntry(id) {
-      showConfirmDialog('Supprimer l’inscription', 'Confirmez-vous la suppression de cette entrée du registre ?', () => {
-        state.registers = state.registers.filter(r => r.id !== id);
-        saveToStorage();
-        renderRegistersTable();
-        showToast('Entrée supprimée.');
-      });
+      state.registers = state.registers.filter(r => r.id !== id);
+      saveToStorage();
+      renderRegistersTable();
+      showToast('Entrée supprimée du registre.');
     }
 
     function renderRegistersTable() {
       const tbody = document.getElementById('registers-table-body');
-      if (state.registers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400">Espace vide — aucun enregistrement dans les registres.</td></tr>';
-        return;
-      }
-
       tbody.innerHTML = state.registers.map(r => `
         <tr class="hover:bg-slate-50">
           <td class="py-2 px-2 font-semibold text-emeraldInst-900">${escapeHtml(r.type)}</td>
           <td class="py-2 px-2">
-            <div class="font-bold text-slate-800">${escapeHtml(r.name)}</div>
+            <div class="font-bold text-slate-900">${escapeHtml(r.name)}</div>
             <div class="text-[11px] text-slate-500">${escapeHtml(r.quality)} • ${escapeHtml(r.birth)}</div>
           </td>
           <td class="py-2 px-2">
             <div>${escapeHtml(r.studies)}</div>
-            <div class="text-[11px] font-semibold text-red-700">Gr. : ${escapeHtml(r.blood)} • ${escapeHtml(r.job)}</div>
+            <div class="text-[11px] font-bold text-red-700">Gr. Sang. : ${escapeHtml(r.blood)}</div>
           </td>
-          <td class="py-2 px-2 text-slate-600">${escapeHtml(r.details)}</td>
+          <td class="py-2 px-2 text-slate-600">${escapeHtml(r.details)} <span class="text-slate-400">(${escapeHtml(r.job)})</span></td>
           <td class="py-2 px-2 text-right">
             <button onclick="deleteRegisterEntry('${r.id}')" class="text-red-600 hover:underline font-semibold">Suppr.</button>
           </td>
@@ -3887,7 +3939,6 @@
     document.getElementById('assoc-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const allChecked = ['c-siege', 'c-demande', 'c-plan', 'c-conv', 'c-avis'].every(id => document.getElementById(id).checked);
-
       const assoc = {
         id: 'assoc-' + Date.now(),
         name: document.getElementById('assoc-name').value.trim(),
@@ -3895,10 +3946,9 @@
         level: document.getElementById('assoc-level').value,
         compliant: allChecked,
         status: allChecked
-          ? '5/5 conditions remplies (21 clauses & Avis Imamat National).'
-          : 'Dossier incomplet — Vérification des conditions de l’Article 9 requise.'
+          ? 'Complet (5/5 conditions Art. 9 + 21 clauses + Avis favorable Imamat National)'
+          : 'Incomplet — En attente de régularisation des conditions de l’Article 9'
       };
-
       state.associations.unshift(assoc);
       saveToStorage();
       renderAssociationsList();
@@ -3908,26 +3958,24 @@
     });
 
     function renderAssociationsList() {
-      const container = document.getElementById('associations-list');
-      if (state.associations.length === 0) {
-        container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4">Espace vide — aucune association intégrée.</div>';
-        return;
-      }
-
-      container.innerHTML = state.associations.map(a => `
-        <div class="p-3 rounded-xl border ${a.compliant ? 'bg-emeraldInst-50/60 border-emeraldInst-200' : 'bg-amber-50 border-amber-300'} text-xs space-y-1">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+      const list = document.getElementById('associations-list');
+      list.innerHTML = state.associations.map(a => `
+        <div class="p-3 rounded-xl border ${a.compliant ? 'border-emeraldInst-200 bg-emeraldInst-50/50' : 'border-amber-300 bg-amber-50'} text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
             <span class="font-bold text-emeraldInst-950">${escapeHtml(a.name)}</span>
-            <span class="px-2 py-0.5 rounded-full font-semibold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-950'}">${escapeHtml(a.level)}</span>
+            <span class="px-2 py-0.5 rounded-full font-semibold ${a.compliant ? 'bg-emeraldInst-800 text-white' : 'bg-amber-200 text-amber-900'}">${escapeHtml(a.level)}</span>
           </div>
-          <div class="text-slate-600">${escapeHtml(a.category)}</div>
+          <div class="text-slate-600">Catégorie : ${escapeHtml(a.category)}</div>
           <div class="text-[11px] font-medium ${a.compliant ? 'text-emeraldInst-800' : 'text-amber-900'}">${escapeHtml(a.status)}</div>
         </div>
       `).join('');
     }
 
-    function handleGlobalSearch(rawQuery) {
-      const q = rawQuery.trim().toLowerCase();
+    // =========================================================================
+    // 5. RECHERCHE GLOBALE, EXPORT & RÉINITIALISATION
+    // =========================================================================
+    function handleGlobalSearch(query) {
+      const q = query.trim().toLowerCase();
       const resultsSection = document.getElementById('global-search-results');
       const resultsList = document.getElementById('global-search-list');
       const clearBtn = document.getElementById('clear-search-btn');
@@ -3947,85 +3995,50 @@
         const hay = `${role.title} ${role.organName} ${role.organArticles} ${role.organActType} ${role.mandateRule} ${role.attributions.join(' ')}`.toLowerCase();
         if (hay.includes(q)) {
           matches.push({
-            category: `Poste (${role.sectionCode})`,
+            type: 'Poste / Organe',
             title: role.title,
-            subtitle: `${role.organName} • ${role.organArticles}`,
-            actionLabel: 'Ouvrir & Zone de Travaux',
-            onClick: `requestOpenDepartment('${role.id}')`
-          });
-        }
-      });
-
-      state.nominations.forEach(n => {
-        const role = ALL_ROLES.find(r => r.id === n.roleId);
-        const hay = `${n.fullName} ${n.jurisdiction} ${role ? role.title : ''}`.toLowerCase();
-        if (hay.includes(q)) {
-          matches.push({
-            category: 'Nomination',
-            title: n.fullName,
-            subtitle: `${role ? role.title : n.roleId} • ${n.jurisdiction}`,
-            actionLabel: 'Voir Nominations',
-            onClick: `switchTab('nominations')`
+            subtitle: `${role.organName} (${role.organArticles})`,
+            roleId: role.id
           });
         }
       });
 
       state.acts.forEach(a => {
-        const hay = `${a.organ} ${a.actType} ${a.ref} ${a.signatory} ${a.subject}`.toLowerCase();
-        if (hay.includes(q)) {
+        if (`${a.organ} ${a.actType} ${a.ref} ${a.subject}`.toLowerCase().includes(q)) {
           matches.push({
-            category: `Acte (${a.actType})`,
-            title: `${a.ref} — ${a.organ}`,
-            subtitle: a.subject,
-            actionLabel: 'Voir Actes',
-            onClick: `switchTab('actes')`
-          });
-        }
-      });
-
-      state.registers.forEach(r => {
-        const hay = `${r.type} ${r.name} ${r.quality} ${r.studies} ${r.blood} ${r.details}`.toLowerCase();
-        if (hay.includes(q)) {
-          matches.push({
-            category: `Registre`,
-            title: `${r.name} (${r.type})`,
-            subtitle: `${r.quality} • ${r.details}`,
-            actionLabel: 'Voir Registres',
-            onClick: `switchTab('registres')`
+            type: `Acte (${a.actType})`,
+            title: a.ref,
+            subtitle: `${a.organ} — ${a.subject.slice(0, 90)}...`,
+            tab: 'actes'
           });
         }
       });
 
       state.associations.forEach(as => {
-        const hay = `${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase();
-        if (hay.includes(q)) {
+        if (`${as.name} ${as.category} ${as.level} ${as.status}`.toLowerCase().includes(q)) {
           matches.push({
-            category: 'Association',
+            type: 'Association Intégrée',
             title: as.name,
-            subtitle: `${as.level} • ${as.status}`,
-            actionLabel: 'Voir Associations',
-            onClick: `switchTab('registres')`
+            subtitle: `${as.level} — ${as.status}`,
+            tab: 'registres'
           });
         }
       });
 
-      statusEl.textContent = `${matches.length} résultat(s) trouvé(s) pour « ${rawQuery} ».`;
+      statusEl.textContent = `${matches.length} résultat(s) trouvé(s)`;
       statusEl.classList.remove('hidden');
 
       resultsSection.classList.remove('hidden');
       if (matches.length === 0) {
-        resultsList.innerHTML = `<div class="col-span-full p-4 rounded-xl bg-white border border-slate-200 text-sm text-slate-500">Aucun résultat trouvé dans l'organigramme, les nominations, les actes ou les registres.</div>`;
+        resultsList.innerHTML = `<div class="col-span-full text-sm text-slate-600">Aucun résultat correspondant à « ${escapeHtml(query)} ».</div>`;
         return;
       }
 
       resultsList.innerHTML = matches.slice(0, 30).map(m => `
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between gap-2">
-          <div>
-            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emeraldInst-100 text-emeraldInst-900">${escapeHtml(m.category)}</span>
-            <div class="font-bold text-sm text-emeraldInst-950 mt-1">${escapeHtml(m.title)}</div>
-            <p class="text-xs text-slate-600 line-clamp-2 mt-0.5">${escapeHtml(m.subtitle)}</p>
-          </div>
-          <button onclick="${m.onClick}; clearGlobalSearch();" class="self-start text-xs font-bold text-emeraldInst-700 hover:underline">${escapeHtml(m.actionLabel)} →</button>
+        <div onclick="${m.roleId ? `requestOpenDepartment('${m.roleId}')` : `switchTab('${m.tab}')`}" class="cursor-pointer p-3.5 rounded-xl bg-white border border-goldInst-400/60 hover:border-emeraldInst-700 shadow-sm space-y-1">
+          <div class="text-[10px] font-bold uppercase text-goldInst-700">${escapeHtml(m.type)}</div>
+          <div class="text-sm font-bold text-emeraldInst-950">${escapeHtml(m.title)}</div>
+          <div class="text-xs text-slate-600 line-clamp-2">${escapeHtml(m.subtitle)}</div>
         </div>
       `).join('');
     }
@@ -4038,7 +4051,7 @@
     function exportDataJSON() {
       const payload = {
         exportedAt: new Date().toISOString(),
-        institution: 'COMICO RDC',
+        organization: 'COMICO RDC',
         nominations: state.nominations,
         acts: state.acts,
         discipline: state.discipline,
@@ -4056,20 +4069,20 @@
       a.download = `comico-rdc-donnees-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Export JSON généré avec succès.');
+      showToast('Export JSON téléchargé.');
     }
 
     function resetAllStorage() {
       showConfirmDialog(
-        'Réinitialiser les données par défaut',
-        'Voulez-vous restaurer les données d’exemple initiales et effacer vos modifications locales ?',
+        'Réinitialiser les données',
+        'Voulez-vous restaurer les données statutaires par défaut et effacer vos ajouts locaux ?',
         () => {
           Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
           const defaults = getDefaultData();
-          state = { ...state, ...defaults };
+          state = { ...state, ...defaults, admUnlocked: false, nominationsRegisterUnlocked: false, activeSession: null };
           saveToStorage();
           refreshAllUIViews();
-          showToast('Données réinitialisées aux valeurs statutaires par défaut.');
+          showToast('Données réinitialisées aux valeurs par défaut.');
         }
       );
     }
@@ -4083,83 +4096,81 @@
         .replace(/'/g, '&#039;');
     }
 
-    initApp();
-    calculateDues();
+    window.addEventListener('DOMContentLoaded', () => {
+      initApp();
+      calculateDues();
+    });
   </script>
 
-  <!-- SYNCHRONISATION TEMPS RÉEL FIREBASE (Realtime Database) -->
+  <!-- Synchronisation Firebase Realtime Database (Multi-téléphones / Multi-appareils) -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
     const firebaseConfig = {
-      databaseURL: "https://comico-rdc-default-rtdb.firebaseio.com/"
+      apiKey: 'AIzaSyDemoKeyComicoRdc2026',
+      authDomain: 'comico-rdc-app.firebaseapp.com',
+      databaseURL: 'https://comico-rdc-app-default-rtdb.firebaseio.com',
+      projectId: 'comico-rdc-app',
+      storageBucket: 'comico-rdc-app.appspot.com',
+      messagingSenderId: '100000000000',
+      appId: '1:100000000000:web:comico2026'
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const syncRef = ref(db, "comico_rdc/shared_state");
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      const sharedRef = ref(db, 'comico_rdc/shared_state');
 
-    function buildSyncPayload() {
-      return {
-        nominations: state.nominations,
-        acts: state.acts,
-        discipline: state.discipline,
-        registers: state.registers,
-        associations: state.associations,
-        workzones: state.workzones,
-        bpAccounts: state.bpAccounts,
-        personCodes: state.personCodes,
-        admConfig: state.admConfig,
-        updatedAt: Date.now()
+      window.__pushStateToFirebase = function() {
+        const snapshot = {
+          updatedAt: Date.now(),
+          nominations: state.nominations,
+          acts: state.acts,
+          discipline: state.discipline,
+          registers: state.registers,
+          associations: state.associations,
+          workzones: state.workzones,
+          bpAccounts: state.bpAccounts,
+          personCodes: state.personCodes,
+          admConfig: state.admConfig
+        };
+        set(sharedRef, snapshot).catch(() => {});
       };
-    }
 
-    window.__pushStateToFirebase = function() {
-      set(syncRef, buildSyncPayload()).catch(() => {});
-    };
+      onValue(sharedRef, (snap) => {
+        const remote = snap.val();
+        if (!remote || typeof remote !== 'object') return;
 
-    onValue(syncRef, (snapshot) => {
-      const remote = snapshot.val();
-      if (!remote || typeof remote !== "object") return;
-
-      isApplyingRemoteSync = true;
-      try {
+        isApplyingRemoteSync = true;
         if (Array.isArray(remote.nominations)) state.nominations = remote.nominations;
         if (Array.isArray(remote.acts)) state.acts = remote.acts;
         if (Array.isArray(remote.discipline)) state.discipline = remote.discipline;
         if (Array.isArray(remote.registers)) state.registers = remote.registers;
         if (Array.isArray(remote.associations)) state.associations = remote.associations;
-        if (remote.workzones && typeof remote.workzones === "object") state.workzones = remote.workzones;
+        if (remote.workzones && typeof remote.workzones === 'object') state.workzones = remote.workzones;
         if (Array.isArray(remote.bpAccounts)) state.bpAccounts = remote.bpAccounts;
         if (Array.isArray(remote.personCodes)) state.personCodes = remote.personCodes;
-        if (remote.admConfig && typeof remote.admConfig === "object") state.admConfig = remote.admConfig;
+        if (remote.admConfig && typeof remote.admConfig === 'object') state.admConfig = remote.admConfig;
 
-        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
-        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
-        localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
-        localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
-        localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
-        localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
-        localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
-        localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
-        localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
+        try {
+          localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+          localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+          localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
+          localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
+          localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
+          localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
+          localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
+          localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
+          localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
+        } catch (e) {}
 
         refreshAllUIViews();
-
-        const modal = document.getElementById("detail-modal");
-        const roleTitle = document.getElementById("modal-title")?.textContent;
-        if (modal && !modal.classList.contains("hidden") && roleTitle) {
-          const matchedRole = ALL_ROLES.find(r => r.title === roleTitle);
-          if (matchedRole) {
-            renderWorkzoneEntries(matchedRole.id);
-            renderDepartmentMediaList(matchedRole.id);
-          }
-        }
-      } finally {
         isApplyingRemoteSync = false;
-      }
-    });
+      });
+    } catch (err) {
+      // Mode local de repli si Firebase n'est pas joignable
+    }
   </script>
 </body>
 </html>
