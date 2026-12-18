@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Système de Gestion Institutionnelle & Organigramme — COMICO RDC</title>
-  <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & Amiri pour l'en-tête institutionnel islamique -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -43,7 +41,6 @@
     };
   </script>
   <style>
-    /* Styles complémentaires pour l'esthétique institutionnelle et les impressions */
     body {
       background-color: #f8faf9;
       color: #1e293b;
@@ -52,7 +49,6 @@
       font-family: 'Amiri', serif;
       direction: rtl;
     }
-    /* Personnalisation discrète de la barre de défilement */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -80,7 +76,6 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-emeraldInst-800 selection:text-white">
 
-  <!-- Notification Toast (Remplace strictement alert() et confirm()) -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ÉCRAN D'INSCRIPTION & ACCÈS (Validation 24h Adm Central) -->
@@ -97,7 +92,6 @@
       </div>
 
       <div class="p-6 space-y-4">
-        <!-- Formulaire d'inscription -->
         <form id="bp-register-form" class="space-y-3 text-xs sm:text-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -124,7 +118,6 @@
           </button>
         </form>
 
-        <!-- Connexion directe par code secret validé -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
           <div class="font-bold text-emeraldInst-950">Déjà validé ? Accès direct par code secret :</div>
           <div class="flex flex-wrap gap-2">
@@ -133,7 +126,6 @@
           </div>
         </div>
 
-        <!-- Résultat du code généré & statut 24h -->
         <div id="auth-generated-box" class="hidden p-4 rounded-xl bg-amber-50 border border-goldInst-500 text-xs space-y-2">
           <div class="font-bold text-emeraldInst-950">Inscription enregistrée — Statut : <span id="auth-eligibility-label" class="text-emeraldInst-800">Éligible</span> ! Votre code d'accès secret a été généré :</div>
           <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-goldInst-400">
@@ -147,7 +139,6 @@
           </div>
         </div>
 
-        <!-- Contrôle Adm Central (protégé par code secret initial modifiable après chaque mandat de 5 ans) -->
         <div class="pt-3 border-t border-slate-200">
           <details id="adm-central-details" class="text-xs">
             <summary class="cursor-pointer font-semibold text-emeraldInst-800 hover:underline">Espace contrôle — Adm Central (Valider ou supprimer un code en attente)</summary>
@@ -182,7 +173,28 @@
     </div>
   </div>
 
-  <!-- Modale de confirmation personnalisée (Sans confirm()) -->
+  <!-- Boîte de dialogue dédiée au code généré -->
+  <dialog id="generated-code-dialog" class="rounded-2xl p-0 max-w-md w-full border-2 border-goldInst-500 shadow-2xl backdrop:bg-slate-950/75">
+    <div class="bg-emeraldInst-950 text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-goldInst-500">
+      <h3 class="text-sm sm:text-base font-extrabold">Code d'Accès Secret Généré</h3>
+      <button type="button" id="dlg-close-x" class="text-goldInst-200 hover:text-white font-bold px-2">✕</button>
+    </div>
+    <div class="p-5 space-y-3 text-xs sm:text-sm bg-white text-slate-800">
+      <p id="dlg-owner-line"><strong>Titulaire :</strong> —</p>
+      <p><strong>Consigne :</strong> <span class="text-emeraldInst-800 font-semibold">Reconnue — Éligible</span></p>
+      <div class="p-3 rounded-xl bg-amber-50 border border-goldInst-500 flex items-center justify-between gap-2">
+        <span id="dlg-code-value" class="font-mono font-extrabold text-base text-emeraldInst-950 tracking-widest">COMICO-XXXX</span>
+        <button type="button" id="dlg-copy-btn" class="px-2.5 py-1 rounded-lg bg-emeraldInst-800 text-white text-xs font-semibold">Copier</button>
+      </div>
+      <p id="dlg-status-line" class="text-[11px] text-slate-600">Statut : En attente validation 24h (Adm Central).</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="dlg-use-btn" class="px-3.5 py-2 rounded-xl bg-goldInst-500 text-emeraldInst-950 font-bold text-xs">Remplir & Fermer</button>
+        <button type="button" id="dlg-ok-btn" class="px-3.5 py-2 rounded-xl bg-emeraldInst-800 text-white font-semibold text-xs">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modale de confirmation personnalisée -->
   <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-goldInst-500/40">
       <h3 id="confirm-title" class="text-lg font-bold text-emeraldInst-900 mb-2">Confirmation requise</h3>
@@ -226,9 +238,7 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <div id="modal-body" class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
-        <!-- Contenu injecté dynamiquement -->
-      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed"></div>
       <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 rounded-b-2xl flex flex-wrap items-center justify-between gap-2">
         <button id="modal-assign-btn" class="px-4 py-2 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
@@ -239,11 +249,10 @@
     </div>
   </div>
 
-  <!-- En-tête Institutionnel Officiel (Conforme à l'Article 3 : Symboles, Devise, Carte RDC & Coran ouvert) -->
+  <!-- En-tête Institutionnel Officiel -->
   <header class="bg-gradient-to-r from-emeraldInst-950 via-emeraldInst-900 to-emeraldInst-800 text-white border-b-4 border-goldInst-500 shadow-lg">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <!-- Emblème officiel COMICO (img/logo1.jpg) + Titres -->
         <div class="flex items-center gap-4">
           <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border-2 border-goldInst-500 p-1.5 flex-shrink-0 flex items-center justify-center shadow-inner overflow-hidden">
             <img src="img/logo1.jpg" alt="Symbole officiel COMICO RDC" class="w-full h-full object-contain rounded-xl" />
@@ -266,19 +275,11 @@
           </div>
         </div>
 
-        <!-- Barre de Recherche Globale Instantanée -->
         <div class="w-full lg:w-96 flex-shrink-0">
           <label for="global-search" class="sr-only">Recherche globale instantanée</label>
           <div class="relative">
-            <input
-              type="text"
-              id="global-search"
-              placeholder="Rechercher poste, organe, Fatwa, OHADA, zakat, 30 ans..."
-              class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-slate-900 placeholder-slate-400 text-sm border-2 border-goldInst-500 focus:outline-none focus:ring-2 focus:ring-goldInst-400 shadow"
-            />
-            <svg class="w-5 h-5 text-emeraldInst-700 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
+            <input type="text" id="global-search" placeholder="Rechercher poste, organe, Fatwa, OHADA, zakat, 30 ans..." class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white text-slate-900 placeholder-slate-400 text-sm border-2 border-goldInst-500 focus:outline-none focus:ring-2 focus:ring-goldInst-400 shadow" />
+            <svg class="w-5 h-5 text-emeraldInst-700 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <button id="clear-search-btn" onclick="clearGlobalSearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 p-1" title="Effacer la recherche">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -287,42 +288,27 @@
         </div>
       </div>
 
-      <!-- Navigation Principale par Onglets -->
       <nav class="mt-4 pt-3 border-t border-emeraldInst-700/70 flex flex-wrap gap-2" aria-label="Modules principaux">
-        <button onclick="switchTab('organigramme')" id="nav-organigramme" class="nav-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-transparent transition flex items-center gap-2">
-          <span>1. Organigramme & Attributions (A → G)</span>
-        </button>
-        <button onclick="switchTab('nominations')" id="nav-nominations" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
-          <span>2. Nominations, Mandats & Éligibilité</span>
-        </button>
-        <button onclick="switchTab('actes')" id="nav-actes" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
-          <span>3. Actes Administratifs, Sessions & Discipline</span>
-        </button>
-        <button onclick="switchTab('registres')" id="nav-registres" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2">
-          <span>4. Registres Mosquée, Associations & Cotisations</span>
-        </button>
+        <button onclick="switchTab('organigramme')" id="nav-organigramme" class="nav-btn tab-active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-transparent transition flex items-center gap-2"><span>1. Organigramme & Attributions (A → G)</span></button>
+        <button onclick="switchTab('nominations')" id="nav-nominations" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2"><span>2. Nominations, Mandats & Éligibilité</span></button>
+        <button onclick="switchTab('actes')" id="nav-actes" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2"><span>3. Actes Administratifs, Sessions & Discipline</span></button>
+        <button onclick="switchTab('registres')" id="nav-registres" class="nav-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emeraldInst-800/80 hover:bg-emeraldInst-700 text-emeraldInst-50 border border-emeraldInst-700 transition flex items-center gap-2"><span>4. Registres Mosquée, Associations & Cotisations</span></button>
       </nav>
     </div>
   </header>
 
-  <!-- Bandeau Résultats de Recherche Globale (affiché uniquement lorsqu'une recherche est active) -->
   <section id="global-search-results" class="hidden bg-amber-50 border-b-2 border-goldInst-500">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-base font-bold text-emeraldInst-900 flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-goldInst-500"></span>
-          Résultats de la recherche globale dans l'ensemble du système COMICO
-        </h2>
+        <h2 class="text-base font-bold text-emeraldInst-900 flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-goldInst-500"></span>Résultats de la recherche globale dans l'ensemble du système COMICO</h2>
         <button onclick="clearGlobalSearch()" class="text-xs font-semibold text-emeraldInst-800 hover:underline">Fermer les résultats</button>
       </div>
       <div id="global-search-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1"></div>
     </div>
   </section>
 
-  <!-- Contenu Principal -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <!-- (Le reste du HTML reste identique à votre code d'origine) -->
-    <!-- MODULE 1, 2, 3, 4 & FOOTER -->
+    <!-- MODULE 1 -->
     <div id="tab-organigramme" class="module-tab space-y-6">
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm"><div class="text-xs text-slate-500 font-medium">Conseil Supérieur</div><div class="text-xl font-extrabold text-emeraldInst-800 mt-0.5">223 Membres</div><div class="text-[11px] text-goldInst-700 font-semibold">80% Érudits / 20% Non</div></div>
@@ -337,7 +323,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-emeraldInst-950">Architecture Hiérarchique Intégrale (Du Sommet National à la Mosquée)</h2>
-            <p class="text-xs text-slate-500">Cliquez sur n'importe quel organe, département ou poste pour consulter toutes ses attributions statutaires, règles de fonctionnement, ouvrir sa Zone de Travaux et nommer un titulaire.</p>
+            <p class="text-xs text-slate-500">Cliquez sur n'importe quel organe, département ou poste pour consulter toutes ses attributions statutaires.</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="expandAllSections(true)" class="px-3 py-1.5 rounded-xl bg-emeraldInst-50 text-emeraldInst-800 border border-emeraldInst-200 text-xs font-semibold hover:bg-emeraldInst-100 transition">Tout déplier</button>
@@ -358,36 +344,9 @@
       </div>
 
       <div id="org-tree-container" class="space-y-6"></div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-goldInst-500"></span>Les 8 Principes de Fonctionnement des Organes (Article 4)</h3>
-          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
-            <li>Strict respect des Prescrits du Saint Coran et de la Sounna du Prophète Muhammad (Paix et salut sur lui) conformément à la législation en vigueur en RDC ;</li>
-            <li>La Piété et l'Intégrité dans le chef de ses Membres ;</li>
-            <li>L'Amour et la Serviabilité entre ses Membres et vis-à-vis des Tiers ;</li>
-            <li>L'Égalité de tous devant les Droits et Obligations ;</li>
-            <li>L'obéissance à l'Autorité établie ;</li>
-            <li>L'Amour de la Patrie et la Culture de la Paix ;</li>
-            <li>Le Sens de l'Humanisme ;</li>
-            <li>La convivialité avec les autres confessions religieuses, etc.</li>
-          </ol>
-        </div>
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-goldInst-500"></span>Les 7 Obligations des Musulmans envers la Communauté (Article 17)</h3>
-          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
-            <li>S'acquitter de leurs devoirs religieux en rapport avec la solidarité islamique et le développement de la Communauté ;</li>
-            <li>Participer moralement, matériellement et financièrement aux projets d'expansion de l'Islam et de développement des Communautés de Base ;</li>
-            <li>Respecter rigoureusement les textes légaux régissant la Communauté Islamique ;</li>
-            <li>Respecter la Hiérarchisation des Organes et de leurs Animateurs, sous réserve du Saint Coran et de la Sounna ;</li>
-            <li>Protéger et défendre dans leur comportement et relations les dogmes, principes et intérêts islamiques ;</li>
-            <li>Verser régulièrement la cotisation mensuelle de 1 Franc fiscal (en Francs congolais) ;</li>
-            <li>Dénoncer auprès des Autorités de la COMICO tout cas de déviance sociale.</li>
-          </ol>
-        </div>
-      </div>
     </div>
 
+    <!-- MODULE 2 -->
     <div id="tab-nominations" class="module-tab hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div id="print-nom-form" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
@@ -405,26 +364,10 @@
               <div><label class="block font-semibold text-slate-700 mb-1">Nom & Post-nom du Titulaire *</label><input type="text" id="nom-fullname" required placeholder="Ex: Cheikh Moussa Kabongo" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" /></div>
               <div><label class="block font-semibold text-slate-700 mb-1">Juridiction / Entité *</label><input type="text" id="nom-jurisdiction" required placeholder="Ex: National / Kinshasa / Mosquée Centrale" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emeraldInst-600 focus:outline-none" /></div>
             </div>
-            <div class="bg-emeraldInst-50/70 p-3.5 rounded-xl border border-emeraldInst-200 space-y-2.5">
-              <div class="text-xs font-bold text-emeraldInst-900 uppercase tracking-wide">Paramètres d'Éligibilité Statutaire</div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div><label class="block text-xs font-medium text-slate-700 mb-1">Âge du candidat *</label><input type="number" id="nom-age" min="18" max="110" value="42" required class="w-full p-2 rounded-lg border border-slate-300 bg-white" /></div>
-                <div><label class="block text-xs font-medium text-slate-700 mb-1">Années de vie musulmane *</label><input type="number" id="nom-islam-years" min="0" max="90" value="20" required class="w-full p-2 rounded-lg border border-slate-300 bg-white" /></div>
-              </div>
-              <div><label class="block text-xs font-medium text-slate-700 mb-1">Niveau d'études / Diplôme *</label><select id="nom-diploma" class="w-full p-2 rounded-lg border border-slate-300 bg-white"><option value="LICENCE_ISLAM">Licence en Science Islamique (ou supérieur)</option><option value="DIPLOME_ISLAM">Diplôme en Science Islamique</option><option value="GRADUAT">Diplôme de Graduat (ou équivalent)</option><option value="DIPLOME_ETAT">Diplôme d'État (ou équivalent)</option><option value="AUTRE">Autre niveau</option></select></div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="nom-married" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" /><span>Marié religieusement</span></label>
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="nom-probity" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" /><span>Facultés & probité morale</span></label>
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="nom-kinshasa" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" /><span>Domicile à Kinshasa</span></label>
-                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="nom-dues" checked class="rounded text-emeraldInst-700 focus:ring-emeraldInst-600" /><span>Cotisations & cooptation OK</span></label>
-              </div>
-              <div class="pt-1 border-t border-emeraldInst-200/80"><label class="flex items-center gap-2 cursor-pointer text-xs text-red-700 font-medium"><input type="checkbox" id="nom-security-role" class="rounded text-red-600 focus:ring-red-500" /><span>Exerce des responsabilités dans l'Armée, la Police ou les Services de Sécurité</span></label></div>
-            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="block font-semibold text-slate-700 mb-1">Date de prise de fonction *</label><input type="date" id="nom-start-date" required class="w-full p-2 rounded-xl border border-slate-300" /></div>
               <div><label class="block font-semibold text-slate-700 mb-1">Numéro de mandat (Art. 80) *</label><select id="nom-term-number" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="1">1er Mandat (5 ans)</option><option value="2">2e Mandat (Renouvellement unique - 5 ans)</option><option value="ILLIMITE">Exception Statutaire (Imam de Mosquée)</option></select></div>
             </div>
-            <div id="eligibility-feedback" class="p-3 rounded-xl text-xs border"></div>
             <div class="flex flex-wrap gap-2 pt-2">
               <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition shadow-sm">Enregistrer la Nomination</button>
               <button type="button" onclick="resetNominationForm()" class="py-2.5 px-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium transition">Réinitialiser</button>
@@ -441,180 +384,44 @@
             <div class="flex flex-wrap gap-2">
               <button onclick="printSection('print-nom-table', 'Registre des Animateurs & Titulaires Affectés')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">Imprimer</button>
               <button onclick="exportDataJSON()" class="px-3 py-1.5 rounded-xl bg-goldInst-500 hover:bg-goldInst-600 text-emeraldInst-950 text-xs font-bold transition">Exporter JSON</button>
-              <button onclick="resetAllStorage()" class="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">Réinitialiser Défaut</button>
             </div>
           </div>
           <div class="overflow-x-auto flex-1">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead><tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs uppercase"><th class="py-2.5 px-3">Titulaire & Juridiction</th><th class="py-2.5 px-3">Poste / Organe</th><th class="py-2.5 px-3">Mandat & Échéance</th><th class="py-2.5 px-3">Éligibilité</th><th class="py-2.5 px-3 text-right">Actions</th></tr></thead>
+              <thead><tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-xs uppercase"><th class="py-2.5 px-3">Titulaire & Juridiction</th><th class="py-2.5 px-3">Poste / Organe</th><th class="py-2.5 px-3">Mandat & Échéance</th><th class="py-2.5 px-3 text-right">Actions</th></tr></thead>
               <tbody id="nominations-table-body" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
       </div>
-
-      <div id="print-nom-ref" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900">Référentiel Statutaire d'Éligibilité & Incompatibilités (Articles 71 & 72)</h3>
-          <button onclick="printSection('print-nom-ref', 'Référentiel Statutaire d\'Éligibilité & Incompatibilités')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="font-bold text-emeraldInst-800 mb-1.5">1. Conseil Supérieur de l'Islam</div><ul class="space-y-1 text-slate-600 list-disc list-inside"><li>Facultés physiques et mentales</li><li>Probité morale et intellectuelle</li><li>Âge minimum : <strong>30 ans</strong>, marié religieusement</li><li>Minimum <strong>Diplôme d'État</strong> ou équivalent</li><li>Expérience d'encadrement des fidèles</li><li>Connaissance assidue de l'Islam (Sheikh)</li><li>Expérience professionnelle éprouvée</li></ul></div>
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="font-bold text-emeraldInst-800 mb-1.5">2. Conseil des Oulémas</div><ul class="space-y-1 text-slate-600 list-disc list-inside"><li>Facultés physiques et mentales</li><li>Connaissance assidue de l'Islam + <strong>Licence en science islamique</strong></li><li>Probité morale et intellectuelle</li><li>Âge minimum : <strong>40 ans</strong>, marié religieusement</li><li>Maîtrise des questions nationales & internationales</li><li>Référence provinciale islamique</li><li><strong>Moufti :</strong> incompatible Armée/Police/Sécurité</li></ul></div>
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="font-bold text-emeraldInst-800 mb-1.5">3. Imamat National</div><ul class="space-y-1 text-slate-600 list-disc list-inside"><li>Facultés physiques et mentales</li><li>Connaissance assidue + <strong>Diplôme en science islamique</strong></li><li>Probité morale et intellectuelle</li><li>Âge minimum : <strong>40 ans</strong>, marié religieusement</li><li>Maîtrise des enjeux majeurs nationaux/internationaux</li><li><strong>Élire domicile à Kinshasa</strong></li><li>Incompatible Armée/Police/Sécurité</li></ul></div>
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="font-bold text-emeraldInst-800 mb-1.5">4. Autres Postes de Responsabilités</div><ul class="space-y-1 text-slate-600 list-disc list-inside"><li>Facultés, probité, référence provinciale islamique</li><li>Minimum <strong>Diplôme de Graduat</strong> (ou équivalent)</li><li>Au moins <strong>5 ans ininterrompus</strong> de vie musulmane</li><li>Âge minimum : <strong>25 ans</strong>, marié religieusement</li><li>Profession, métier ou qualité d'étudiant</li><li>Connaissances religieuses, dévouement, cotisations à jour & cooptation</li></ul></div>
-        </div>
-      </div>
     </div>
 
+    <!-- MODULE 3 -->
     <div id="tab-actes" class="module-tab hidden space-y-6">
-      <div id="print-act-hier" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div><h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Hiérarchie Officielle des Actes Administratifs (Articles 77 & 78)</h2><p class="text-xs text-slate-500">Principe de primauté (Art. 78) : <strong>Une décision prise par l'organe immédiatement supérieur prime sur celle de l'organe inférieur.</strong></p></div>
-          <div class="flex flex-wrap items-center gap-2"><span class="px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-xs font-bold">Art. 57 : Aucune FATWA au niveau provincial</span><button onclick="printSection('print-act-hier', 'Hiérarchie Officielle des Actes Administratifs')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
-          <div class="p-3 rounded-xl bg-emeraldInst-950 text-white border-l-4 border-goldInst-500"><div class="text-goldInst-400 font-bold">1. Conseil Supérieur de l'Islam</div><div class="font-semibold mt-0.5">Statue par : « Résolution »</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-900 text-white border-l-4 border-goldInst-500"><div class="text-goldInst-400 font-bold">2. Conseil National des Oulémas</div><div class="font-semibold mt-0.5">Statue par : « FATWA » (avis 2/3)</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-800 text-white border-l-4 border-goldInst-500"><div class="text-goldInst-400 font-bold">3. Imamat National</div><div class="font-semibold mt-0.5">Statue par : « Décisions organiques »</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-700 text-white border-l-4 border-goldInst-400"><div class="text-goldInst-200 font-bold">4. Bureau d'Études & Surveillance</div><div class="font-semibold mt-0.5">Statue par : « Rapport circonstancié »</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600"><div class="text-emeraldInst-800 font-bold">5. Conseil de l'Islam Provincial</div><div class="font-semibold mt-0.5">« Résolutions provinciales »</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600"><div class="text-emeraldInst-800 font-bold">6. Conseil Provincial des Oulémas</div><div class="font-semibold mt-0.5">« Résolutions / Rapport circonstancié »</div></div>
-          <div class="p-3 rounded-xl bg-emeraldInst-50 text-emeraldInst-950 border border-emeraldInst-200 border-l-4 border-emeraldInst-600"><div class="text-emeraldInst-800 font-bold">7. Imamat Provincial</div><div class="font-semibold mt-0.5">« Décisions organiques »</div></div>
-          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600"><div class="text-slate-700 font-bold">8. Conseil Villes / Territoires / Com.</div><div class="font-semibold mt-0.5">« Résolution de la base »</div></div>
-          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600"><div class="text-slate-700 font-bold">9. Imamat Local</div><div class="font-semibold mt-0.5">« Avis de la Base »</div></div>
-          <div class="p-3 rounded-xl bg-slate-50 text-slate-900 border border-slate-200 border-l-4 border-goldInst-600"><div class="text-slate-700 font-bold">10. Comité de Mosquée</div><div class="font-semibold mt-0.5">« Décision de la Mosquée »</div></div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div id="print-act-gen" class="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 class="text-base font-bold text-emeraldInst-900">Générateur & Registre d'Actes Administratifs</h3><button type="button" onclick="printSection('print-act-gen', 'Générateur & Registre d\'Actes Administratifs')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-          <form id="act-form" class="space-y-3 text-xs sm:text-sm">
-            <div><label class="block font-semibold text-slate-700 mb-1">Organe Émetteur *</label><select id="act-organ" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white"><option value="CSI|Résolution|1">1. Conseil Supérieur de l'Islam → Résolution</option><option value="CNO|FATWA|2">2. Conseil National des Oulémas (Moufti) → FATWA</option><option value="IMAMAT_NAT|Décision organique|3">3. Imamat National → Décision organique</option><option value="BES|Rapport circonstancié|4">4. Bureau d'Études et de Surveillance → Rapport circonstancié</option><option value="CPI|Résolution provinciale|5">5. Conseil Provincial de l'Islam → Résolution provinciale</option><option value="CPO|Résolution / Rapport circonstancié|6">6. Conseil Provincial des Oulémas → Résolution (Sans Fatwa)</option><option value="IMAMAT_PROV|Décision organique|7">7. Imamat Provincial → Décision organique</option><option value="CONSEIL_LOCAL|Résolution de la base|8">8. Conseil de Ville / Territoire / Commune → Résolution de la base</option><option value="IMAMAT_LOCAL|Avis de la Base|9">9. Imamat Local → Avis de la Base</option><option value="MOSQUEE|Décision de la Mosquée|10">10. Comité de Mosquée → Décision de la Mosquée</option></select></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block font-semibold text-slate-700 mb-1">Référence / Numéro *</label><input type="text" id="act-ref" required placeholder="Ex: COMICO/IN/DO/001/2026" class="w-full p-2.5 rounded-xl border border-slate-300" /></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Signataire habilité *</label><input type="text" id="act-signatory" required placeholder="Ex: Imam National / Moufti" class="w-full p-2.5 rounded-xl border border-slate-300" /></div>
-            </div>
-            <div><label class="block font-semibold text-slate-700 mb-1">Objet & Dispositif de l'Acte *</label><textarea id="act-subject" rows="3" required placeholder="Contenu de la résolution, fatwa, décision organique ou rapport circonstancié..." class="w-full p-2.5 rounded-xl border border-slate-300"></textarea></div>
-            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">Émettre & Archiver l'Acte Officiel</button>
-          </form>
-          <div class="space-y-2 pt-2 border-t border-slate-100 max-h-72 overflow-y-auto" id="acts-list"></div>
-        </div>
-
-        <div class="lg:col-span-6 space-y-6">
-          <div id="print-act-disc" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 class="text-base font-bold text-red-900">Régime Disciplinaire & Suspensions (Articles 43, 44, 61, 79, 82)</h3><button type="button" onclick="printSection('print-act-disc', 'Régime Disciplinaire & Suspensions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-            <form id="discipline-form" class="space-y-3 text-xs sm:text-sm">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block font-semibold text-slate-700 mb-1">Autorité disciplinaire *</label><select id="disc-authority" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="IMAM_NAT">Imam National (Max 90 jours — après avis/approbation Conseil des Oulémas)</option><option value="SG">Secrétaire Général (Max 3 mois — animateurs subalternes)</option><option value="IMAM_PROV">Imam Provincial (Max 90 jours — après approbation Conseil Prov. Oulémas)</option><option value="CSI_DECHEANCE">Conseil Supérieur de l'Islam (Déchéance — session extra. sous 1 mois)</option></select></div>
-                <div><label class="block font-semibold text-slate-700 mb-1">Animateur / Cadre concerné *</label><input type="text" id="disc-target" required placeholder="Nom et fonction" class="w-full p-2 rounded-xl border border-slate-300" /></div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block font-semibold text-slate-700 mb-1">Motif (Art. 79 / 82) *</label><select id="disc-reason" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="Manquement grave / Flagrant délit">Manquement grave / Flagrant délit</option><option value="Violation flagrante des Statuts et RI">Violation flagrante des Statuts et RI</option><option value="Actes inciviques et immoraux">Actes inciviques et immoraux</option><option value="Trahison">Trahison</option><option value="Incapacité notoire dans l'exercice de fonction">Incapacité notoire dans l'exercice de fonction</option></select></div>
-                <div><label class="block font-semibold text-slate-700 mb-1">Durée (jours, max 90j) *</label><input type="number" id="disc-days" min="1" max="90" value="30" required class="w-full p-2 rounded-xl border border-slate-300" /></div>
-              </div>
-              <button type="submit" class="w-full py-2 px-4 rounded-xl bg-red-700 hover:bg-red-800 text-white font-semibold transition">Enregistrer la Mesure Disciplinaire</button>
-            </form>
-            <div id="discipline-list" class="space-y-2 max-h-44 overflow-y-auto pt-2 border-t border-slate-100"></div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <h3 class="text-base font-bold text-emeraldInst-900">Générateur & Registre d'Actes Administratifs</h3>
+        <form id="act-form" class="space-y-3 text-xs sm:text-sm">
+          <div><label class="block font-semibold text-slate-700 mb-1">Organe Émetteur *</label><select id="act-organ" required class="w-full p-2.5 rounded-xl border border-slate-300 bg-white"><option value="CSI|Résolution|1">1. Conseil Supérieur de l'Islam → Résolution</option><option value="CNO|FATWA|2">2. Conseil National des Oulémas (Moufti) → FATWA</option><option value="IMAMAT_NAT|Décision organique|3">3. Imamat National → Décision organique</option></select></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block font-semibold text-slate-700 mb-1">Référence / Numéro *</label><input type="text" id="act-ref" required placeholder="Ex: COMICO/IN/DO/001/2026" class="w-full p-2.5 rounded-xl border border-slate-300" /></div>
+            <div><label class="block font-semibold text-slate-700 mb-1">Signataire habilité *</label><input type="text" id="act-signatory" required placeholder="Ex: Imam National / Moufti" class="w-full p-2.5 rounded-xl border border-slate-300" /></div>
           </div>
-
-          <div id="print-act-cal" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold uppercase tracking-wider text-emeraldInst-900">Calendrier Statutaire Obligatoire des Réunions & Sessions</h3><button onclick="printSection('print-act-cal', 'Calendrier Statutaire Obligatoire des Réunions & Sessions')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-            <div class="space-y-2 text-xs text-slate-700">
-              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Conseil Supérieur de l'Islam (Art. 22-23)</span><span class="text-right">Tous les <strong>5 ans en février</strong> (convoc. 45j avant ; extra. 20j ou urgence tél.)</span></div>
-              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Conseil National des Oulémas (Art. 32)</span><span class="text-right"><strong>2e quinzaine de Muharram</strong> (1er mois lunaire) + extra. sur rapports</span></div>
-              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Conseil Provincial des Oulémas (Art. 57)</span><span class="text-right"><strong>1re quinzaine de Zoulqada</strong> (calendrier lunaire)</span></div>
-              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Imamat Provincial (Art. 60)</span><span class="text-right">Réunion hebdomadaire <strong>chaque lundi</strong></span></div>
-              <div class="p-2.5 rounded-xl bg-emeraldInst-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Conseil Ville / Territoire / Commune (Art. 63 & 68)</span><span class="text-right"><strong>1re quinzaine de chaque semestre</strong> (Conseil Imams : dernier trimestre)</span></div>
-              <div class="p-2.5 rounded-xl bg-slate-50 flex justify-between gap-2"><span class="font-bold text-emeraldInst-900">Comité de la Mosquée (Art. 14 & 69)</span><span class="text-right">Réunion <strong>chaque dimanche</strong> ; Recensement annuel <strong>1er oct. – 31 déc.</strong></span></div>
-            </div>
-          </div>
-        </div>
+          <div><label class="block font-semibold text-slate-700 mb-1">Objet & Dispositif de l'Acte *</label><textarea id="act-subject" rows="3" required class="w-full p-2.5 rounded-xl border border-slate-300"></textarea></div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">Émettre & Archiver l'Acte Officiel</button>
+        </form>
+        <div class="space-y-2 pt-2 border-t border-slate-100" id="acts-list"></div>
       </div>
     </div>
 
+    <!-- MODULE 4 -->
     <div id="tab-registres" class="module-tab hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div id="print-reg-dues" class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="border-b border-slate-100 pb-2 flex items-start justify-between gap-2"><div><h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Barème & Calculateur de Cotisations (Article 15)</h2><p class="text-xs text-slate-500">Conversion officielle des Francs Fiscaux (FF) en Francs Congolais (FC).</p></div><button type="button" onclick="printSection('print-reg-dues', 'Barème & Calculateur de Cotisations')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 flex-shrink-0">Imprimer</button></div>
-          <div class="bg-amber-50 p-3 rounded-xl border border-goldInst-400 flex items-center justify-between gap-3"><label for="ff-rate" class="text-xs font-bold text-emeraldInst-950">Taux du 1 Franc Fiscal en FC :</label><input type="number" id="ff-rate" value="2850" min="1" class="w-32 p-1.5 rounded-lg border border-goldInst-600 bg-white text-right font-bold text-sm text-emeraldInst-900" oninput="calculateDues()" /></div>
-          <div class="space-y-3 text-xs sm:text-sm">
-            <div><label class="block font-semibold text-slate-700 mb-1">Catégorie de Contributeur (Art. 15)</label><select id="dues-category" onchange="calculateDues()" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white"><option value="MEMBRE_DROIT|1|0">Membre de droit / Musulman (1 FF / mois)</option><option value="ERUDIT_DELEGUE|10|0">Érudit Musulman ou non-Érudit Délégué (10 FF / mois)</option><option value="ANIMATEUR|20|0">Animateur des Organes (20 FF / mois)</option><option value="ASSOC_LOCAL_INT|5|30">Association Intégrée — Niveau Local/Ville/Terr./Com. (Droit: 30 FF + 5 FF/mois intérieur)</option><option value="ASSOC_LOCAL_KIN|10|30">Association Intégrée — Niveau Local Kinshasa (Droit: 30 FF + 10 FF/mois Kinshasa)</option><option value="ASSOC_PROV_INT|5|50">Association Intégrée — Niveau Provincial Intérieur (Droit: 50 FF + 5 FF/mois)</option><option value="ASSOC_PROV_KIN|10|50">Association Intégrée — Niveau Provincial Kinshasa (Droit: 50 FF + 10 FF/mois)</option><option value="ASSOC_NAT_INT|5|100">Association Intégrée — Niveau National Intérieur (Droit: 100 FF + 5 FF/mois)</option><option value="ASSOC_NAT_KIN|10|100">Association Intégrée — Niveau National Kinshasa (Droit: 100 FF + 10 FF/mois)</option></select></div>
-            <div class="grid grid-cols-2 gap-3"><div><label class="block font-semibold text-slate-700 mb-1">Nombre de membres / entités</label><input type="number" id="dues-count" value="1" min="1" oninput="calculateDues()" class="w-full p-2 rounded-xl border border-slate-300" /></div><div><label class="block font-semibold text-slate-700 mb-1">Nombre de mois</label><input type="number" id="dues-months" value="12" min="1" max="60" oninput="calculateDues()" class="w-full p-2 rounded-xl border border-slate-300" /></div></div>
-            <div class="flex items-center gap-2"><input type="checkbox" id="dues-include-init" checked onchange="calculateDues()" class="rounded text-emeraldInst-700" /><label for="dues-include-init" class="text-xs text-slate-700">Inclure le droit d'intégration unique (pour Associations intégrées)</label></div>
-            <div id="dues-result" class="p-4 rounded-2xl bg-emeraldInst-900 text-white space-y-1"></div>
-          </div>
-          <div class="text-xs border-t border-slate-100 pt-3"><div class="font-bold text-slate-700 mb-1.5">Grille Officielle (Article 15) :</div><ul class="space-y-1 text-slate-600"><li>• <strong>Membre de droit :</strong> 1 FF / mois</li><li>• <strong>Érudit & non-Érudit Délégué :</strong> 10 FF / mois</li><li>• <strong>Animateurs des organes :</strong> 20 FF / mois</li><li>• <strong>Droit d'intégration Associations :</strong> 30 FF (Ville/Terr./Com.), 50 FF (Provincial), 100 FF (National)</li><li>• <strong>Cotisation mensuelle Associations :</strong> 5 FF (Intérieur) / 10 FF (Kinshasa)</li></ul></div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Barème & Calculateur de Cotisations (Article 15)</h2>
+        <div class="flex items-center justify-between gap-3 bg-amber-50 p-3 rounded-xl border border-goldInst-400">
+          <label for="ff-rate" class="text-xs font-bold text-emeraldInst-950">Taux du 1 Franc Fiscal en FC :</label>
+          <input type="number" id="ff-rate" value="2850" min="1" class="w-32 p-1.5 rounded-lg border border-goldInst-600 bg-white text-right font-bold text-sm" oninput="calculateDues()" />
         </div>
-
-        <div id="print-reg-mosq" class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2"><div><h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Registres Obligatoires & Recensement de la Mosquée (Art. 12–16 & 70)</h2><p class="text-xs text-slate-500">Tenus par le Comité de Mosquée / Imam Adjoint. Statistiques trimestrielles & recensement annuel (1er oct. – 31 déc.).</p></div><button type="button" onclick="printSection('print-reg-mosq', 'Registres Obligatoires & Recensement de la Mosquée')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-          <form id="register-form" class="space-y-3 text-xs sm:text-sm">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div><label class="block font-semibold text-slate-700 mb-1">Type de Registre (Art. 12-13) *</label><select id="reg-type" required class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="Fiche Individuelle (Recensement)">Fiche Individuelle (Érudit / Non-Érudit)</option><option value="Nouveau Converti">Registre des Nouveaux Convertis</option><option value="Naissance">Registre des Naissances</option><option value="Mariage">Registre des Mariages</option><option value="Divorce">Registre des Divorces</option><option value="Décès">Registre des Décès</option><option value="Mouvement (Arrivée/Départ)">Mouvements (Arrivées / Départs)</option></select></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Nom, Post-nom & Prénom *</label><input type="text" id="reg-name" required placeholder="Identité complète" class="w-full p-2 rounded-xl border border-slate-300" /></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Qualité / Catégorie *</label><select id="reg-quality" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="Membre de droit">Membre de droit</option><option value="Érudit Musulman (Sheikh/Imam)">Érudit Musulman (Sheikh / Imam)</option><option value="Non-Érudit Délégué">Non-Érudit Délégué</option><option value="Nouveau Converti">Nouveau Converti</option></select></div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div><label class="block font-semibold text-slate-700 mb-1">Date & Lieu Naiss.</label><input type="text" id="reg-birth" placeholder="12/05/1988 Kinshasa" class="w-full p-2 rounded-xl border border-slate-300" /></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Groupe Sanguin (Art. 70)</label><select id="reg-blood" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="O+">O+</option><option value="O-">O-</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option></select></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Cursus / Spécialité (Art. 13)</label><input type="text" id="reg-studies" placeholder="Ex: Licence Droit / Théologie" class="w-full p-2 rounded-xl border border-slate-300" /></div>
-              <div><label class="block font-semibold text-slate-700 mb-1">Profession / Téléphone</label><input type="text" id="reg-job" placeholder="Enseignant / +243..." class="w-full p-2 rounded-xl border border-slate-300" /></div>
-            </div>
-            <div><label class="block font-semibold text-slate-700 mb-1">Détails complémentaires (Parents, Témoins, Imam Officiant, N° Acte, Adresse, Cause) *</label><input type="text" id="reg-details" required placeholder="Ex: Domicile Bandalungwa ; Imam Officiant Cheikh Ali ; Acte n°..." class="w-full p-2 rounded-xl border border-slate-300" /></div>
-            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">Inscrire au Registre Officiel de la Mosquée</button>
-          </form>
-          <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-100 pt-2">
-            <table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-50 text-slate-600 border-b border-slate-200 uppercase"><th class="py-2 px-2">Registre</th><th class="py-2 px-2">Identité & Qualité</th><th class="py-2 px-2">Cursus / Gr. Sang.</th><th class="py-2 px-2">Détails & Adresse</th><th class="py-2 px-2 text-right">Suppr.</th></tr></thead><tbody id="registers-table-body" class="divide-y divide-slate-100"></tbody></table>
-          </div>
-        </div>
-      </div>
-
-      <div id="print-reg-assoc" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div><h2 class="text-base sm:text-lg font-bold text-emeraldInst-900">Associations Islamiques Intégrées & Convention d'Affiliation (Articles 6 à 11 & 18–19)</h2><p class="text-xs text-slate-500">Voix consultative et contribution au développement. Entrée en vigueur après approbation hiérarchique et <strong>avis favorable de l'Imamat National</strong>.</p></div>
-          <div class="flex flex-wrap items-center gap-2"><span class="px-3 py-1 rounded-full bg-emeraldInst-50 text-emeraldInst-900 border border-emeraldInst-200 text-xs font-semibold">Art. 11 & 18 : Exclusivité du culte et des mosquées à la COMICO</span><button type="button" onclick="printSection('print-reg-assoc', 'Associations Islamiques Intégrées & Convention d\'Affiliation')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300">Imprimer</button></div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div class="lg:col-span-5 space-y-3">
-            <form id="assoc-form" class="space-y-3 text-xs sm:text-sm">
-              <div><label class="block font-semibold text-slate-700 mb-1">Dénomination de l'Association *</label><input type="text" id="assoc-name" required placeholder="Ex: Fondation Islamique Al-Khair RDC" class="w-full p-2.5 rounded-xl border border-slate-300" /></div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block font-semibold text-slate-700 mb-1">Catégorie (Art. 6) *</label><select id="assoc-cat" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="Jeunesse (CONAJI)">Association de la Jeunesse (CONAJI)</option><option value="Femmes (CONAFEM)">Association des Femmes (CONAFEM)</option><option value="Personnes Vivant avec Handicap (CONAPVH)">Personnes Vivant avec Handicap (CONAPVH)</option><option value="Scientifiques">Association des Scientifiques</option><option value="ONG (Culturel/Social/Éducatif/Santé/Dév.)">ONG (Culturel, Social, Éducatif, Santé, Dév.)</option><option value="Fondation Islamique Étrangère">Fondation Islamique Étrangère en RDC</option></select></div>
-                <div><label class="block font-semibold text-slate-700 mb-1">Échelon d'Affiliation (Art. 7 & 15) *</label><select id="assoc-level" class="w-full p-2 rounded-xl border border-slate-300 bg-white"><option value="National (Droit 100 FF)">Niveau National (Droit 100 FF)</option><option value="Provincial (Droit 50 FF)">Niveau Provincial (Droit 50 FF)</option><option value="Ville / Territoire / Commune (Droit 30 FF)">Ville / Territoire / Commune (Droit 30 FF)</option><option value="Mosquée">Échelon de la Mosquée</option></select></div>
-              </div>
-              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5 text-xs">
-                <div class="font-bold text-emeraldInst-900">Conditions Impératives d'Affiliation (Article 9) :</div>
-                <label class="flex items-center gap-2"><input type="checkbox" id="c-siege" checked /> <span>1. Siège ou succursale dans la juridiction concernée</span></label>
-                <label class="flex items-center gap-2"><input type="checkbox" id="c-demande" checked /> <span>2. Demande formulée auprès du Comité Dirigeant</span></label>
-                <label class="flex items-center gap-2"><input type="checkbox" id="c-plan" checked /> <span>3. Plan d'Action détaillé et chiffré + sources de financement</span></label>
-                <label class="flex items-center gap-2"><input type="checkbox" id="c-conv" checked /> <span>4. Convention d'affiliation signée (21 clauses Art. 8 & 19)</span></label>
-                <label class="flex items-center gap-2"><input type="checkbox" id="c-avis" checked /> <span>5. Approbation hiérarchique + Avis favorable Imamat National</span></label>
-              </div>
-              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emeraldInst-800 hover:bg-emeraldInst-700 text-white font-semibold transition">Enregistrer l'Association Intégrée</button>
-            </form>
-          </div>
-          <div class="lg:col-span-7 space-y-4">
-            <div id="associations-list" class="space-y-2 max-h-52 overflow-y-auto"></div>
-            <div class="bg-emeraldInst-50/60 p-3.5 rounded-xl border border-emeraldInst-200 text-xs">
-              <div class="font-bold text-emeraldInst-950 mb-1.5">Les 21 Clauses Obligatoires du Contrat / Accord / Convention d'Affiliation (Articles 8 & 19) :</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-slate-700">
-                <div>1. Désignation et Identification des Parties</div><div>12. Propriété des équipements et fournitures</div>
-                <div>2. Préambule</div><div>13. Représentants autorisés</div>
-                <div>3. Objet de l'Accord (Cadre, Domaine, Objectifs)</div><div>14. Points focaux</div>
-                <div>4. Droits et Obligations des Parties (y compris business plan)</div><div>15. Dates d'entrée en vigueur</div>
-                <div>5. Mode de financement des activités</div><div>16. Délais d'exécution du Contrat/Convention</div>
-                <div>6. Périodicité rapports d'activités & évaluations</div><div>17. Droits applicables</div>
-                <div>7. Dépôt trimestriel, semestriel & annuel bilan/balance</div><div>18. Avenants</div>
-                <div>8. Modalités d'Audit interne et/ou externe</div><div>19. Mode règlement différends (Coran, Sounna & Loi RDC)</div>
-                <div>9. Gestion des Projets ou programmes</div><div>20. Conditions de résiliation</div>
-                <div>10. Règles de passation des marchés</div><div>21. Fin de l'Accord + Cotisation mensuelle fixée (Art. 19)</div>
-                <div class="sm:col-span-2">11. Surveillance des travaux et conformité à la réception</div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <div id="dues-result" class="p-4 rounded-2xl bg-emeraldInst-900 text-white text-xs sm:text-sm"></div>
       </div>
     </div>
   </main>
@@ -627,80 +434,505 @@
   </footer>
 
   <script>
-    // Conserve intégralement ORG_STRUCTURE, STORAGE_KEYS, ALL_ROLES, etc. de votre code d'origine
     const ORG_STRUCTURE = [
-      /* ... IDENTIQUE À VOTRE CODE D'ORIGINE ... */
+      {
+        code: 'A',
+        title: 'Instances Nationales',
+        roles: [
+          { id: 'csi-pres', name: 'Président du Conseil Supérieur de l\'Islam', organ: 'Conseil Supérieur de l\'Islam' },
+          { id: 'cno-mufti', name: 'Grand Moufti — Conseil National des Oulémas', organ: 'Conseil National des Oulémas' },
+          { id: 'imam-nat', name: 'Imam National de la COMICO', organ: 'Imamat National' }
+        ]
+      },
+      {
+        code: 'B',
+        title: 'Structures Spécialisées',
+        roles: [
+          { id: 'conafem', name: 'Coordonnateur CONAFEM', organ: 'Structures Spéciales' },
+          { id: 'conaji', name: 'Coordonnateur CONAJI', organ: 'Structures Spéciales' },
+          { id: 'conapvh', name: 'Coordonnateur CONAPVH', organ: 'Structures Spéciales' }
+        ]
+      },
+      {
+        code: 'C',
+        title: 'Bureau Permanent (BP)',
+        roles: [
+          { id: 'sg-nat', name: 'Secrétaire Général National', organ: 'Bureau Permanent' }
+        ]
+      },
+      {
+        code: 'D',
+        title: 'Instances Provinciales',
+        roles: [
+          { id: 'imam-prov', name: 'Imam Provincial', organ: 'Imamat Provincial' }
+        ]
+      },
+      {
+        code: 'E',
+        title: 'Instances Locales',
+        roles: [
+          { id: 'imam-local', name: 'Imam Local', organ: 'Imamat Local' }
+        ]
+      },
+      {
+        code: 'F',
+        title: 'Comité de la Mosquée (9 postes)',
+        roles: [
+          { id: 'imam-mosq', name: 'Imam de la Mosquée', organ: 'Comité de Mosquée' }
+        ]
+      },
+      {
+        code: 'G',
+        title: 'Autres Catégories de Personnel',
+        roles: [
+          { id: 'cadre-adm', name: 'Cadre Administratif', organ: 'Administration' }
+        ]
+      }
     ];
-    // NOTE : Si vous copiez ce bloc dans votre fichier, gardez votre tableau ORG_STRUCTURE complet tel quel.
+
+    const STORAGE_KEYS = {
+      AUTH: 'comico_rdc_auth_state_v1',
+      NOMINATIONS: 'comico_rdc_nominations_v1',
+      ACTS: 'comico_rdc_acts_v1'
+    };
+
+    const ELIGIBLE_CONSIGNES = [
+      'COMICO-ELIGIBLE',
+      'ELIGIBLE-2026',
+      'CONSIGNE-CSI',
+      'CONSIGNE-CNO',
+      'CONSIGNE-IMAMAT',
+      'CONSIGNE-BP',
+      'CONSIGNE-PROVINCE',
+      'CONSIGNE-LOCAL',
+      'CONSIGNE-MOSQUEE',
+      'ADM-CONSIGNE'
+    ];
+
+    const state = {
+      admSecret: 'ADM-CENTRAL-2026',
+      admMandateUpdatedAt: '2026-01-01',
+      admUnlocked: false,
+      bpAccounts: [],
+      nominations: [],
+      acts: [],
+      activeFilter: 'ALL'
+    };
+
+    function normalizeConsigne(v) {
+      return String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+    }
+
+    function isConsigneRecognized(raw) {
+      const n = normalizeConsigne(raw);
+      if (!n) return false;
+      if (ELIGIBLE_CONSIGNES.includes(n)) return true;
+      return /^(COMICO-|ELIG-|CONSIGNE-|ADM-)[A-Z0-9_-]{2,}$/.test(n);
+    }
+
+    function generateSecretCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return 'COMICO-' + out;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const div = document.createElement('div');
+      div.className = `px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg pointer-events-auto ${type === 'error' ? 'bg-red-700 text-white' : 'bg-emeraldInst-900 text-white border border-goldInst-500'}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => div.remove(), 3500);
+    }
+
+    function saveAuthState() {
+      localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify({
+        admSecret: state.admSecret,
+        admMandateUpdatedAt: state.admMandateUpdatedAt,
+        bpAccounts: state.bpAccounts
+      }));
+      if (typeof window.__pushStateToFirebase === 'function') {
+        window.__pushStateToFirebase();
+      }
+    }
+
+    function loadAuthState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.AUTH);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.admSecret) state.admSecret = parsed.admSecret;
+        if (parsed.admMandateUpdatedAt) state.admMandateUpdatedAt = parsed.admMandateUpdatedAt;
+        if (Array.isArray(parsed.bpAccounts)) state.bpAccounts = parsed.bpAccounts;
+      } catch (_) {}
+    }
+
+    function showGeneratedCodeDialog(account) {
+      const dialog = document.getElementById('generated-code-dialog');
+      if (!dialog) return;
+
+      document.getElementById('dlg-owner-line').innerHTML = `<strong>Titulaire :</strong> ${escapeHtml(account.fullname)} (${escapeHtml(account.jurisdiction)})`;
+      document.getElementById('dlg-code-value').textContent = account.code;
+      document.getElementById('dlg-status-line').textContent = `Statut : ${account.validated ? 'Validé' : 'En attente validation 24h (Adm Central)'}.`;
+
+      const loginCode = document.getElementById('auth-login-code');
+      const directCode = document.getElementById('auth-direct-login-code');
+      if (loginCode) loginCode.value = account.code;
+      if (directCode) directCode.value = account.code;
+
+      const closeDlg = () => {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      };
+
+      document.getElementById('dlg-close-x').onclick = closeDlg;
+      document.getElementById('dlg-ok-btn').onclick = closeDlg;
+      document.getElementById('dlg-use-btn').onclick = closeDlg;
+      document.getElementById('dlg-copy-btn').onclick = () => {
+        navigator.clipboard?.writeText(account.code).catch(() => {});
+        showToast('Code copié : ' + account.code);
+      };
+
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', 'open');
+    }
+
+    function renderAdmPendingList() {
+      const list = document.getElementById('adm-central-pending-list');
+      const disp = document.getElementById('adm-current-secret-display');
+      const info = document.getElementById('adm-mandate-info');
+      if (disp) disp.textContent = state.admSecret;
+      if (info) info.textContent = 'Mandat mis à jour le : ' + state.admMandateUpdatedAt;
+      if (!list) return;
+
+      if (!state.bpAccounts.length) {
+        list.innerHTML = '<div class="text-slate-500 italic">Aucun code enregistré.</div>';
+        return;
+      }
+
+      list.innerHTML = state.bpAccounts.map((acc, idx) => `
+        <div class="p-2 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono font-bold text-emeraldInst-900">${escapeHtml(acc.code)}</span>
+            <span class="text-slate-700"> — ${escapeHtml(acc.fullname)}</span>
+            <span class="ml-1 text-[10px] ${acc.validated ? 'text-emerald-700 font-bold' : 'text-amber-700'}">[${acc.validated ? 'Validé' : 'En attente'}]</span>
+          </div>
+          <div class="flex gap-1">
+            ${!acc.validated ? `<button type="button" onclick="validateAccount(${idx})" class="px-2 py-0.5 rounded bg-emeraldInst-800 text-white text-[10px] font-semibold">Valider</button>` : ''}
+            <button type="button" onclick="deleteAccount(${idx})" class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-semibold">Suppr.</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.validateAccount = function(idx) {
+      if (!state.admUnlocked) return showToast('Déverrouillez l\'Adm Central.', 'error');
+      if (state.bpAccounts[idx]) {
+        state.bpAccounts[idx].validated = true;
+        saveAuthState();
+        renderAdmPendingList();
+        showToast('Code validé : ' + state.bpAccounts[idx].code);
+      }
+    };
+
+    window.deleteAccount = function(idx) {
+      if (!state.admUnlocked) return showToast('Suppression réservée à l\'Adm Central déverrouillé.', 'error');
+      state.bpAccounts.splice(idx, 1);
+      saveAuthState();
+      renderAdmPendingList();
+      showToast('Code supprimé.');
+    };
+
+    function enterAppWithCode(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return showToast('Saisissez un code secret.', 'error');
+      const found = state.bpAccounts.find((a) => String(a.code || '').toUpperCase() === code);
+      const elapsed24h = found ? (Date.now() - Number(found.createdAt || 0)) >= 24 * 60 * 60 * 1000 : false;
+      const isAdm = code === normalizeConsigne(state.admSecret);
+
+      if (!found && !isAdm) return showToast('Code secret introuvable.', 'error');
+      if (found && !found.validated && !elapsed24h && !state.admUnlocked) {
+        return showToast('Code en attente de validation 24h par l\'Adm Central.', 'error');
+      }
+      document.getElementById('auth-gate-modal').classList.add('hidden');
+      showToast('Accès autorisé.');
+    }
+
+    window.attemptDirectCodeLogin = function() {
+      enterAppWithCode(document.getElementById('auth-direct-login-code')?.value);
+    };
+
+    window.attemptCodeLogin = function() {
+      enterAppWithCode(document.getElementById('auth-login-code')?.value);
+    };
+
+    window.unlockAdmCentral = function() {
+      const input = document.getElementById('adm-central-secret-input')?.value || '';
+      if (normalizeConsigne(input) !== normalizeConsigne(state.admSecret)) {
+        return showToast('Code secret Adm Central incorrect.', 'error');
+      }
+      state.admUnlocked = true;
+      document.getElementById('adm-central-lock-panel').classList.add('hidden');
+      document.getElementById('adm-central-unlocked-panel').classList.remove('hidden');
+      renderAdmPendingList();
+      showToast('Adm Central déverrouillé.');
+    };
+
+    window.lockAdmCentral = function() {
+      state.admUnlocked = false;
+      document.getElementById('adm-central-unlocked-panel').classList.add('hidden');
+      document.getElementById('adm-central-lock-panel').classList.remove('hidden');
+    };
+
+    window.updateAdmCentralSecretAfterMandate = function() {
+      if (!state.admUnlocked) return showToast('Déverrouillez d\'abord l\'Adm Central.', 'error');
+      const nextSecret = String(document.getElementById('adm-new-secret-input')?.value || '').trim();
+      if (nextSecret.length < 6) return showToast('Minimum 6 caractères.', 'error');
+      state.admSecret = nextSecret;
+      state.admMandateUpdatedAt = new Date().toISOString().slice(0, 10);
+      saveAuthState();
+      document.getElementById('adm-new-secret-input').value = '';
+      renderAdmPendingList();
+      showToast('Code secret Adm Central mis à jour.');
+    };
+
+    window.switchTab = function(tabName) {
+      document.querySelectorAll('.module-tab').forEach((el) => el.classList.add('hidden'));
+      document.getElementById('tab-' + tabName)?.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach((btn) => btn.classList.remove('tab-active'));
+      document.getElementById('nav-' + tabName)?.classList.add('tab-active');
+    };
+
+    window.filterOrgSection = function(code) {
+      state.activeFilter = code;
+      renderOrgTree();
+    };
+
+    window.expandAllSections = function(open) {
+      document.querySelectorAll('#org-tree-container details').forEach((d) => { d.open = open; });
+    };
+
+    function renderOrgTree() {
+      const container = document.getElementById('org-tree-container');
+      if (!container) return;
+      const sections = ORG_STRUCTURE.filter((s) => state.activeFilter === 'ALL' || s.code === state.activeFilter);
+      container.innerHTML = sections.map((sec) => `
+        <details open class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <summary class="px-5 py-3.5 bg-emeraldInst-50 font-bold text-emeraldInst-950 cursor-pointer">${sec.code}. ${sec.title}</summary>
+          <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${sec.roles.map((r) => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 card-hover">
+                <div class="font-bold text-emeraldInst-900 text-sm">${escapeHtml(r.name)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(r.organ)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      `).join('');
+
+      const total = ORG_STRUCTURE.reduce((acc, s) => acc + s.roles.length, 0);
+      document.getElementById('kpi-total-roles').textContent = String(total);
+      document.getElementById('kpi-assigned-roles').textContent = `${state.nominations.length} titulaires nommés`;
+    }
+
+    function populateRoleSelect() {
+      const sel = document.getElementById('nom-role-id');
+      if (!sel) return;
+      sel.innerHTML = ORG_STRUCTURE.flatMap((s) => s.roles).map((r) => `<option value="${r.id}">${escapeHtml(r.name)} (${escapeHtml(r.organ)})</option>`).join('');
+    }
+
+    function renderNominations() {
+      const tbody = document.getElementById('nominations-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = state.nominations.map((n, idx) => `
+        <tr>
+          <td class="py-2.5 px-3 font-semibold">${escapeHtml(n.fullname)} <span class="block text-xs text-slate-500 font-normal">${escapeHtml(n.jurisdiction)}</span></td>
+          <td class="py-2.5 px-3 text-xs">${escapeHtml(n.roleName)}</td>
+          <td class="py-2.5 px-3 text-xs">${escapeHtml(n.startDate)} (${escapeHtml(n.term)})</td>
+          <td class="py-2.5 px-3 text-right">
+            <button type="button" onclick="deleteNomination(${idx})" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-semibold">Suppr.</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.deleteNomination = function(idx) {
+      if (!state.admUnlocked) {
+        return showToast('Suppression bloquée : déverrouillez d\'abord l\'Adm Central.', 'error');
+      }
+      state.nominations.splice(idx, 1);
+      localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+      renderNominations();
+      renderOrgTree();
+      if (typeof window.__pushStateToFirebase === 'function') window.__pushStateToFirebase();
+      showToast('Nomination supprimée.');
+    };
+
+    window.resetNominationForm = function() {
+      document.getElementById('nomination-form')?.reset();
+    };
+
+    window.calculateDues = function() {
+      const rate = Number(document.getElementById('ff-rate')?.value || 2850);
+      const box = document.getElementById('dues-result');
+      if (box) box.textContent = `1 FF = ${rate.toLocaleString('fr-FR')} FC — Cotisation mensuelle membre : ${rate.toLocaleString('fr-FR')} FC.`;
+    };
+
+    window.exportDataJSON = function() {
+      const blob = new Blob([JSON.stringify({ bpAccounts: state.bpAccounts, nominations: state.nominations, acts: state.acts }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'comico-rdc-export.json';
+      a.click();
+    };
+
+    window.printSection = function(id, title) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>${escapeHtml(title)}</title></head><body>${el.innerHTML}</body></html>`);
+      w.document.close();
+      w.print();
+    };
+
+    window.refreshAllUIViews = function() {
+      renderOrgTree();
+      renderNominations();
+      renderAdmPendingList();
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAuthState();
+      try {
+        state.nominations = JSON.parse(localStorage.getItem(STORAGE_KEYS.NOMINATIONS) || '[]');
+        state.acts = JSON.parse(localStorage.getItem(STORAGE_KEYS.ACTS) || '[]');
+      } catch (_) {}
+
+      populateRoleSelect();
+      renderOrgTree();
+      renderNominations();
+      renderAdmPendingList();
+      calculateDues();
+
+      document.getElementById('bp-register-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fullname = document.getElementById('auth-fullname').value.trim();
+        const contact = document.getElementById('auth-contact').value.trim();
+        const consigne = document.getElementById('auth-role').value;
+        const jurisdiction = document.getElementById('auth-jur').value.trim();
+
+        if (!isConsigneRecognized(consigne)) {
+          return showToast('Consigne non reconnue. Vérifiez la consigne d\'éligibilité saisie.', 'error');
+        }
+
+        const code = generateSecretCode();
+        const account = {
+          code,
+          fullname,
+          contact,
+          jurisdiction,
+          consigneNorm: normalizeConsigne(consigne),
+          createdAt: Date.now(),
+          validated: false
+        };
+
+        state.bpAccounts.push(account);
+        saveAuthState();
+
+        document.getElementById('auth-generated-box').classList.remove('hidden');
+        document.getElementById('auth-eligibility-label').textContent = 'Éligible';
+        document.getElementById('auth-secret-code').textContent = code;
+        document.getElementById('auth-status-badge').textContent = 'En attente validation 24h (Adm Central)';
+
+        renderAdmPendingList();
+        showGeneratedCodeDialog(account);
+      });
+
+      document.getElementById('nomination-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const roleId = document.getElementById('nom-role-id').value;
+        const roleObj = ORG_STRUCTURE.flatMap((s) => s.roles).find((r) => r.id === roleId);
+        state.nominations.push({
+          roleId,
+          roleName: roleObj ? roleObj.name : roleId,
+          fullname: document.getElementById('nom-fullname').value.trim(),
+          jurisdiction: document.getElementById('nom-jurisdiction').value.trim(),
+          startDate: document.getElementById('nom-start-date').value,
+          term: document.getElementById('nom-term-number').value
+        });
+        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+        renderNominations();
+        renderOrgTree();
+        if (typeof window.__pushStateToFirebase === 'function') window.__pushStateToFirebase();
+        showToast('Nomination enregistrée.');
+      });
+
+      document.getElementById('act-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.acts.push({
+          organ: document.getElementById('act-organ').value,
+          ref: document.getElementById('act-ref').value.trim(),
+          signatory: document.getElementById('act-signatory').value.trim(),
+          subject: document.getElementById('act-subject').value.trim()
+        });
+        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
+        document.getElementById('acts-list').innerHTML = state.acts.map((a) => `<div class="p-3 rounded-xl bg-slate-50 border text-xs"><strong>${escapeHtml(a.ref)}</strong> — ${escapeHtml(a.subject)}</div>`).join('');
+        if (typeof window.__pushStateToFirebase === 'function') window.__pushStateToFirebase();
+        showToast('Acte archivé.');
+      });
+    });
   </script>
+
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
     import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
-    const firebaseConfig = {
-      databaseURL: 'https://comico-rdc-default-rtdb.firebaseio.com'
-    };
-
-    const app = initializeApp(firebaseConfig);
+    const app = initializeApp({ databaseURL: 'https://comico-rdc-default-rtdb.firebaseio.com' });
     const db = getDatabase(app);
     const syncRef = ref(db, 'comico_rdc_shared_state');
     let remoteStateVersion = 0;
 
-    function buildSyncPayload() {
+    window.__pushStateToFirebase = function() {
       remoteStateVersion = Date.now();
-      return {
+      set(syncRef, {
+        bpAccounts: state.bpAccounts,
+        admConfig: { secret: state.admSecret, mandateUpdatedAt: state.admMandateUpdatedAt },
         nominations: state.nominations,
         acts: state.acts,
-        discipline: state.discipline,
-        registers: state.registers,
-        associations: state.associations,
-        workzones: state.workzones,
-        bpAccounts: state.bpAccounts,
-        personCodes: state.personCodes,
-        admConfig: state.admConfig,
         updatedAt: remoteStateVersion
-      };
-    }
-
-    // Enregistrement instantané sur Firebase (nominations, codes secrets, etc.)
-    window.__pushStateToFirebase = function() {
-      set(syncRef, buildSyncPayload()).catch(() => {});
+      }).catch(() => {});
     };
 
-    // Synchronisation bidirectionnelle temps réel entre tous les téléphones
-    onValue(syncRef, (snapshot) => {
-      const remote = snapshot.val();
+    onValue(syncRef, (snap) => {
+      const remote = snap.val();
       if (!remote || typeof remote !== 'object') return;
-      const incomingVer = Number(remote.updatedAt || 0);
-      if (incomingVer && incomingVer < remoteStateVersion) return;
-      remoteStateVersion = incomingVer || remoteStateVersion;
+      const incoming = Number(remote.updatedAt || 0);
+      if (incoming && incoming < remoteStateVersion) return;
+      remoteStateVersion = incoming || remoteStateVersion;
 
-      isApplyingRemoteSync = true;
-      try {
-        if (Array.isArray(remote.nominations)) state.nominations = remote.nominations;
-        if (Array.isArray(remote.acts)) state.acts = remote.acts;
-        if (Array.isArray(remote.discipline)) state.discipline = remote.discipline;
-        if (Array.isArray(remote.registers)) state.registers = remote.registers;
-        if (Array.isArray(remote.associations)) state.associations = remote.associations;
-        if (remote.workzones && typeof remote.workzones === 'object') state.workzones = remote.workzones;
-        if (Array.isArray(remote.bpAccounts)) state.bpAccounts = remote.bpAccounts;
-        if (Array.isArray(remote.personCodes)) state.personCodes = remote.personCodes;
-        if (remote.admConfig && typeof remote.admConfig === 'object') state.admConfig = remote.admConfig;
+      if (Array.isArray(remote.bpAccounts)) state.bpAccounts = remote.bpAccounts;
+      if (remote.admConfig?.secret) state.admSecret = remote.admConfig.secret;
+      if (remote.admConfig?.mandateUpdatedAt) state.admMandateUpdatedAt = remote.admConfig.mandateUpdatedAt;
+      if (Array.isArray(remote.nominations)) state.nominations = remote.nominations;
+      if (Array.isArray(remote.acts)) state.acts = remote.acts;
 
-        localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
-        localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
-        localStorage.setItem(STORAGE_KEYS.DISCIPLINE, JSON.stringify(state.discipline));
-        localStorage.setItem(STORAGE_KEYS.REGISTERS, JSON.stringify(state.registers));
-        localStorage.setItem(STORAGE_KEYS.ASSOCIATIONS, JSON.stringify(state.associations));
-        localStorage.setItem(STORAGE_KEYS.WORKZONES, JSON.stringify(state.workzones));
-        localStorage.setItem(STORAGE_KEYS.BP_ACCOUNTS, JSON.stringify(state.bpAccounts));
-        localStorage.setItem(STORAGE_KEYS.PERSON_CODES, JSON.stringify(state.personCodes));
-        localStorage.setItem(STORAGE_KEYS.ADM_CONFIG, JSON.stringify(state.admConfig));
+      localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify({
+        admSecret: state.admSecret,
+        admMandateUpdatedAt: state.admMandateUpdatedAt,
+        bpAccounts: state.bpAccounts
+      }));
+      localStorage.setItem(STORAGE_KEYS.NOMINATIONS, JSON.stringify(state.nominations));
+      localStorage.setItem(STORAGE_KEYS.ACTS, JSON.stringify(state.acts));
 
-        refreshAllUIViews();
-      } finally {
-        isApplyingRemoteSync = false;
-      }
+      window.refreshAllUIViews();
     });
   </script>
 </body>
