@@ -101,6 +101,9 @@
 
                 <!-- Bouton Action Rapide -->
                 <div class="hidden sm:flex items-center space-x-3">
+                    <button type="button" onclick="openAdminModal()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-stoneWarm text-oliveDeep text-sm font-semibold border border-oliveDeep/20 transition-all cursor-pointer">
+                        Adm
+                    </button>
                     <a href="#contribution-materiaux" class="px-5 py-2.5 rounded-xl bg-oliveDeep hover:bg-sageMid text-white text-sm font-semibold shadow-md shadow-oliveDeep/15 transition-all">
                         Soutenir un Projet
                     </a>
@@ -121,6 +124,7 @@
             <a href="#contribution-materiaux" onclick="toggleMobileMenu()" class="block py-2 text-base font-medium text-anthracite hover:text-oliveDeep">Financer par Part / Matériaux</a>
             <a href="#journal-travaux" onclick="toggleMobileMenu()" class="block py-2 text-base font-medium text-anthracite hover:text-oliveDeep">Suivi de Chantier (Timeline)</a>
             <a href="#benevolat" onclick="toggleMobileMenu()" class="block py-2 text-base font-medium text-anthracite hover:text-oliveDeep">Mécénat de Compétences</a>
+            <button type="button" onclick="toggleMobileMenu(); openAdminModal();" class="block w-full text-center py-2.5 rounded-xl bg-white text-oliveDeep border border-oliveDeep/20 font-semibold">Adm — Publier un Projet</button>
             <a href="#contribution-materiaux" onclick="toggleMobileMenu()" class="block w-full text-center py-3 mt-2 rounded-xl bg-oliveDeep text-white font-semibold">Faire un Don Concret</a>
         </div>
     </header>
@@ -482,6 +486,70 @@
         </div>
     </section>
 
+    <!-- ==================== MODAL ADM (AJOUT & PUBLICATION DE PROJET) ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden bg-anthracite/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-stoneWarm p-6 sm:p-8 relative">
+            <button type="button" onclick="closeAdminModal()" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-stoneWhite hover:bg-stoneWarm flex items-center justify-center text-anthracite font-bold cursor-pointer">
+                ✕
+            </button>
+
+            <span class="text-matteGold font-bold tracking-wider uppercase text-xs">Espace Adm</span>
+            <h3 class="font-serif text-2xl font-bold text-anthracite mt-1 mb-5">Publier un Nouveau Projet (Mosquée)</h3>
+
+            <form id="admin-project-form" onsubmit="submitAdminProject(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nom / Titre de la mosquée *</label>
+                    <input type="text" id="adm-title" required placeholder="Ex: Mosquée Al-Madina" class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Motif *</label>
+                        <select id="adm-category" required class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none">
+                            <option value="Construction">Construction</option>
+                            <option value="Aménagement">Aménagement</option>
+                            <option value="Entretien">Entretien</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Objectif financier (€)</label>
+                        <input type="number" id="adm-goal" min="100" placeholder="Ex: 30000" class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Adresse / Localisation *</label>
+                    <input type="text" id="adm-address" required placeholder="Ex: Commune de Gombe, Kinshasa" class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Téléphone du responsable *</label>
+                        <input type="tel" id="adm-phone" required placeholder="Ex: +243 81 000 0000" class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Photo du responsable *</label>
+                        <input type="file" id="adm-photo" accept="image/*" required onchange="previewAdminPhoto(event)" class="w-full px-3 py-2.5 rounded-xl bg-stoneWhite border border-slate-200 text-xs focus:border-oliveDeep outline-none">
+                    </div>
+                </div>
+
+                <div id="adm-photo-preview-wrap" class="hidden flex items-center space-x-3 p-3 rounded-xl bg-stoneWhite border border-stoneWarm">
+                    <img id="adm-photo-preview" src="" alt="Aperçu responsable" class="w-12 h-12 rounded-full object-cover border border-oliveDeep/20">
+                    <span class="text-xs text-slate-600 font-medium">Photo du responsable prête pour publication</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Description / Détails</label>
+                    <textarea id="adm-desc" rows="3" placeholder="Précisez les besoins de construction, d'aménagement ou d'entretien..." class="w-full px-4 py-3 rounded-xl bg-stoneWhite border border-slate-200 text-sm focus:border-oliveDeep outline-none"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-bold text-sm shadow-md transition-all cursor-pointer">
+                    Publier le projet pour inscription
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== MODAL DÉTAIL D'UN PROJET (BUDGET & TRANSPARENCE) ==================== -->
     <div id="project-modal" class="fixed inset-0 z-50 hidden bg-anthracite/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-stoneWarm p-6 sm:p-8 relative">
@@ -611,10 +679,12 @@
         ];
 
         // État strictement dérivé des données enregistrées dans Firebase Firestore
+        let adminProjectsData = [];
         let donationsData = [];
         let volunteersData = [];
         let timelineData = [];
         let projectsData = baseProjectsData.map(p => ({ ...p, collected: 0 }));
+        let adminPhotoDataUrl = "";
 
         let materialQuantities = {
             "mat-1": 0,
@@ -627,18 +697,46 @@
         let currentUser = null;
         let firestoreReady = false;
 
+        // Fusionne les projets de base et les projets publiés par l'Adm
+        function getAllProjectsMerged() {
+            const mergedBase = baseProjectsData.map(p => ({ ...p, collected: 0 }));
+            const mergedAdmin = adminProjectsData.map(ap => ({
+                id: ap.id,
+                category: ap.category || "Construction",
+                title: ap.title || "Mosquée",
+                location: ap.address || "",
+                responsiblePhone: ap.responsiblePhone || "",
+                responsiblePhoto: ap.responsiblePhoto || "",
+                isAdminPublished: true,
+                description: ap.description || `Motif : ${ap.category || "Construction"} • Adresse : ${ap.address || ""} • Contact responsable : ${ap.responsiblePhone || ""}`,
+                goal: Number(ap.goal) || 25000,
+                collected: 0,
+                budgetBreakdown: ap.budgetBreakdown || [
+                    { label: "Travaux principaux", percent: 60 },
+                    { label: "Matériaux & équipements", percent: 25 },
+                    { label: "Suivi & finitions", percent: 15 }
+                ]
+            }));
+            return [...mergedBase, ...mergedAdmin];
+        }
+
         // Recalcule les montants par projet et les indicateurs analytiques uniquement à partir des enregistrements Firestore
         function recomputeAnalyticsFromRecordedData() {
-            const collectedByProject = { 0: 0, 1: 0, 2: 0, 3: 0 };
+            const merged = getAllProjectsMerged();
+            const collectedByProject = {};
+            merged.forEach(p => { collectedByProject[p.id] = 0; });
+
             let totalRecordedAmount = 0;
             let totalRecordedSqm = 0;
 
             donationsData.forEach(d => {
                 const amt = Number(d.total) || 0;
-                const pid = Number(d.projectId);
+                const pid = d.projectId;
                 totalRecordedAmount += amt;
                 if (Object.prototype.hasOwnProperty.call(collectedByProject, pid)) {
                     collectedByProject[pid] += amt;
+                } else if (Object.prototype.hasOwnProperty.call(collectedByProject, Number(pid))) {
+                    collectedByProject[Number(pid)] += amt;
                 }
                 if (Array.isArray(d.items)) {
                     d.items.forEach(item => {
@@ -650,7 +748,7 @@
                 }
             });
 
-            projectsData = baseProjectsData.map(p => ({
+            projectsData = merged.map(p => ({
                 ...p,
                 collected: collectedByProject[p.id] || 0
             }));
@@ -663,6 +761,71 @@
             document.getElementById("stat-sqm").textContent = `${totalRecordedSqm.toLocaleString('fr-FR')} m²`;
             document.getElementById("stat-trace").textContent = `${totalRecordedAmount.toLocaleString('fr-FR')} €`;
         }
+
+        // Modale Adm
+        window.openAdminModal = function() {
+            document.getElementById("admin-modal").classList.remove("hidden");
+        };
+
+        window.closeAdminModal = function() {
+            document.getElementById("admin-modal").classList.add("hidden");
+        };
+
+        window.previewAdminPhoto = function(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                adminPhotoDataUrl = e.target.result || "";
+                const preview = document.getElementById("adm-photo-preview");
+                const wrap = document.getElementById("adm-photo-preview-wrap");
+                preview.src = adminPhotoDataUrl;
+                wrap.classList.remove("hidden");
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.submitAdminProject = async function(event) {
+            event.preventDefault();
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
+
+            const title = document.getElementById("adm-title").value.trim();
+            const category = document.getElementById("adm-category").value;
+            const goal = parseFloat(document.getElementById("adm-goal").value) || 25000;
+            const address = document.getElementById("adm-address").value.trim();
+            const responsiblePhone = document.getElementById("adm-phone").value.trim();
+            const description = document.getElementById("adm-desc").value.trim();
+
+            if (!adminPhotoDataUrl) {
+                showToast("Veuillez sélectionner la photo du responsable.");
+                return;
+            }
+
+            try {
+                await addDoc(collection(db, "projects"), {
+                    uid: currentUser.uid,
+                    title,
+                    category,
+                    goal,
+                    address,
+                    responsiblePhone,
+                    responsiblePhoto: adminPhotoDataUrl,
+                    description,
+                    createdAt: Date.now()
+                });
+
+                document.getElementById("admin-project-form").reset();
+                adminPhotoDataUrl = "";
+                document.getElementById("adm-photo-preview-wrap").classList.add("hidden");
+                closeAdminModal();
+                showToast(`Projet "${title}" publié et visible pour l'inscription des utilisateurs.`);
+            } catch (err) {
+                showToast("Erreur lors de la publication du projet : " + err.message);
+            }
+        };
 
         // Afficher une notification toast
         function showToast(msg) {
@@ -709,6 +872,16 @@
                 if (proj.category === "Construction") badgeColor = "bg-oliveDeep text-white";
                 if (proj.category === "Entretien") badgeColor = "bg-amber-100 text-amber-900";
 
+                const responsibleBlock = proj.isAdminPublished ? `
+                    <div class="flex items-center space-x-3 p-3 rounded-2xl bg-white border border-stoneWarm mb-5">
+                        ${proj.responsiblePhoto ? `<img src="${proj.responsiblePhoto}" alt="Responsable" class="w-11 h-11 rounded-full object-cover border border-oliveDeep/20 flex-shrink-0">` : ""}
+                        <div class="text-xs">
+                            <p class="font-bold text-anthracite">Responsable : ${proj.responsiblePhone || ""}</p>
+                            <p class="text-slate-500">Adresse : ${proj.location || ""}</p>
+                        </div>
+                    </div>
+                ` : "";
+
                 return `
                     <div class="bg-stoneWhite rounded-3xl p-6 sm:p-8 border border-stoneWarm hover:border-matteGold/60 transition-all flex flex-col justify-between shadow-sm">
                         <div>
@@ -720,7 +893,8 @@
                             </div>
 
                             <h3 class="font-serif text-xl sm:text-2xl font-bold text-anthracite mb-3">${proj.title}</h3>
-                            <p class="text-sm text-slate-600 leading-relaxed mb-6">${proj.description}</p>
+                            <p class="text-sm text-slate-600 leading-relaxed mb-5">${proj.description}</p>
+                            ${responsibleBlock}
                         </div>
 
                         <div>
@@ -739,10 +913,10 @@
                             </div>
 
                             <div class="flex flex-col sm:flex-row gap-3">
-                                <button onclick="selectProjectForDonation(${proj.id})" class="flex-1 py-3 px-4 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
+                                <button onclick="selectProjectForDonation('${proj.id}')" class="flex-1 py-3 px-4 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
                                     Financer ce chantier
                                 </button>
-                                <button onclick="openProjectModal(${proj.id})" class="py-3 px-4 rounded-xl bg-white hover:bg-stoneWarm text-anthracite font-semibold text-xs sm:text-sm border border-slate-200 transition-colors cursor-pointer">
+                                <button onclick="openProjectModal('${proj.id}')" class="py-3 px-4 rounded-xl bg-white hover:bg-stoneWarm text-anthracite font-semibold text-xs sm:text-sm border border-slate-200 transition-colors cursor-pointer">
                                     Budget détaillé
                                 </button>
                             </div>
@@ -858,7 +1032,7 @@
 
         // Modal de détail budgétaire
         window.openProjectModal = function(projectId) {
-            const proj = projectsData.find(p => p.id === projectId);
+            const proj = projectsData.find(p => String(p.id) === String(projectId));
             if (!proj) return;
             const modal = document.getElementById("project-modal");
             const content = document.getElementById("modal-content");
@@ -892,7 +1066,7 @@
                         <span class="text-xs text-slate-500 block">Avancement actuel (données Firebase)</span>
                         <span class="font-bold text-oliveDeep text-lg">${Number(proj.collected).toLocaleString('fr-FR')} € / ${Number(proj.goal).toLocaleString('fr-FR')} € (${percent}%)</span>
                     </div>
-                    <button onclick="closeProjectModal(); selectProjectForDonation(${proj.id})" class="px-6 py-3 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-semibold text-sm cursor-pointer">
+                    <button onclick="closeProjectModal(); selectProjectForDonation('${proj.id}')" class="px-6 py-3 rounded-xl bg-oliveDeep hover:bg-sageMid text-white font-semibold text-sm cursor-pointer">
                         Participer →
                     </button>
                 </div>
@@ -919,7 +1093,7 @@
 
         // Sélectionner un projet depuis une carte et défiler vers le module de don
         window.selectProjectForDonation = function(projectId) {
-            document.getElementById("donation-project-select").value = projectId;
+            document.getElementById("donation-project-select").value = String(projectId);
             updateDonationSummary();
             document.getElementById("contribution-materiaux").scrollIntoView({ behavior: "smooth" });
         };
@@ -1006,7 +1180,8 @@
                 return;
             }
 
-            const projectId = parseInt(document.getElementById("donation-project-select").value, 10);
+            const rawProjectId = document.getElementById("donation-project-select").value;
+            const projectId = /^\d+$/.test(rawProjectId) ? parseInt(rawProjectId, 10) : rawProjectId;
             const customAmount = parseFloat(document.getElementById("custom-donation-amount").value) || 0;
             const donorName = document.getElementById("donor-name").value.trim() || "Anonyme";
 
@@ -1034,7 +1209,7 @@
                 return;
             }
 
-            const targetProject = projectsData.find(p => p.id === projectId);
+            const targetProject = projectsData.find(p => String(p.id) === String(projectId));
             if (!targetProject) return;
 
             try {
@@ -1108,6 +1283,14 @@
         // Écouter les mises à jour en temps réel depuis Firebase Firestore sur tous les appareils
         function subscribeToFirestore() {
             firestoreReady = true;
+
+            onSnapshot(query(collection(db, "projects"), orderBy("createdAt", "desc")), (snapshot) => {
+                adminProjectsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                recomputeAnalyticsFromRecordedData();
+                populateProjectSelect();
+                renderProjects();
+                updateHeroProjectCard();
+            });
 
             onSnapshot(query(collection(db, "donations"), orderBy("createdAt", "desc")), (snapshot) => {
                 donationsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
