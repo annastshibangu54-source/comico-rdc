@@ -595,6 +595,7 @@
             doc,
             setDoc,
             addDoc,
+            deleteDoc,
             onSnapshot,
             query,
             orderBy
@@ -612,6 +613,23 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
+
+        // Code secret Admin Central pour autoriser la suppression (projets, registre, transparence/traçabilité)
+        const ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
+        let adminCentralUnlocked = false;
+
+        function verifyAdminCentralCode() {
+            if (adminCentralUnlocked) return true;
+            const input = window.prompt("Code secret Admin Central requis pour supprimer :");
+            if (input === null) return false;
+            if (input.trim() === ADMIN_CENTRAL_SECRET_CODE) {
+                adminCentralUnlocked = true;
+                showToast("Accès Admin Central validé.");
+                return true;
+            }
+            showToast("Code secret Admin Central incorrect.");
+            return false;
+        }
 
         // Catalogue des projets (définitions fixes, montants récoltés calculés uniquement depuis les contributions enregistrées dans Firebase)
         const baseProjectsData = [
@@ -680,6 +698,7 @@
 
         // État strictement dérivé des données enregistrées dans Firebase Firestore
         let adminProjectsData = [];
+        let deletedBaseProjectIds = new Set();
         let donationsData = [];
         let volunteersData = [];
         let timelineData = [];
@@ -697,9 +716,12 @@
         let currentUser = null;
         let firestoreReady = false;
 
-        // Fusionne les projets de base et les projets publiés par l'Adm
+        // Fusionne les projets de base (non supprimés) et les projets publiés par l'Adm
         function getAllProjectsMerged() {
-            const mergedBase = baseProjectsData.map(p => ({ ...p, collected: 0 }));
+            const mergedBase = baseProjectsData
+                .filter(p => !deletedBaseProjectIds.has(String(p.id)))
+                .map(p => ({ ...p, collected: 0 }));
+
             const mergedAdmin = adminProjectsData.map(ap => ({
                 id: ap.id,
                 category: ap.category || "Construction",
@@ -761,6 +783,65 @@
             document.getElementById("stat-sqm").textContent = `${totalRecordedSqm.toLocaleString('fr-FR')} m²`;
             document.getElementById("stat-trace").textContent = `${totalRecordedAmount.toLocaleString('fr-FR')} €`;
         }
+
+        // Suppression protégée par le code secret Admin Central (projets)
+        window.deleteProjectAdmin = async function(projectId, isAdminPublished) {
+            if (!verifyAdminCentralCode()) return;
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
+            if (!window.confirm("Confirmer la suppression de ce projet ?")) return;
+
+            try {
+                if (isAdminPublished) {
+                    await deleteDoc(doc(db, "projects", String(projectId)));
+                } else {
+                    await setDoc(doc(db, "deleted_base_projects", String(projectId)), {
+                        projectId: String(projectId),
+                        deletedAt: Date.now(),
+                        uid: currentUser.uid
+                    });
+                }
+                showToast("Projet supprimé par l'Admin Central.");
+            } catch (err) {
+                showToast("Erreur lors de la suppression : " + err.message);
+            }
+        };
+
+        // Suppression protégée par le code secret Admin Central (Registre Firestore Temps Réel)
+        window.deleteDonationAdmin = async function(donationId) {
+            if (!verifyAdminCentralCode()) return;
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
+            if (!window.confirm("Confirmer la suppression de cette contribution du registre ?")) return;
+
+            try {
+                await deleteDoc(doc(db, "donations", String(donationId)));
+                showToast("Contribution supprimée du registre Firestore.");
+            } catch (err) {
+                showToast("Erreur lors de la suppression : " + err.message);
+            }
+        };
+
+        // Suppression protégée par le code secret Admin Central (Transparence & Traçabilité)
+        window.deleteTimelineAdmin = async function(timelineId) {
+            if (!verifyAdminCentralCode()) return;
+            if (!currentUser || !firestoreReady) {
+                showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
+                return;
+            }
+            if (!window.confirm("Confirmer la suppression de cette entrée de traçabilité ?")) return;
+
+            try {
+                await deleteDoc(doc(db, "timeline", String(timelineId)));
+                showToast("Entrée supprimée du journal de transparence & traçabilité.");
+            } catch (err) {
+                showToast("Erreur lors de la suppression : " + err.message);
+            }
+        };
 
         // Modale Adm
         window.openAdminModal = function() {
@@ -889,7 +970,12 @@
                                 <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${badgeColor}">
                                     ${proj.category}
                                 </span>
-                                <span class="text-xs font-medium text-slate-500">${proj.location}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-medium text-slate-500">${proj.location}</span>
+                                    <button type="button" onclick="deleteProjectAdmin('${proj.id}', ${Boolean(proj.isAdminPublished)})" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold border border-red-200 transition-colors cursor-pointer" title="Supprimer (Admin Central)">
+                                        Supprimer
+                                    </button>
+                                </div>
                             </div>
 
                             <h3 class="font-serif text-xl sm:text-2xl font-bold text-anthracite mb-3">${proj.title}</h3>
@@ -969,7 +1055,12 @@
                         <div class="${cardClass}">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                                 <span class="${dateClass}">${step.dateLabel}</span>
-                                <span class="${badgeClass}">${step.statusLabel}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="${badgeClass}">${step.statusLabel}</span>
+                                    <button type="button" onclick="deleteTimelineAdmin('${step.id}')" class="px-2.5 py-0.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold border border-red-200 transition-colors cursor-pointer" title="Supprimer (Admin Central)">
+                                        Supprimer
+                                    </button>
+                                </div>
                             </div>
                             <h3 class="font-serif text-lg font-bold text-anthracite">${step.title}</h3>
                             <p class="text-sm text-slate-600 mt-2 leading-relaxed">${step.description}</p>
@@ -1001,7 +1092,12 @@
                             <span class="text-slate-500 text-xs"> • ${d.projectTitle || "Chantier"}</span>
                             <p class="text-xs text-slate-600 mt-0.5">${itemsText}</p>
                         </div>
-                        <span class="font-serif font-bold text-oliveDeep text-base whitespace-nowrap">+${Number(d.total).toLocaleString('fr-FR')} €</span>
+                        <div class="flex items-center gap-3">
+                            <span class="font-serif font-bold text-oliveDeep text-base whitespace-nowrap">+${Number(d.total).toLocaleString('fr-FR')} €</span>
+                            <button type="button" onclick="deleteDonationAdmin('${d.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold border border-red-200 transition-colors cursor-pointer" title="Supprimer (Admin Central)">
+                                Supprimer
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join("");
@@ -1283,6 +1379,14 @@
         // Écouter les mises à jour en temps réel depuis Firebase Firestore sur tous les appareils
         function subscribeToFirestore() {
             firestoreReady = true;
+
+            onSnapshot(collection(db, "deleted_base_projects"), (snapshot) => {
+                deletedBaseProjectIds = new Set(snapshot.docs.map(d => String(d.id)));
+                recomputeAnalyticsFromRecordedData();
+                populateProjectSelect();
+                renderProjects();
+                updateHeroProjectCard();
+            });
 
             onSnapshot(query(collection(db, "projects"), orderBy("createdAt", "desc")), (snapshot) => {
                 adminProjectsData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
