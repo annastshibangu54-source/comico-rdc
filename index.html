@@ -1323,6 +1323,60 @@
             })();
         </script>
         <!-- Moteur Analytique & Statistiques Firebase End -->
+                <!-- Liaison Newsletter (sans modifier le reste du HTML) -->
+        <script>
+            (function () {
+                var footer = document.getElementById("contact");
+                if (!footer) return;
+                var input = footer.querySelector('input[placeholder="Votre e-mail"]');
+                var button = footer.querySelector('button[type="button"]');
+                if (!input || !button) return;
+
+                var status = document.createElement("div");
+                status.className = "small mt-2 text-secondary";
+                input.parentNode.appendChild(status);
+
+                function isValidEmail(val) {
+                    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
+                }
+
+                button.addEventListener("click", function () {
+                    var email = (input.value || "").trim().toLowerCase();
+                    if (!isValidEmail(email)) {
+                        status.className = "small mt-2 text-warning";
+                        status.textContent = "Veuillez saisir une adresse e-mail valide.";
+                        return;
+                    }
+
+                    var cfg = window.COMICO_FIREBASE_CONFIG;
+                    if (!window.firebase || !cfg || !cfg.projectId) {
+                        status.className = "small mt-2 text-danger";
+                        status.textContent = "Service d'inscription indisponible.";
+                        return;
+                    }
+
+                    button.disabled = true;
+                    var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                    var db = firebase.firestore(app);
+
+                    db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+                        email: email,
+                        source: "comico-rdc-footer",
+                        createdAt: Date.now()
+                    }, { merge: true }).then(function () {
+                        status.className = "small mt-2 text-success";
+                        status.textContent = "Inscription enregistrée : " + email;
+                        input.value = "";
+                    }).catch(function () {
+                        status.className = "small mt-2 text-danger";
+                        status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
+                    }).finally(function () {
+                        button.disabled = false;
+                    });
+                });
+            })();
+        </script>
+
     </body>
 
 </html>
