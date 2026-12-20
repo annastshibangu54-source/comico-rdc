@@ -1323,13 +1323,13 @@
             })();
         </script>
         <!-- Moteur Analytique & Statistiques Firebase End -->
-                <!-- Liaison Newsletter (sans modifier le reste du HTML) -->
-            
+        <!-- Liaison Newsletter (sans modifier le reste du HTML) -->
         <script>
             (function () {
                 var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
                 var adminUnlocked = false;
                 var selectedEmail = "";
+                var subscriberActiveEmail = "";
                 var subscribersCache = [];
 
                 var footer = document.getElementById("contact");
@@ -1346,14 +1346,45 @@
                 counter.className = "small mt-1 text-muted";
                 input.parentNode.appendChild(counter);
 
-                // Bouton Admin Central protégé par code secret
+                // Bouton Admin Central protégé par code secret + Bouton Espace Concerné (lecture & réponse)
                 var adminBtnWrap = document.createElement("div");
-                adminBtnWrap.className = "mt-3";
+                adminBtnWrap.className = "mt-3 d-flex flex-wrap gap-2";
                 adminBtnWrap.innerHTML =
                     '<button type="button" id="newsletter-admin-open-btn" class="btn btn-outline-light btn-sm px-3 py-2">' +
                         '<i class="fa fa-lock me-2"></i>Espace Admin Central (Liste & Messagerie)' +
+                    '</button>' +
+                    '<button type="button" id="newsletter-subscriber-open-btn" class="btn btn-outline-info btn-sm px-3 py-2">' +
+                        '<i class="fa fa-envelope-open me-2"></i>Lire & Répondre (Concerné)' +
                     '</button>';
                 input.parentNode.appendChild(adminBtnWrap);
+
+                // Espace Concerné (lecture des messages de l'Admin Central & envoi de réponse)
+                var subscriberPanel = document.createElement("div");
+                subscriberPanel.id = "newsletter-subscriber-panel";
+                subscriberPanel.className = "mt-3 p-3 p-md-4 rounded bg-white text-dark border shadow d-none text-start";
+                subscriberPanel.innerHTML =
+                    '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
+                        '<div>' +
+                            '<h6 class="mb-0 fw-bold text-dark">Espace Concerné — Lecture & Réponse</h6>' +
+                            '<small class="text-muted">Consultez les messages de l\'Admin Central et envoyez votre réponse</small>' +
+                        '</div>' +
+                        '<button type="button" id="newsletter-subscriber-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
+                    '</div>' +
+                    '<div class="input-group input-group-sm mb-2">' +
+                        '<input type="email" id="newsletter-sub-lookup-email" class="form-control" placeholder="Votre adresse e-mail inscrite">' +
+                        '<button type="button" id="newsletter-sub-load-btn" class="btn btn-primary">Charger mes messages</button>' +
+                    '</div>' +
+                    '<div id="newsletter-sub-feedback" class="small mb-2"></div>' +
+                    '<div id="newsletter-sub-thread" class="bg-light rounded p-2 border small mb-3" style="max-height: 200px; overflow-y: auto;">' +
+                        '<div class="text-muted fst-italic">Saisissez votre e-mail inscrit pour lire les messages.</div>' +
+                    '</div>' +
+                    '<div class="mb-2">' +
+                        '<textarea id="newsletter-sub-reply-body" rows="2" class="form-control form-control-sm" placeholder="Écrire votre réponse à l\'Admin Central..."></textarea>' +
+                    '</div>' +
+                    '<button type="button" id="newsletter-sub-send-reply-btn" class="btn btn-success btn-sm">' +
+                        '<i class="fa fa-reply me-1"></i>Envoyer ma réponse' +
+                    '</button>';
+                input.parentNode.appendChild(subscriberPanel);
 
                 // Panneau Admin Central (caché jusqu'à validation du code secret)
                 var adminPanel = document.createElement("div");
@@ -1445,6 +1476,54 @@
                     }).catch(function () {});
                 }
 
+                function deleteSubscriber(db, docId, email) {
+                    if (!adminUnlocked) {
+                        var code = window.prompt("Code secret Admin Central requis pour supprimer :");
+                        if (code === null) return;
+                        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
+                            var fb = document.getElementById("newsletter-msg-feedback");
+                            if (fb) {
+                                fb.className = "small mb-2 text-danger";
+                                fb.textContent = "Code secret Admin Central incorrect.";
+                            }
+                            return;
+                        }
+                        adminUnlocked = true;
+                    }
+                    if (!window.confirm("Supprimer l'e-mail " + email + " de la liste ?")) return;
+
+                    var targetDocId = docId || encodeURIComponent(email);
+                    db.collection("newsletter_subscribers").doc(targetDocId).delete().then(function () {
+                        return db.collection("newsletter_messages").where("email", "==", email).get().then(function (snap) {
+                            var batch = db.batch();
+                            snap.forEach(function (mDoc) {
+                                batch.delete(mDoc.ref);
+                            });
+                            return batch.commit();
+                        }).catch(function () {});
+                    }).then(function () {
+                        if (selectedEmail === email) {
+                            selectedEmail = "";
+                            var threadEl = document.getElementById("newsletter-thread-container");
+                            if (threadEl) {
+                                threadEl.innerHTML = '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>';
+                            }
+                        }
+                        var fb = document.getElementById("newsletter-msg-feedback");
+                        if (fb) {
+                            fb.className = "small mb-2 text-success";
+                            fb.textContent = "E-mail supprimé : " + email;
+                        }
+                        renderSubscribersList(db);
+                    }).catch(function () {
+                        var fb = document.getElementById("newsletter-msg-feedback");
+                        if (fb) {
+                            fb.className = "small mb-2 text-danger";
+                            fb.textContent = "Erreur lors de la suppression de " + email + ".";
+                        }
+                    });
+                }
+
                 function renderSubscribersList(db) {
                     var listEl = document.getElementById("newsletter-admin-list");
                     var badgeEl = document.getElementById("newsletter-admin-count-badge");
@@ -1455,7 +1534,10 @@
                         subscribersCache = [];
                         snap.forEach(function (doc) {
                             var d = doc.data() || {};
-                            if (d.email) subscribersCache.push(d);
+                            if (d.email) {
+                                d._docId = doc.id;
+                                subscribersCache.push(d);
+                            }
                         });
 
                         badgeEl.textContent = subscribersCache.length;
@@ -1479,10 +1561,13 @@
                                 : "—";
                             var activeClass = s.email === previous ? " active" : "";
                             return (
-                                '<button type="button" data-email="' + escapeHtml(s.email) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small newsletter-sub-item' + activeClass + '">' +
+                                '<div data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small newsletter-sub-item' + activeClass + '" style="cursor: pointer;">' +
                                     '<span class="text-truncate me-2">' + escapeHtml(s.email) + '</span>' +
-                                    '<span class="badge bg-secondary">' + escapeHtml(dateLabel) + '</span>' +
-                                '</button>'
+                                    '<div class="d-flex align-items-center gap-2 flex-shrink-0">' +
+                                        '<span class="badge bg-secondary">' + escapeHtml(dateLabel) + '</span>' +
+                                        '<button type="button" class="btn btn-danger btn-sm py-0 px-2 newsletter-delete-btn" data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '">Supprimer</button>' +
+                                    '</div>' +
+                                '</div>'
                             );
                         }).join("");
 
@@ -1492,20 +1577,51 @@
                             renderThread(db, selectedEmail);
                         }
 
-                        listEl.querySelectorAll(".newsletter-sub-item").forEach(function (itemBtn) {
-                            itemBtn.addEventListener("click", function () {
-                                selectedEmail = itemBtn.getAttribute("data-email") || "";
+                        listEl.querySelectorAll(".newsletter-sub-item").forEach(function (itemRow) {
+                            itemRow.addEventListener("click", function () {
+                                selectedEmail = itemRow.getAttribute("data-email") || "";
                                 selectEl.value = selectedEmail;
                                 listEl.querySelectorAll(".newsletter-sub-item").forEach(function (b) {
                                     b.classList.remove("active");
                                 });
-                                itemBtn.classList.add("active");
+                                itemRow.classList.add("active");
                                 renderThread(db, selectedEmail);
+                            });
+                        });
+
+                        listEl.querySelectorAll(".newsletter-delete-btn").forEach(function (delBtn) {
+                            delBtn.addEventListener("click", function (ev) {
+                                ev.stopPropagation();
+                                var targetEmail = delBtn.getAttribute("data-email") || "";
+                                var targetDocId = delBtn.getAttribute("data-doc-id") || "";
+                                deleteSubscriber(db, targetDocId, targetEmail);
                             });
                         });
                     }).catch(function () {
                         listEl.innerHTML = '<div class="small text-danger py-2">Impossible de charger la liste des e-mails.</div>';
                     });
+                }
+
+                function buildThreadHtml(msgs, email) {
+                    if (!msgs.length) {
+                        return '<div class="text-muted fst-italic">Aucun message échangé avec ' + escapeHtml(email) + ' pour le moment.</div>';
+                    }
+                    return msgs.map(function (m) {
+                        var isAdmin = m.sender === "admin";
+                        var dateTxt = m.createdAt
+                            ? new Date(m.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+                            : "";
+                        return (
+                            '<div class="p-2 mb-2 rounded border ' + (isAdmin ? "bg-white ms-3 border-primary" : "bg-success bg-opacity-10 me-3 border-success") + '">' +
+                                '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                                    '<strong class="' + (isAdmin ? "text-primary" : "text-success") + '">' + (isAdmin ? "Admin Central" : "Concerné (" + escapeHtml(email) + ")") + '</strong>' +
+                                    '<span class="text-muted" style="font-size: 11px;">' + escapeHtml(dateTxt) + '</span>' +
+                                '</div>' +
+                                (m.subject ? '<div class="fw-semibold text-dark mb-1">Objet : ' + escapeHtml(m.subject) + '</div>' : '') +
+                                '<div class="text-dark" style="white-space: pre-wrap;">' + escapeHtml(m.body) + '</div>' +
+                            '</div>'
+                        );
+                    }).join("");
                 }
 
                 function renderThread(db, email) {
@@ -1528,33 +1644,69 @@
                             msgs.sort(function (a, b) {
                                 return (a.createdAt || 0) - (b.createdAt || 0);
                             });
-
-                            if (!msgs.length) {
-                                threadEl.innerHTML = '<div class="text-muted fst-italic">Aucun message échangé avec ' + escapeHtml(email) + ' pour le moment.</div>';
-                                return;
-                            }
-
-                            threadEl.innerHTML = msgs.map(function (m) {
-                                var isAdmin = m.sender === "admin";
-                                var dateTxt = m.createdAt
-                                    ? new Date(m.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-                                    : "";
-                                return (
-                                    '<div class="p-2 mb-2 rounded border ' + (isAdmin ? "bg-white ms-3 border-primary" : "bg-success bg-opacity-10 me-3 border-success") + '">' +
-                                        '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                                            '<strong class="' + (isAdmin ? "text-primary" : "text-success") + '">' + (isAdmin ? "Admin Central" : "Concerné (" + escapeHtml(email) + ")") + '</strong>' +
-                                            '<span class="text-muted" style="font-size: 11px;">' + escapeHtml(dateTxt) + '</span>' +
-                                        '</div>' +
-                                        (m.subject ? '<div class="fw-semibold text-dark mb-1">Objet : ' + escapeHtml(m.subject) + '</div>' : '') +
-                                        '<div class="text-dark" style="white-space: pre-wrap;">' + escapeHtml(m.body) + '</div>' +
-                                    '</div>'
-                                );
-                            }).join("");
+                            threadEl.innerHTML = buildThreadHtml(msgs, email);
                             threadEl.scrollTop = threadEl.scrollHeight;
                         })
                         .catch(function () {
                             threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des échanges.</div>';
                         });
+                }
+
+                function renderSubscriberThread(db, email) {
+                    var threadEl = document.getElementById("newsletter-sub-thread");
+                    var feedbackEl = document.getElementById("newsletter-sub-feedback");
+                    if (!threadEl) return;
+
+                    var cleanEmail = (email || "").trim().toLowerCase();
+                    if (!isValidEmail(cleanEmail)) {
+                        if (feedbackEl) {
+                            feedbackEl.className = "small mb-2 text-warning";
+                            feedbackEl.textContent = "Saisissez une adresse e-mail valide.";
+                        }
+                        return;
+                    }
+
+                    db.collection("newsletter_subscribers").doc(encodeURIComponent(cleanEmail)).get().then(function (docSnap) {
+                        if (!docSnap.exists) {
+                            subscriberActiveEmail = "";
+                            if (feedbackEl) {
+                                feedbackEl.className = "small mb-2 text-warning";
+                                feedbackEl.textContent = "Cette adresse n'est pas inscrite à la newsletter.";
+                            }
+                            threadEl.innerHTML = '<div class="text-muted fst-italic">Aucune inscription trouvée pour ' + escapeHtml(cleanEmail) + '.</div>';
+                            return;
+                        }
+
+                        subscriberActiveEmail = cleanEmail;
+                        if (feedbackEl) {
+                            feedbackEl.className = "small mb-2 text-success";
+                            feedbackEl.textContent = "Boîte chargée pour " + cleanEmail + ".";
+                        }
+
+                        threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des messages...</div>';
+                        db.collection("newsletter_messages")
+                            .where("email", "==", cleanEmail)
+                            .get()
+                            .then(function (snap) {
+                                var msgs = [];
+                                snap.forEach(function (doc) {
+                                    msgs.push(doc.data() || {});
+                                });
+                                msgs.sort(function (a, b) {
+                                    return (a.createdAt || 0) - (b.createdAt || 0);
+                                });
+                                threadEl.innerHTML = buildThreadHtml(msgs, cleanEmail);
+                                threadEl.scrollTop = threadEl.scrollHeight;
+                            })
+                            .catch(function () {
+                                threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des messages.</div>';
+                            });
+                    }).catch(function () {
+                        if (feedbackEl) {
+                            feedbackEl.className = "small mb-2 text-danger";
+                            feedbackEl.textContent = "Erreur de vérification de l'inscription.";
+                        }
+                    });
                 }
 
                 function saveMessage(senderRole) {
@@ -1595,9 +1747,92 @@
                         bodyEl.value = "";
                         if (senderRole === "admin") subjectEl.value = "";
                         renderThread(db, email);
+                        if (subscriberActiveEmail === email) {
+                            renderSubscriberThread(db, email);
+                        }
                     }).catch(function () {
                         feedbackEl.className = "small mb-2 text-danger";
                         feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
+                    });
+                }
+
+                // Événements du panneau Concerné (lecture & réponse)
+                var subOpenBtn = document.getElementById("newsletter-subscriber-open-btn");
+                var subCloseBtn = document.getElementById("newsletter-subscriber-close-btn");
+                var subLoadBtn = document.getElementById("newsletter-sub-load-btn");
+                var subSendReplyBtn = document.getElementById("newsletter-sub-send-reply-btn");
+
+                if (subOpenBtn) {
+                    subOpenBtn.addEventListener("click", function () {
+                        subscriberPanel.classList.remove("d-none");
+                        var lookupInput = document.getElementById("newsletter-sub-lookup-email");
+                        if (lookupInput && !lookupInput.value && subscriberActiveEmail) {
+                            lookupInput.value = subscriberActiveEmail;
+                        }
+                        if (lookupInput && lookupInput.value.trim()) {
+                            var db = getDb();
+                            if (db) renderSubscriberThread(db, lookupInput.value.trim());
+                        }
+                    });
+                }
+
+                if (subCloseBtn) {
+                    subCloseBtn.addEventListener("click", function () {
+                        subscriberPanel.classList.add("d-none");
+                    });
+                }
+
+                if (subLoadBtn) {
+                    subLoadBtn.addEventListener("click", function () {
+                        var lookupInput = document.getElementById("newsletter-sub-lookup-email");
+                        var db = getDb();
+                        if (db && lookupInput) {
+                            renderSubscriberThread(db, lookupInput.value);
+                        }
+                    });
+                }
+
+                if (subSendReplyBtn) {
+                    subSendReplyBtn.addEventListener("click", function () {
+                        var lookupInput = document.getElementById("newsletter-sub-lookup-email");
+                        var replyInput = document.getElementById("newsletter-sub-reply-body");
+                        var feedbackEl = document.getElementById("newsletter-sub-feedback");
+                        var db = getDb();
+                        if (!db || !lookupInput || !replyInput || !feedbackEl) return;
+
+                        var email = (lookupInput.value || subscriberActiveEmail || "").trim().toLowerCase();
+                        var body = (replyInput.value || "").trim();
+
+                        if (!isValidEmail(email)) {
+                            feedbackEl.className = "small mb-2 text-warning";
+                            feedbackEl.textContent = "Veuillez saisir votre adresse e-mail inscrite.";
+                            return;
+                        }
+                        if (!body) {
+                            feedbackEl.className = "small mb-2 text-warning";
+                            feedbackEl.textContent = "Veuillez écrire votre réponse avant d'envoyer.";
+                            return;
+                        }
+
+                        db.collection("newsletter_messages").add({
+                            email: email,
+                            sender: "subscriber",
+                            subject: "Réponse du concerné",
+                            body: body,
+                            status: "Réponse reçue",
+                            createdAt: Date.now()
+                        }).then(function () {
+                            replyInput.value = "";
+                            feedbackEl.className = "small mb-2 text-success";
+                            feedbackEl.textContent = "Votre réponse a été envoyée à l'Admin Central.";
+                            renderSubscriberThread(db, email);
+                            if (adminUnlocked && selectedEmail === email) {
+                                renderThread(db, email);
+                            }
+                        }).catch(function () {
+                            feedbackEl.className = "small mb-2 text-danger";
+                            feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
+                        });
                     });
                 }
 
@@ -1699,6 +1934,9 @@
                     }, { merge: true }).then(function () {
                         status.className = "small mt-2 text-success";
                         status.textContent = "Inscription enregistrée : " + email;
+                        subscriberActiveEmail = email;
+                        var lookupInput = document.getElementById("newsletter-sub-lookup-email");
+                        if (lookupInput) lookupInput.value = email;
                         input.value = "";
                         refreshCount(db);
                         if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
