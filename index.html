@@ -1324,7 +1324,7 @@
         </script>
         <!-- Moteur Analytique & Statistiques Firebase End -->
                 <!-- Liaison Newsletter (sans modifier le reste du HTML) -->
-        <script>
+                <script>
             (function () {
                 var footer = document.getElementById("contact");
                 if (!footer) return;
@@ -1336,9 +1336,29 @@
                 status.className = "small mt-2 text-secondary";
                 input.parentNode.appendChild(status);
 
+                var counter = document.createElement("div");
+                counter.className = "small mt-1 text-muted";
+                input.parentNode.appendChild(counter);
+
                 function isValidEmail(val) {
                     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
                 }
+
+                function getDb() {
+                    var cfg = window.COMICO_FIREBASE_CONFIG;
+                    if (!window.firebase || !cfg || !cfg.projectId) return null;
+                    var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                    return firebase.firestore(app);
+                }
+
+                function refreshCount(db) {
+                    db.collection("newsletter_subscribers").get().then(function (snap) {
+                        counter.textContent = "Inscrits enregistrés : " + snap.size;
+                    }).catch(function () {});
+                }
+
+                var initDb = getDb();
+                if (initDb) refreshCount(initDb);
 
                 button.addEventListener("click", function () {
                     var email = (input.value || "").trim().toLowerCase();
@@ -1348,17 +1368,14 @@
                         return;
                     }
 
-                    var cfg = window.COMICO_FIREBASE_CONFIG;
-                    if (!window.firebase || !cfg || !cfg.projectId) {
+                    var db = getDb();
+                    if (!db) {
                         status.className = "small mt-2 text-danger";
                         status.textContent = "Service d'inscription indisponible.";
                         return;
                     }
 
                     button.disabled = true;
-                    var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
-                    var db = firebase.firestore(app);
-
                     db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
                         email: email,
                         source: "comico-rdc-footer",
@@ -1367,6 +1384,7 @@
                         status.className = "small mt-2 text-success";
                         status.textContent = "Inscription enregistrée : " + email;
                         input.value = "";
+                        refreshCount(db);
                     }).catch(function () {
                         status.className = "small mt-2 text-danger";
                         status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
@@ -1376,6 +1394,7 @@
                 });
             })();
         </script>
+
 
     </body>
 
