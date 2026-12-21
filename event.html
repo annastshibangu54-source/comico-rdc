@@ -204,6 +204,24 @@
         </div>
     </div>
 
+    <!-- ================= MODALE 1B : LISTE DES PARTICIPANTS ================= -->
+    <div id="participantsListModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div class="modal-enter bg-white rounded-lg shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">Liste des participants</h3>
+                    <p id="participantsModalEventTitle" class="text-xs font-medium text-comicoAccent mt-0.5"></p>
+                </div>
+                <button onclick="closeModal('participantsListModal')" class="text-slate-400 hover:text-slate-700 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div id="participantsModalBody" class="p-6 max-h-[65vh] overflow-y-auto space-y-2.5">
+                <!-- Participants injectés par JS -->
+            </div>
+        </div>
+    </div>
+
     <!-- ================= MODALE 2 : AUTHENTIFICATION ADMIN CENTRAL ================= -->
     <div id="adminAuthModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4">
         <div class="modal-enter bg-white rounded-lg shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
@@ -227,12 +245,6 @@
                     <p id="authErrorMsg" class="hidden text-xs text-red-600 mt-1.5 font-medium">
                         <i class="fa-solid fa-circle-exclamation mr-1"></i> Code secret incorrect. Veuillez réessayer.
                     </p>
-                </div>
-                
-                <!-- Indication de test discrète pour le propriétaire -->
-                <div class="bg-amber-50 border border-amber-200 rounded px-3 py-2 text-[11px] text-amber-800 flex items-center gap-2">
-                    <i class="fa-solid fa-circle-info"></i>
-                    <span>Code de démonstration : <strong class="font-mono">COMICO2026</strong></span>
                 </div>
 
                 <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-md shadow-sm transition-colors">
@@ -340,10 +352,28 @@
         <span id="toastMessage">Action effectuée avec succès.</span>
     </div>
 
+    <!-- ================= FIREBASE SDK (COMPAT) ================= -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
     <!-- ================= LOGIQUE JAVASCRIPT ================= -->
     <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+            authDomain: "comico-rdc-cce29.firebaseapp.com",
+            projectId: "comico-rdc-cce29",
+            storageBucket: "comico-rdc-cce29.firebasestorage.app",
+            messagingSenderId: "59405008311",
+            appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+        };
+
+        const EVENTS_COLLECTION = 'comicordc_events';
+        const PARTICIPATIONS_COLLECTION = 'comicordc_participations';
+
         // Clé de stockage localStorage et Code Secret Admin
         const STORAGE_KEY = 'comicordc_events_v1';
+        const PARTICIPATIONS_KEY = 'comicordc_participations_v1';
         const ADMIN_SECRET = 'COMICO2026';
 
         // Événements par défaut fidèles à la capture d'écran
@@ -353,6 +383,7 @@
                 title: 'Milad Un Nabi',
                 date: '01 Jan',
                 meta: 'en 06:55',
+                order: 1,
                 description: 'Célébration de la naissance du Prophète Mohammed (PSL) avec des conférences et récitations coraniques.',
                 image: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=800&q=80'
             },
@@ -361,6 +392,7 @@
                 title: 'Aïd el-Fitr',
                 date: 'À venir',
                 meta: 'Fête',
+                order: 2,
                 description: 'Grande prière collective marquant la fin du mois béni de Ramadan, suivie de réjouissances communautaires.',
                 image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=800&q=80'
             },
@@ -369,6 +401,7 @@
                 title: 'Aïd al-Adha',
                 date: 'À venir',
                 meta: 'Fête',
+                order: 3,
                 description: 'Fête du sacrifice, rassemblement des fidèles et partage de la viande aux familles démunies.',
                 image: 'https://images.unsplash.com/photo-1609599006353-e629aaabfeae?auto=format&fit=crop&w=800&q=80'
             }
@@ -378,13 +411,111 @@
         const FALLBACK_IMAGE = 'https://placehold.co/600x360/cbd5e1/475569?text=COMICORDC';
 
         let events = [];
+        let participations = [];
         let isAdminAuthenticated = false;
+        let db = null;
+        let auth = null;
+        let firebaseReady = false;
+        let unsubscribeEvents = null;
+        let unsubscribeParticipations = null;
+        let currentParticipateEventId = '';
 
         // Initialisation au chargement de la page
         document.addEventListener('DOMContentLoaded', () => {
             loadEvents();
+            loadParticipationsLocal();
             renderAll();
+            initFirebaseSync();
         });
+
+        function initFirebaseSync() {
+            if (!window.firebase || !firebaseConfig.projectId) return;
+            try {
+                const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+                auth = firebase.auth(app);
+                db = firebase.firestore(app);
+
+                auth.onAuthStateChanged((user) => {
+                    if (user) {
+                        firebaseReady = true;
+                        startEventsListener();
+                        startParticipationsListener();
+                    }
+                });
+
+                auth.signInAnonymously().catch((err) => {
+                    console.warn("Connexion anonyme Firebase non active :", err);
+                });
+            } catch (e) {
+                console.error("Erreur initialisation Firebase :", e);
+            }
+        }
+
+        function startEventsListener() {
+            if (!db || unsubscribeEvents) return;
+            const colRef = db.collection(EVENTS_COLLECTION);
+
+            unsubscribeEvents = colRef.onSnapshot((snap) => {
+                if (snap.empty) {
+                    DEFAULT_EVENTS.forEach((ev, idx) => {
+                        colRef.doc(ev.id).set({
+                            ...ev,
+                            order: idx + 1,
+                            updatedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
+                    });
+                    return;
+                }
+
+                const remoteEvents = [];
+                snap.forEach((doc) => {
+                    const d = doc.data() || {};
+                    remoteEvents.push({
+                        id: d.id || doc.id,
+                        title: d.title || '',
+                        date: d.date || '',
+                        meta: d.meta || '',
+                        description: d.description || '',
+                        image: d.image || FALLBACK_IMAGE,
+                        order: typeof d.order === 'number' ? d.order : 0,
+                        createdAt: d.createdAt || 0
+                    });
+                });
+
+                remoteEvents.sort((a, b) => {
+                    if (a.order && b.order && a.order !== b.order) return a.order - b.order;
+                    return (b.createdAt || 0) - (a.createdAt || 0);
+                });
+
+                events = remoteEvents;
+                saveEventsLocal();
+                renderAll();
+            }, (err) => {
+                console.warn("Erreur lecture temps réel Firestore :", err);
+            });
+        }
+
+        function startParticipationsListener() {
+            if (!db || unsubscribeParticipations) return;
+            unsubscribeParticipations = db.collection(PARTICIPATIONS_COLLECTION).onSnapshot((snap) => {
+                const remoteList = [];
+                snap.forEach((doc) => {
+                    const d = doc.data() || {};
+                    remoteList.push({
+                        id: doc.id,
+                        eventId: d.eventId || '',
+                        eventTitle: d.eventTitle || '',
+                        name: d.name || '',
+                        contact: d.contact || '',
+                        createdAt: d.createdAt || 0
+                    });
+                });
+                remoteList.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                participations = remoteList;
+                saveParticipationsLocal();
+                renderAll();
+            }, () => {});
+        }
 
         // Charger depuis localStorage
         function loadEvents() {
@@ -394,7 +525,7 @@
                     events = JSON.parse(stored);
                 } else {
                     events = [...DEFAULT_EVENTS];
-                    saveEvents();
+                    saveEventsLocal();
                 }
             } catch (e) {
                 console.error("Erreur lors du chargement des événements :", e);
@@ -402,14 +533,36 @@
             }
         }
 
+        function loadParticipationsLocal() {
+            try {
+                const stored = localStorage.getItem(PARTICIPATIONS_KEY);
+                participations = stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                participations = [];
+            }
+        }
+
+        function saveParticipationsLocal() {
+            try {
+                localStorage.setItem(PARTICIPATIONS_KEY, JSON.stringify(participations));
+            } catch (e) {}
+        }
+
         // Sauvegarder dans localStorage
-        function saveEvents() {
+        function saveEventsLocal() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
             } catch (e) {
                 console.error("Erreur lors de la sauvegarde (quota dépassé ?) :", e);
                 showToast("Erreur : espace de stockage insuffisant (essayez une image plus légère).", "error");
             }
+        }
+
+        function getEventParticipants(ev) {
+            return participations.filter(p =>
+                (p.eventId && p.eventId === ev.id) ||
+                (!p.eventId && p.eventTitle === ev.title)
+            );
         }
 
         // Rendu global (Public + Admin)
@@ -436,7 +589,15 @@
             container.classList.remove('hidden');
             emptyState.classList.add('hidden');
 
-            container.innerHTML = events.map(ev => `
+            container.innerHTML = events.map(ev => {
+                const evParticipants = getEventParticipants(ev);
+                const participantsPreview = evParticipants.length === 0
+                    ? '<p class="text-xs text-slate-400 italic">Aucun participant inscrit pour le moment.</p>'
+                    : `<ul class="space-y-1 text-xs text-slate-700">${evParticipants.slice(0, 3).map(p =>
+                        `<li class="flex items-center justify-between bg-white/70 px-2.5 py-1 rounded border border-slate-200/80"><span class="font-medium truncate">${escapeHtml(p.name)}</span><span class="text-slate-500 ml-2 truncate">${escapeHtml(p.contact)}</span></li>`
+                    ).join('')}</ul>`;
+
+                return `
                 <article class="py-8 sm:py-10 grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-start group">
                     <!-- 1. Colonne gauche : Date / Statut -->
                     <div class="md:col-span-2 flex md:flex-col items-baseline md:items-start gap-2 md:gap-1 md:border-r border-slate-300/80 md:pr-4 h-full">
@@ -444,7 +605,7 @@
                         <span class="text-xs sm:text-sm text-slate-500">${escapeHtml(ev.meta)}</span>
                     </div>
 
-                    <!-- 2. Colonne centrale : Titre, Description, Bouton Participer -->
+                    <!-- 2. Colonne centrale : Titre, Description, Bouton Participer & Participants -->
                     <div class="md:col-span-6 flex flex-col justify-between">
                         <div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-800 group-hover:text-comicoAccent transition-colors">
@@ -454,10 +615,16 @@
                                 ${escapeHtml(ev.description)}
                             </p>
                         </div>
-                        <div class="mt-6">
-                            <button onclick="openParticipateModal('${escapeHtml(ev.title).replace(/'/g, "\\'")}')" class="bg-comicoGold hover:bg-comicoGoldHover text-slate-900 font-semibold text-sm px-6 py-2.5 rounded-sm shadow-sm transition-all active:scale-95">
+                        <div class="mt-6 flex flex-wrap items-center gap-3">
+                            <button onclick="openParticipateModal('${escapeHtml(ev.id).replace(/'/g, "\\'")}', '${escapeHtml(ev.title).replace(/'/g, "\\'")}')" class="bg-comicoGold hover:bg-comicoGoldHover text-slate-900 font-semibold text-sm px-6 py-2.5 rounded-sm shadow-sm transition-all active:scale-95">
                                 Participer
                             </button>
+                            <button onclick="openParticipantsModal('${escapeHtml(ev.id).replace(/'/g, "\\'")}', '${escapeHtml(ev.title).replace(/'/g, "\\'")}')" class="bg-white/80 hover:bg-white text-slate-700 border border-slate-300 font-medium text-xs sm:text-sm px-4 py-2.5 rounded-sm transition-all">
+                                <i class="fa-solid fa-users mr-1.5 text-comicoAccent"></i>Participants (${evParticipants.length})
+                            </button>
+                        </div>
+                        <div class="mt-4">
+                            ${participantsPreview}
                         </div>
                     </div>
 
@@ -473,7 +640,8 @@
                         </div>
                     </div>
                 </article>
-            `).join('');
+            `;
+            }).join('');
         }
 
         // Rendu de la liste dans le panneau Admin Central
@@ -492,7 +660,9 @@
                 return;
             }
 
-            listEl.innerHTML = events.map(ev => `
+            listEl.innerHTML = events.map(ev => {
+                const evParticipants = getEventParticipants(ev);
+                return `
                 <div class="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg hover:border-slate-300 transition-colors">
                     <img 
                         src="${escapeHtml(ev.image || FALLBACK_IMAGE)}" 
@@ -506,6 +676,10 @@
                             <span class="font-medium text-comicoAccent">${escapeHtml(ev.date)}</span>
                             <span>•</span>
                             <span>${escapeHtml(ev.meta)}</span>
+                            <span>•</span>
+                            <button type="button" onclick="openParticipantsModal('${escapeHtml(ev.id).replace(/'/g, "\\'")}', '${escapeHtml(ev.title).replace(/'/g, "\\'")}')" class="text-slate-700 underline font-medium">
+                                ${evParticipants.length} participant(s)
+                            </button>
                         </div>
                     </div>
                     <button onclick="deleteEvent('${ev.id}')" class="shrink-0 px-3 py-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded text-xs font-semibold transition-colors flex items-center gap-1.5">
@@ -513,7 +687,8 @@
                         <span class="hidden sm:inline">Supprimer</span>
                     </button>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         // === Gestion des Modales ===
@@ -527,17 +702,58 @@
             document.body.style.overflow = '';
         }
 
-        function openParticipateModal(title) {
+        function openParticipateModal(eventId, title) {
+            currentParticipateEventId = eventId || '';
             document.getElementById('participateEventTitle').textContent = title;
             document.getElementById('participateForm').reset();
             openModal('participateModal');
         }
 
+        function openParticipantsModal(eventId, title) {
+            const ev = events.find(e => e.id === eventId) || { id: eventId, title };
+            const list = getEventParticipants(ev);
+            document.getElementById('participantsModalEventTitle').textContent = `${title} (${list.length})`;
+            const body = document.getElementById('participantsModalBody');
+
+            if (list.length === 0) {
+                body.innerHTML = '<p class="text-sm text-slate-500 text-center py-6">Aucun participant enregistré pour cet événement.</p>';
+            } else {
+                body.innerHTML = list.map((p, i) => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-md text-sm">
+                        <div>
+                            <span class="font-semibold text-slate-800">${i + 1}. ${escapeHtml(p.name)}</span>
+                            <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.contact)}</div>
+                        </div>
+                        <span class="text-[11px] text-slate-400">${p.createdAt ? new Date(p.createdAt).toLocaleDateString('fr-FR') : ''}</span>
+                    </div>
+                `).join('');
+            }
+            openModal('participantsListModal');
+        }
+
         function handleParticipateSubmit(e) {
             e.preventDefault();
             const name = document.getElementById('participantName').value.trim();
+            const contact = document.getElementById('participantContact').value.trim();
             const title = document.getElementById('participateEventTitle').textContent;
+            const entry = {
+                id: 'part-' + Date.now(),
+                eventId: currentParticipateEventId,
+                eventTitle: title,
+                name: name,
+                contact: contact,
+                createdAt: Date.now()
+            };
+
+            participations.unshift(entry);
+            saveParticipationsLocal();
+            renderAll();
             closeModal('participateModal');
+
+            if (db && firebaseReady) {
+                db.collection(PARTICIPATIONS_COLLECTION).doc(entry.id).set(entry).catch((err) => console.warn("Erreur enregistrement participation Firestore :", err));
+            }
+
             showToast(`Merci ${name} ! Votre participation à "${title}" est enregistrée.`);
         }
 
@@ -575,7 +791,7 @@
             showToast("Session Admin Central fermée.");
         }
 
-        // Ajouter un événement (URL ou Base64)
+        // Ajouter un événement (URL ou Base64) + synchro Firestore
         function handleAddEvent(e) {
             e.preventDefault();
 
@@ -587,22 +803,31 @@
             const fileInput = document.getElementById('newImageFile');
 
             const createAndSave = (imgSrc) => {
+                const now = Date.now();
                 const newEvent = {
-                    id: 'evt-' + Date.now(),
+                    id: 'evt-' + now,
                     title,
                     date,
                     meta,
                     description,
-                    image: imgSrc || FALLBACK_IMAGE
+                    image: imgSrc || FALLBACK_IMAGE,
+                    order: 0,
+                    createdAt: now
                 };
-                events.unshift(newEvent); // Ajouter en haut de la liste
-                saveEvents();
+                events.unshift(newEvent);
+                saveEventsLocal();
                 renderAll();
                 document.getElementById('addEventForm').reset();
+
+                if (db && firebaseReady) {
+                    db.collection(EVENTS_COLLECTION).doc(newEvent.id).set(newEvent).catch((err) => {
+                        console.warn("Erreur publication Firestore :", err);
+                    });
+                }
+
                 showToast(`L'événement "${title}" a été publié !`);
             };
 
-            // Si un fichier image est importé, conversion en base64
             if (fileInput.files && fileInput.files[0]) {
                 const file = fileInput.files[0];
                 const reader = new FileReader();
@@ -615,22 +840,39 @@
             }
         }
 
-        // Supprimer un événement
+        // Supprimer un événement + synchro Firestore
         function deleteEvent(id) {
             const target = events.find(ev => ev.id === id);
             events = events.filter(ev => ev.id !== id);
-            saveEvents();
+            saveEventsLocal();
             renderAll();
+
+            if (db && firebaseReady) {
+                db.collection(EVENTS_COLLECTION).doc(id).delete().catch((err) => {
+                    console.warn("Erreur suppression Firestore :", err);
+                });
+            }
+
             if (target) {
                 showToast(`"${target.title}" a été supprimé.`);
             }
         }
 
-        // Restaurer les événements par défaut
+        // Restaurer les événements par défaut + synchro Firestore
         function resetDefaultEvents() {
             events = [...DEFAULT_EVENTS];
-            saveEvents();
+            saveEventsLocal();
             renderAll();
+
+            if (db && firebaseReady) {
+                const batch = db.batch();
+                DEFAULT_EVENTS.forEach((ev, idx) => {
+                    const ref = db.collection(EVENTS_COLLECTION).doc(ev.id);
+                    batch.set(ref, { ...ev, order: idx + 1, updatedAt: Date.now() }, { merge: true });
+                });
+                batch.commit().catch(() => {});
+            }
+
             showToast("Les 3 événements par défaut ont été restaurés.");
         }
 
