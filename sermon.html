@@ -429,6 +429,7 @@
         let isAdminAuthenticated = false;
         let activeSermon = null;
         let firebaseSync = null;
+        window.__firebaseInitError = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             loadSermonsCache();
@@ -672,10 +673,31 @@
             });
         }
 
+        async function waitForFirebaseSync(timeoutMs = 5000) {
+            const start = Date.now();
+            const syncRef = () => window.firebaseSync || firebaseSync;
+            while ((!syncRef() || !syncRef().saveSermon) && Date.now() - start < timeoutMs) {
+                await new Promise((r) => setTimeout(r, 150));
+            }
+            const readySync = syncRef();
+            if (readySync && readySync.saveSermon) {
+                firebaseSync = readySync;
+                return true;
+            }
+            return false;
+        }
+
         async function handleAddSermon(e) {
             e.preventDefault();
             const btn = document.getElementById('publishSermonBtn');
             btn.disabled = true;
+
+            const ready = await waitForFirebaseSync();
+            if (!ready) {
+                btn.disabled = false;
+                showToast(window.__firebaseInitError || "Firebase non prêt : actualisez la page ou vérifiez le réseau.", "error");
+                return;
+            }
 
             const title = document.getElementById('newTitle').value.trim();
             const date = document.getElementById('newDate').value.trim();
@@ -692,7 +714,7 @@
             const sermonId = 'sermon-' + Date.now();
 
             if (fileInput.files && fileInput.files[0]) {
-                if (firebaseSync && firebaseSync.uploadImage) {
+                if (firebaseSync.uploadImage) {
                     const uploadedUrl = await firebaseSync.uploadImage(fileInput.files[0], sermonId);
                     if (uploadedUrl) {
                         imgSrc = uploadedUrl;
@@ -728,12 +750,6 @@
                 createdAt: Date.now()
             };
 
-            if (!firebaseSync || !firebaseSync.saveSermon) {
-                btn.disabled = false;
-                showToast("Firebase non prêt : vérifiez la connexion internet.", "error");
-                return;
-            }
-
             const ok = await firebaseSync.saveSermon(newSermon);
             btn.disabled = false;
             if (!ok) return;
@@ -746,6 +762,7 @@
 
         async function deleteSermon(id) {
             const target = sermons.find(s => s.id === id);
+            await waitForFirebaseSync();
             if (firebaseSync && firebaseSync.deleteSermon) {
                 const ok = await firebaseSync.deleteSermon(id);
                 if (!ok) return;
@@ -757,6 +774,7 @@
         }
 
         async function resetDefaultSermons() {
+            await waitForFirebaseSync();
             if (firebaseSync && firebaseSync.resetDefaults) {
                 const ok = await firebaseSync.resetDefaults(DEFAULT_SERMONS);
                 if (!ok) return;
@@ -807,137 +825,161 @@
 
     <!-- ================= SYNCHRONISATION FIREBASE (COMPLÈTE) ================= -->
     <script type="module">
-        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-        import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-        import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-        import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        const storage = getStorage(app);
-        const sermonsCol = collection(db, 'sermons');
-
-        let unsubscribe = null;
-        let seededDefaults = false;
-
         setSyncStatus('wait', 'Connexion...');
 
-        async function ensureAuth() {
-            if (auth.currentUser) return auth.currentUser;
-            const cred = await signInAnonymously(auth);
-            return cred.user;
-        }
+        try {
+            const [
+                { initializeApp },
+                { getAuth, signInAnonymously, onAuthStateChanged },
+                { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, getDocs, onSnapshot }
+            ] = await Promise.all([
+                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+                import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+            ]);
 
-        window.firebaseSync = {
-            async uploadImage(file, sermonId) {
-                try {
-                    await ensureAuth();
-                    const ext = (file.name && file.name.split('.').pop()) || 'jpg';
-                    const storageRef = ref(storage, `sermons/${sermonId}.${ext}`);
-                    await uploadBytes(storageRef, file);
-                    return await getDownloadURL(storageRef);
-                } catch (err) {
-                    console.warn('Firebase Storage uploadImage:', err);
-                    return null;
-                }
-            },
-            async saveSermon(sermon) {
-                try {
-                    await ensureAuth();
-                    const docRef = doc(db, 'sermons', sermon.id);
-                    await setDoc(docRef, sermon);
-                    const snap = await getDoc(docRef);
-                    if (!snap.exists()) {
-                        setSyncStatus('err', 'Non persisté');
-                        showToast('Firestore : document absent après écriture.', 'error');
+            let storageMod = null;
+            try {
+                storageMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js');
+            } catch (storageErr) {
+                console.warn('Firebase Storage indisponible (repli image compressée) :', storageErr);
+            }
+
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+            const storage = storageMod ? storageMod.getStorage(app) : null;
+            const sermonsCol = collection(db, 'sermons');
+
+            let unsubscribe = null;
+            let seededDefaults = false;
+
+            async function ensureAuth() {
+                if (auth.currentUser) return auth.currentUser;
+                const cred = await signInAnonymously(auth);
+                return cred.user;
+            }
+
+            const syncApi = {
+                async uploadImage(file, sermonId) {
+                    if (!storage || !storageMod) return null;
+                    try {
+                        await ensureAuth();
+                        const ext = (file.name && file.name.split('.').pop()) || 'jpg';
+                        const storageRef = storageMod.ref(storage, `sermons/${sermonId}.${ext}`);
+                        await storageMod.uploadBytes(storageRef, file);
+                        return await storageMod.getDownloadURL(storageRef);
+                    } catch (err) {
+                        console.warn('Firebase Storage uploadImage:', err);
+                        return null;
+                    }
+                },
+                async saveSermon(sermon) {
+                    try {
+                        await ensureAuth();
+                        const docRef = doc(db, 'sermons', sermon.id);
+                        await setDoc(docRef, sermon);
+                        const snap = await getDoc(docRef);
+                        if (!snap.exists()) {
+                            setSyncStatus('err', 'Non persisté');
+                            showToast('Firestore : document absent après écriture.', 'error');
+                            return false;
+                        }
+                        setSyncStatus('ok', 'Cloud OK');
+                        return true;
+                    } catch (err) {
+                        console.error('Firebase saveSermon:', err);
+                        setSyncStatus('err', err.code || 'Erreur');
+                        showToast(`Échec écriture (${err.code || err.message || 'inconnu'}).`, 'error');
                         return false;
                     }
-                    setSyncStatus('ok', 'Cloud OK');
-                    return true;
-                } catch (err) {
-                    console.error('Firebase saveSermon:', err);
-                    setSyncStatus('err', err.code || 'Erreur');
-                    showToast(`Échec écriture (${err.code || err.message || 'inconnu'}).`, 'error');
-                    return false;
-                }
-            },
-            async deleteSermon(id) {
-                try {
-                    await ensureAuth();
-                    await deleteDoc(doc(db, 'sermons', id));
-                    setSyncStatus('ok', 'Cloud OK');
-                    return true;
-                } catch (err) {
-                    console.error('Firebase deleteSermon:', err);
-                    setSyncStatus('err', 'Erreur suppr.');
-                    showToast('Suppression cloud impossible.', 'error');
-                    return false;
-                }
-            },
-            async resetDefaults(defaults) {
-                try {
-                    await ensureAuth();
-                    const snap = await getDocs(sermonsCol);
-                    for (const docSnap of snap.docs) {
-                        await deleteDoc(doc(db, 'sermons', docSnap.id));
-                    }
-                    for (let i = 0; i < defaults.length; i++) {
-                        const s = defaults[i];
-                        await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() - i * 1000 });
-                    }
-                    setSyncStatus('ok', 'Cloud OK');
-                    return true;
-                } catch (err) {
-                    console.error('Firebase resetDefaults:', err);
-                    setSyncStatus('err', 'Erreur reset');
-                    showToast('Réinitialisation cloud impossible.', 'error');
-                    return false;
-                }
-            }
-        };
-
-        onAuthStateChanged(auth, (user) => {
-            if (!user) return;
-            if (unsubscribe) unsubscribe();
-
-            unsubscribe = onSnapshot(sermonsCol, async (snapshot) => {
-                setSyncStatus('ok', 'Cloud OK');
-                const remoteSermons = [];
-                snapshot.forEach((docSnap) => {
-                    remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
-                });
-                remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-                if (remoteSermons.length === 0 && !seededDefaults) {
-                    seededDefaults = true;
+                },
+                async deleteSermon(id) {
                     try {
-                        for (let i = 0; i < DEFAULT_SERMONS.length; i++) {
-                            const s = DEFAULT_SERMONS[i];
+                        await ensureAuth();
+                        await deleteDoc(doc(db, 'sermons', id));
+                        setSyncStatus('ok', 'Cloud OK');
+                        return true;
+                    } catch (err) {
+                        console.error('Firebase deleteSermon:', err);
+                        setSyncStatus('err', 'Erreur suppr.');
+                        showToast('Suppression cloud impossible.', 'error');
+                        return false;
+                    }
+                },
+                async resetDefaults(defaults) {
+                    try {
+                        await ensureAuth();
+                        const snap = await getDocs(sermonsCol);
+                        for (const docSnap of snap.docs) {
+                            await deleteDoc(doc(db, 'sermons', docSnap.id));
+                        }
+                        for (let i = 0; i < defaults.length; i++) {
+                            const s = defaults[i];
                             await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() - i * 1000 });
                         }
-                        return;
+                        setSyncStatus('ok', 'Cloud OK');
+                        return true;
                     } catch (err) {
-                        console.warn('Seed Firestore impossible :', err);
+                        console.error('Firebase resetDefaults:', err);
+                        setSyncStatus('err', 'Erreur reset');
+                        showToast('Réinitialisation cloud impossible.', 'error');
+                        return false;
                     }
                 }
+            };
 
-                sermons = remoteSermons;
-                saveSermonsCache();
-                renderAll();
-            }, (err) => {
-                console.warn('Firebase onSnapshot :', err);
-                setSyncStatus('err', 'Lecture bloquée');
-                showToast(`Lecture Firestore bloquée (${err.code || 'permission-denied'}).`, 'error');
+            window.firebaseSync = syncApi;
+            firebaseSync = syncApi;
+
+            onAuthStateChanged(auth, (user) => {
+                if (!user) return;
+                if (unsubscribe) unsubscribe();
+
+                unsubscribe = onSnapshot(sermonsCol, async (snapshot) => {
+                    setSyncStatus('ok', 'Cloud OK');
+                    const remoteSermons = [];
+                    snapshot.forEach((docSnap) => {
+                        remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+                    if (remoteSermons.length === 0 && !seededDefaults) {
+                        seededDefaults = true;
+                        try {
+                            for (let i = 0; i < DEFAULT_SERMONS.length; i++) {
+                                const s = DEFAULT_SERMONS[i];
+                                await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() - i * 1000 });
+                            }
+                            return;
+                        } catch (err) {
+                            console.warn('Seed Firestore impossible :', err);
+                        }
+                    }
+
+                    sermons = remoteSermons;
+                    saveSermonsCache();
+                    renderAll();
+                }, (err) => {
+                    console.warn('Firebase onSnapshot :', err);
+                    setSyncStatus('err', 'Lecture bloquée');
+                    showToast(`Lecture Firestore bloquée (${err.code || 'permission-denied'}).`, 'error');
+                });
             });
-        });
 
-        try {
-            await ensureAuth();
+            try {
+                await ensureAuth();
+            } catch (err) {
+                console.warn('Firebase Auth anonyme non actif :', err);
+                window.__firebaseInitError = 'Activez "Anonyme" dans Firebase Auth > Sign-in method.';
+                setSyncStatus('err', 'Auth OFF');
+                showToast(window.__firebaseInitError, 'error');
+            }
         } catch (err) {
-            console.warn('Firebase Auth anonyme non actif :', err);
-            setSyncStatus('err', 'Auth OFF');
-            showToast('Activez "Anonyme" dans Firebase Auth > Sign-in method.', 'error');
+            console.error('Firebase module init:', err);
+            window.__firebaseInitError = `Erreur chargement Firebase (${err.code || err.message || 'réseau/CDN'}).`;
+            setSyncStatus('err', 'Cloud OFF');
+            showToast(window.__firebaseInitError, 'error');
         }
     </script>
 </body>
