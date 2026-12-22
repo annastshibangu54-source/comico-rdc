@@ -315,6 +315,32 @@
             });
         }
 
+        function isAdminCentralPost(p) {
+            return p && p.publishedByAdminCentral === true;
+        }
+
+        function deletePostById(id) {
+            var p = posts.find(function (x) { return x.id === id; });
+            if (!p) return;
+            if (!adminUnlocked) {
+                var code = window.prompt("Code secret Admin Central :");
+                if (code === null) return;
+                if (code.trim() !== ADMIN_CODE) { alert("Code incorrect."); return; }
+                adminUnlocked = true;
+                renderPosts();
+            }
+            if (!isAdminCentralPost(p)) {
+                alert("Seuls les articles publiés par Admin Central peuvent être supprimés avec ce bouton.");
+                return;
+            }
+            if (!window.confirm("Supprimer cet article ?")) return;
+            posts = posts.filter(function (x) { return x.id !== id; });
+            saveLocal();
+            renderPosts();
+            if (db) db.collection(POSTS_COL).doc(id).delete().catch(function () {});
+            editorModal.hide();
+        }
+
         function renderPosts() {
             var grid = document.getElementById("blogPostsGrid");
             var info = document.getElementById("blogResultsInfo");
@@ -334,6 +360,7 @@
 
             grid.innerHTML = pageItems.map(function (p) {
                 var nb = countComments(p.id);
+                var showDeleteBtn = adminUnlocked && isAdminCentralPost(p);
                 return (
                     '<div class="col-lg-6 col-xl-4">' +
                         '<div class="blog-item bg-white h-100 shadow-sm">' +
@@ -351,6 +378,7 @@
                                 '<div class="d-flex flex-wrap gap-2">' +
                                     '<button type="button" class="btn btn-primary px-3 btn-read" data-id="' + esc(p.id) + '">Plus de détails</button>' +
                                     (adminUnlocked ? '<button type="button" class="btn btn-outline-dark btn-sm btn-edit" data-id="' + esc(p.id) + '">Modifier</button>' : '') +
+                                    (showDeleteBtn ? '<button type="button" class="btn btn-outline-danger btn-sm btn-delete-card" data-id="' + esc(p.id) + '"><i class="fas fa-trash me-1"></i>Supprimer</button>' : '') +
                                 '</div>' +
                             '</div>' +
                         '</div>' +
@@ -365,6 +393,9 @@
             });
             grid.querySelectorAll(".btn-edit").forEach(function (btn) {
                 btn.addEventListener("click", function () { openEditor(btn.getAttribute("data-id")); });
+            });
+            grid.querySelectorAll(".btn-delete-card").forEach(function (btn) {
+                btn.addEventListener("click", function () { deletePostById(btn.getAttribute("data-id")); });
             });
         }
 
@@ -477,7 +508,7 @@
             previewImg.src = imgVal;
             document.getElementById("editPostExcerpt").value = p ? p.excerpt : "";
             document.getElementById("editPostContent").value = p ? (p.content || "") : "";
-            document.getElementById("btnDeletePost").classList.toggle("d-none", !p);
+            document.getElementById("btnDeletePost").classList.toggle("d-none", !(p && adminUnlocked && isAdminCentralPost(p)));
             editorModal.show();
         }
 
@@ -495,16 +526,18 @@
         document.getElementById("blogPostForm").addEventListener("submit", function (e) {
             e.preventDefault();
             var id = document.getElementById("editPostId").value || ("post-" + Date.now());
+            var existing = posts.find(function (x) { return x.id === id; });
             var item = {
                 id: id,
                 title: document.getElementById("editPostTitle").value.trim(),
                 category: document.getElementById("editPostCategory").value,
                 dateLabel: document.getElementById("editPostDate").value.trim() || "01 Jan",
-                author: "Admin",
+                author: existing && existing.author ? existing.author : "Admin Central",
+                publishedByAdminCentral: existing ? existing.publishedByAdminCentral === true : adminUnlocked,
                 image: imageInput.value.trim() || "img/blog-1.jpg",
                 excerpt: document.getElementById("editPostExcerpt").value.trim(),
                 content: document.getElementById("editPostContent").value.trim(),
-                createdAt: Date.now()
+                createdAt: existing && existing.createdAt ? existing.createdAt : Date.now()
             };
             var idx = posts.findIndex(function (x) { return x.id === id; });
             if (idx >= 0) posts[idx] = item; else posts.unshift(item);
@@ -516,12 +549,8 @@
 
         document.getElementById("btnDeletePost").addEventListener("click", function () {
             var id = document.getElementById("editPostId").value;
-            if (!id || !window.confirm("Supprimer cet article ?")) return;
-            posts = posts.filter(function (x) { return x.id !== id; });
-            saveLocal();
-            renderPosts();
-            if (db) db.collection(POSTS_COL).doc(id).delete().catch(function () {});
-            editorModal.hide();
+            if (!id) return;
+            deletePostById(id);
         });
 
         document.getElementById("blogCommentForm").addEventListener("submit", function (e) {
