@@ -325,18 +325,25 @@
             return author === "admin central" || author === "admin";
         }
 
+        function requireAdminCentralCode() {
+            if (adminUnlocked) return true;
+            var code = window.prompt("Code secret Admin Central :");
+            if (code === null) return false;
+            if (code.trim() !== ADMIN_CODE) {
+                alert("Code incorrect.");
+                return false;
+            }
+            adminUnlocked = true;
+            renderPosts();
+            return true;
+        }
+
         function deletePostById(id) {
             var p = posts.find(function (x) { return x.id === id; });
             if (!p) return;
-            if (!adminUnlocked) {
-                var code = window.prompt("Code secret Admin Central :");
-                if (code === null) return;
-                if (code.trim() !== ADMIN_CODE) { alert("Code incorrect."); return; }
-                adminUnlocked = true;
-                renderPosts();
-            }
+            if (!requireAdminCentralCode()) return;
             if (!isAdminCentralPost(p)) {
-                alert("Seuls les articles publiés par Admin Central peuvent être supprimés avec ce bouton.");
+                alert("Seuls les articles publiés par Admin Central peuvent être supprimés.");
                 return;
             }
             if (!window.confirm("Supprimer cet article ?")) return;
@@ -502,6 +509,7 @@
         });
 
         function openEditor(id) {
+            if (!requireAdminCentralCode()) return;
             var p = id ? posts.find(function (x) { return x.id === id; }) : null;
             var imgVal = p ? (p.image || "img/blog-1.jpg") : "img/blog-1.jpg";
             document.getElementById("editorModalTitle").textContent = p ? "Modifier l'article" : "Nouvel article de blog";
@@ -519,18 +527,13 @@
         }
 
         document.getElementById("btnOpenEditor").addEventListener("click", function () {
-            if (!adminUnlocked) {
-                var code = window.prompt("Code secret Admin Central :");
-                if (code === null) return;
-                if (code.trim() !== ADMIN_CODE) { alert("Code incorrect."); return; }
-                adminUnlocked = true;
-                renderPosts();
-            }
+            if (!requireAdminCentralCode()) return;
             openEditor(null);
         });
 
         document.getElementById("blogPostForm").addEventListener("submit", function (e) {
             e.preventDefault();
+            if (!requireAdminCentralCode()) return;
             var id = document.getElementById("editPostId").value || ("post-" + Date.now());
             var existing = posts.find(function (x) { return x.id === id; });
             var item = {
@@ -539,7 +542,7 @@
                 category: document.getElementById("editPostCategory").value,
                 dateLabel: document.getElementById("editPostDate").value.trim() || "01 Jan",
                 author: existing && existing.author ? existing.author : "Admin Central",
-                publishedByAdminCentral: existing ? isAdminCentralPost(existing) : adminUnlocked,
+                publishedByAdminCentral: existing ? isAdminCentralPost(existing) : true,
                 image: imageInput.value.trim() || "img/blog-1.jpg",
                 excerpt: document.getElementById("editPostExcerpt").value.trim(),
                 content: document.getElementById("editPostContent").value.trim(),
