@@ -325,23 +325,29 @@
             return author === "admin central" || author === "admin";
         }
 
-        function requireAdminCentralCode() {
-            if (adminUnlocked) return true;
+        function verifyAdminCodePrompt(unlockSession) {
             var code = window.prompt("Code secret Admin Central :");
             if (code === null) return false;
             if (code.trim() !== ADMIN_CODE) {
                 alert("Code incorrect.");
                 return false;
             }
-            adminUnlocked = true;
-            renderPosts();
+            if (unlockSession) {
+                adminUnlocked = true;
+                renderPosts();
+            }
             return true;
+        }
+
+        function requireAdminCentralCode() {
+            if (adminUnlocked) return true;
+            return verifyAdminCodePrompt(true);
         }
 
         function deletePostById(id) {
             var p = posts.find(function (x) { return x.id === id; });
             if (!p) return;
-            if (!requireAdminCentralCode()) return;
+            if (!verifyAdminCodePrompt(false)) return;
             if (!isAdminCentralPost(p)) {
                 alert("Seuls les articles publiés par Admin Central peuvent être supprimés.");
                 return;
