@@ -905,12 +905,13 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
         import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+        import { getFirestore, collection, doc, setDoc, deleteDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
         const sermonsCol = collection(db, 'sermons');
+        let hasRemoteSnapshot = false;
 
         window.firebaseSync = {
             async saveSermon(sermon) {
@@ -918,6 +919,7 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
                     await setDoc(doc(db, 'sermons', sermon.id), sermon);
                 } catch (err) {
                     console.error('Firebase saveSermon:', err);
+                    showToast('Synchronisation Firebase impossible (vérifiez les règles/auth).', 'error');
                 }
             },
             async deleteSermon(id) {
@@ -925,15 +927,21 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
                     await deleteDoc(doc(db, 'sermons', id));
                 } catch (err) {
                     console.error('Firebase deleteSermon:', err);
+                    showToast('Suppression Firebase impossible.', 'error');
                 }
             },
             async resetDefaults(defaults) {
                 try {
+                    const snap = await getDocs(sermonsCol);
+                    for (const docSnap of snap.docs) {
+                        await deleteDoc(doc(db, 'sermons', docSnap.id));
+                    }
                     for (const s of defaults) {
                         await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() });
                     }
                 } catch (err) {
                     console.error('Firebase resetDefaults:', err);
+                    showToast('Réinitialisation Firebase impossible.', 'error');
                 }
             }
         };
@@ -949,12 +957,17 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             snapshot.forEach((docSnap) => {
                 remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
             });
-            if (remoteSermons.length > 0) {
-                remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                sermons = remoteSermons;
-                saveSermons();
-                renderAll();
+            remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            if (!hasRemoteSnapshot && remoteSermons.length === 0) {
+                hasRemoteSnapshot = true;
+                return;
             }
+
+            hasRemoteSnapshot = true;
+            sermons = remoteSermons;
+            saveSermons();
+            renderAll();
         }, (err) => {
             console.warn('Firebase onSnapshot en attente de permissions :', err);
         });
