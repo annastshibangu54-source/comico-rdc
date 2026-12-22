@@ -689,17 +689,33 @@
             const fileInput = document.getElementById('newImageFile');
 
             let imgSrc = imageUrl || FALLBACK_IMAGE;
+            const sermonId = 'sermon-' + Date.now();
+
             if (fileInput.files && fileInput.files[0]) {
-                imgSrc = await compressImageDataUrl(fileInput.files[0]);
-                if (imgSrc.length > 750000) {
-                    btn.disabled = false;
-                    showToast("Image trop lourde pour Firestore. Utilisez une URL d'image.", "error");
-                    return;
+                if (firebaseSync && firebaseSync.uploadImage) {
+                    const uploadedUrl = await firebaseSync.uploadImage(fileInput.files[0], sermonId);
+                    if (uploadedUrl) {
+                        imgSrc = uploadedUrl;
+                    } else {
+                        imgSrc = await compressImageDataUrl(fileInput.files[0]);
+                        if (imgSrc.length > 750000) {
+                            btn.disabled = false;
+                            showToast("Image trop lourde pour Firestore. Utilisez une URL d'image.", "error");
+                            return;
+                        }
+                    }
+                } else {
+                    imgSrc = await compressImageDataUrl(fileInput.files[0]);
+                    if (imgSrc.length > 750000) {
+                        btn.disabled = false;
+                        showToast("Image trop lourde pour Firestore. Utilisez une URL d'image.", "error");
+                        return;
+                    }
                 }
             }
 
             const newSermon = {
-                id: 'sermon-' + Date.now(),
+                id: sermonId,
                 title,
                 date,
                 author,
@@ -789,15 +805,17 @@
         }
     </script>
 
-    <!-- ================= SYNCHRONISATION FIREBASE ================= -->
+    <!-- ================= SYNCHRONISATION FIREBASE (COMPLÈTE) ================= -->
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
         import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-        import { getFirestore, collection, doc, setDoc, deleteDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+        import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+        import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
+        const storage = getStorage(app);
         const sermonsCol = collection(db, 'sermons');
 
         let unsubscribe = null;
@@ -812,16 +830,35 @@
         }
 
         window.firebaseSync = {
+            async uploadImage(file, sermonId) {
+                try {
+                    await ensureAuth();
+                    const ext = (file.name && file.name.split('.').pop()) || 'jpg';
+                    const storageRef = ref(storage, `sermons/${sermonId}.${ext}`);
+                    await uploadBytes(storageRef, file);
+                    return await getDownloadURL(storageRef);
+                } catch (err) {
+                    console.warn('Firebase Storage uploadImage:', err);
+                    return null;
+                }
+            },
             async saveSermon(sermon) {
                 try {
                     await ensureAuth();
-                    await setDoc(doc(db, 'sermons', sermon.id), sermon);
+                    const docRef = doc(db, 'sermons', sermon.id);
+                    await setDoc(docRef, sermon);
+                    const snap = await getDoc(docRef);
+                    if (!snap.exists()) {
+                        setSyncStatus('err', 'Non persisté');
+                        showToast('Firestore : document absent après écriture.', 'error');
+                        return false;
+                    }
                     setSyncStatus('ok', 'Cloud OK');
                     return true;
                 } catch (err) {
                     console.error('Firebase saveSermon:', err);
-                    setSyncStatus('err', 'Erreur écriture');
-                    showToast(`Enregistrement cloud refusé (${err.code || 'permission-denied'}).`, 'error');
+                    setSyncStatus('err', err.code || 'Erreur');
+                    showToast(`Échec écriture (${err.code || err.message || 'inconnu'}).`, 'error');
                     return false;
                 }
             },
