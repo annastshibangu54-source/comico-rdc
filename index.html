@@ -590,7 +590,7 @@
         <div class="container-fluid py-5" id="blog">
             <div class="container py-5">
                 <h1 class="display-3 mb-5 wow fadeIn" data-wow-delay="0.1s">Les derniers articles de <span class="text-primary">Notre Blog</span></h1>
-                <div class="row g-4 justify-content-center">
+                <div class="row g-4 justify-content-center" id="comicoIndexBlogList">
                     <div class="col-lg-6 col-xl-4">
                         <div class="blog-item wow fadeIn" data-wow-delay="0.1s">
                             <div class="blog-img position-relative overflow-hidden">
@@ -1216,6 +1216,144 @@
                 document.addEventListener("DOMContentLoaded", function () {
                     loadLocal();
                     renderEvents();
+                    startFirestoreSync();
+                });
+            })();
+        </script>
+
+        <!-- Synchronisation Temps Réel Blog (blog.html -> #blog de index.html) -->
+        <script>
+            (function () {
+                var POSTS_COL = "comicordc_blog_posts";
+                var COMMENTS_COL = "comicordc_blog_comments";
+                var STORAGE_POSTS = "comicordc_blog_posts_v1";
+                var STORAGE_COMMENTS = "comicordc_blog_comments_v1";
+                var FALLBACK_IMAGE = "img/blog-1.jpg";
+
+                var posts = [];
+                var comments = [];
+                var listenersStarted = false;
+
+                function escapeHtml(str) {
+                    return String(str || "")
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#39;");
+                }
+
+                function loadLocal() {
+                    try {
+                        var rawP = localStorage.getItem(STORAGE_POSTS);
+                        var parsedP = rawP ? JSON.parse(rawP) : null;
+                        posts = Array.isArray(parsedP) ? parsedP : [];
+                    } catch (_) {
+                        posts = [];
+                    }
+                    try {
+                        var rawC = localStorage.getItem(STORAGE_COMMENTS);
+                        var parsedC = rawC ? JSON.parse(rawC) : null;
+                        comments = Array.isArray(parsedC) ? parsedC : [];
+                    } catch (_) {
+                        comments = [];
+                    }
+                }
+
+                function saveLocal() {
+                    try { localStorage.setItem(STORAGE_POSTS, JSON.stringify(posts)); } catch (_) {}
+                    try { localStorage.setItem(STORAGE_COMMENTS, JSON.stringify(comments)); } catch (_) {}
+                }
+
+                function countComments(postId) {
+                    return comments.filter(function (c) { return c.postId === postId; }).length;
+                }
+
+                function renderBlog() {
+                    var listEl = document.getElementById("comicoIndexBlogList");
+                    if (!listEl || !posts.length) return;
+
+                    var items = posts.slice(0, 6);
+                    listEl.innerHTML = items.map(function (p, idx) {
+                        var delay = ((idx % 3) * 0.2 + 0.1).toFixed(1);
+                        var nb = countComments(p.id);
+                        var href = "blog.html?post=" + encodeURIComponent(p.id || "");
+                        return (
+                            '<div class="col-lg-6 col-xl-4">' +
+                                '<div class="blog-item wow fadeIn" data-wow-delay="' + delay + 's">' +
+                                    '<div class="blog-img position-relative overflow-hidden">' +
+                                        '<img src="' + escapeHtml(p.image || FALLBACK_IMAGE) + '" onerror="this.onerror=null;this.src=\'' + FALLBACK_IMAGE + '\';" class="img-fluid w-100" alt="' + escapeHtml(p.title || "") + '">' +
+                                        '<div class="bg-primary d-inline px-3 py-2 text-center text-white position-absolute top-0 end-0">' + escapeHtml(p.dateLabel || "01 Jan") + '</div>' +
+                                    '</div>' +
+                                    '<div class="p-4">' +
+                                        '<div class="blog-meta d-flex justify-content-between pb-2">' +
+                                            '<div class="">' +
+                                                '<small><i class="fas fa-user me-2 text-muted"></i><a href="' + href + '" class="text-muted me-2">Par ' + escapeHtml(p.author || "Admin") + '</a></small>' +
+                                                '<small><i class="fa fa-comment-alt me-2 text-muted"></i><a href="' + href + '" class="text-muted me-2">' + nb + ' Commentaire(s)</a></small>' +
+                                            '</div>' +
+                                        '</div>' +
+                                        '<a href="' + href + '" class="d-inline-block h4 lh-sm mb-3">' + escapeHtml(p.title || "") + '</a>' +
+                                        '<p class="mb-4">' + escapeHtml(p.excerpt || "") + '</p>' +
+                                        '<a href="' + href + '" class="btn btn-primary px-3">Plus de détails</a>' +
+                                    '</div>' +
+                                '</div>' +
+                            '</div>'
+                        );
+                    }).join("");
+                }
+
+                function startFirestoreSync() {
+                    var cfg = window.COMICO_FIREBASE_CONFIG;
+                    if (!window.firebase || !cfg || !cfg.projectId || listenersStarted) return;
+                    try {
+                        var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                        var db = firebase.firestore(app);
+                        listenersStarted = true;
+
+                        var bindSnapshots = function () {
+                            db.collection(POSTS_COL).onSnapshot(function (snap) {
+                                if (snap.empty) return;
+                                var list = [];
+                                snap.forEach(function (doc) {
+                                    list.push(Object.assign({ id: doc.id }, doc.data() || {}));
+                                });
+                                list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+                                posts = list;
+                                saveLocal();
+                                renderBlog();
+                            }, function () {});
+
+                            db.collection(COMMENTS_COL).onSnapshot(function (snap) {
+                                var list = [];
+                                snap.forEach(function (doc) {
+                                    list.push(Object.assign({ id: doc.id }, doc.data() || {}));
+                                });
+                                comments = list;
+                                saveLocal();
+                                renderBlog();
+                            }, function () {});
+                        };
+
+                        if (typeof app.auth === "function") {
+                            var auth = firebase.auth(app);
+                            auth.onAuthStateChanged(function (user) { if (user) bindSnapshots(); });
+                            auth.signInAnonymously().catch(bindSnapshots);
+                        } else {
+                            bindSnapshots();
+                        }
+                    } catch (_) {}
+                }
+
+                window.addEventListener("storage", function (e) {
+                    if (e.key === STORAGE_POSTS || e.key === STORAGE_COMMENTS) {
+                        loadLocal();
+                        renderBlog();
+                    }
+                });
+
+                document.addEventListener("DOMContentLoaded", function () {
+                    loadLocal();
+                    renderBlog();
                     startFirestoreSync();
                 });
             })();
