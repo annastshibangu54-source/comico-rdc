@@ -45,20 +45,28 @@
             </div>
         </div>
 
-        <div class="d-flex flex-wrap gap-2" id="blogCategoryFilters">
-            <button type="button" class="btn btn-dark btn-sm active" data-cat="all">Tous</button>
-            <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Unité">Unité</button>
-            <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Jeunesse">Jeunesse</button>
-            <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Gestion">Gestion</button>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap gap-2" id="blogCategoryFilters">
+                <button type="button" class="btn btn-dark btn-sm active" data-cat="all">Tous</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Unité">Unité</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Jeunesse">Jeunesse</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-cat="Gestion">Gestion</button>
+            </div>
+            <small class="text-muted" id="blogResultsInfo"></small>
         </div>
     </header>
 
     <!-- Grille des articles -->
     <main class="container pb-5">
         <div class="row g-4" id="blogPostsGrid"></div>
+
+        <!-- Pagination -->
+        <nav aria-label="Pagination du blog" class="mt-5 d-flex justify-content-center">
+            <ul class="pagination mb-0" id="blogPagination"></ul>
+        </nav>
     </main>
 
-    <!-- Modale Lecture complète + Commentaires -->
+    <!-- Modale Lecture complète + Partage + Commentaires -->
     <div class="modal fade" id="blogReadModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
@@ -73,6 +81,21 @@
                 <div class="modal-body">
                     <img id="readPostImage" src="" alt="" class="img-fluid w-100 rounded mb-3" style="max-height: 340px; object-fit: cover;">
                     <div id="readPostContent" class="mb-4" style="white-space: pre-line;"></div>
+
+                    <!-- Barre de partage -->
+                    <div class="d-flex flex-wrap align-items-center gap-2 p-2 px-3 bg-light rounded border mb-4">
+                        <span class="small fw-semibold text-secondary me-1"><i class="fas fa-share-alt me-1"></i>Partager :</span>
+                        <a href="#" id="shareWhatsApp" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">
+                            <i class="fab fa-whatsapp me-1"></i>WhatsApp
+                        </a>
+                        <a href="#" id="shareFacebook" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+                            <i class="fab fa-facebook-f me-1"></i>Facebook
+                        </a>
+                        <button type="button" id="btnCopyShareLink" class="btn btn-outline-dark btn-sm">
+                            <i class="fas fa-link me-1"></i>Copier le lien
+                        </button>
+                        <small class="text-success ms-auto d-none" id="copyShareFeedback">Lien copié !</small>
+                    </div>
 
                     <hr>
                     <h6 class="fw-bold mb-3">Commentaires (<span id="readCommentsCount">0</span>)</h6>
@@ -158,6 +181,7 @@
         var COMMENTS_COL = "comicordc_blog_comments";
         var STORAGE_POSTS = "comicordc_blog_posts_v1";
         var STORAGE_COMMENTS = "comicordc_blog_comments_v1";
+        var PAGE_SIZE = 6;
 
         var DEFAULT_POSTS = [
             {
@@ -199,7 +223,9 @@
         var comments = [];
         var activeCategory = "all";
         var searchQuery = "";
+        var currentPage = 1;
         var activePostId = null;
+        var initialPostOpened = false;
         var adminUnlocked = false;
         var db = null;
 
@@ -232,21 +258,67 @@
             return comments.filter(function (c) { return c.postId === postId; }).length;
         }
 
-        function renderPosts() {
-            var grid = document.getElementById("blogPostsGrid");
-            var filtered = posts.filter(function (p) {
+        function getFilteredPosts() {
+            return posts.filter(function (p) {
                 var matchCat = activeCategory === "all" || p.category === activeCategory;
                 var q = searchQuery.toLowerCase();
                 var matchQ = !q || (p.title + " " + p.excerpt + " " + p.content).toLowerCase().indexOf(q) !== -1;
                 return matchCat && matchQ;
             });
+        }
 
-            if (!filtered.length) {
-                grid.innerHTML = '<div class="col-12"><div class="alert alert-light border text-center py-5">Aucun article trouvé.</div></div>';
+        function renderPagination(totalItems) {
+            var pagEl = document.getElementById("blogPagination");
+            var totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            if (totalPages <= 1) {
+                pagEl.innerHTML = "";
                 return;
             }
 
-            grid.innerHTML = filtered.map(function (p) {
+            var html = '<li class="page-item ' + (currentPage === 1 ? "disabled" : "") + '">' +
+                '<button type="button" class="page-link" data-page="' + (currentPage - 1) + '">Précédent</button></li>';
+
+            for (var i = 1; i <= totalPages; i++) {
+                html += '<li class="page-item ' + (i === currentPage ? "active" : "") + '">' +
+                    '<button type="button" class="page-link" data-page="' + i + '">' + i + '</button></li>';
+            }
+
+            html += '<li class="page-item ' + (currentPage === totalPages ? "disabled" : "") + '">' +
+                '<button type="button" class="page-link" data-page="' + (currentPage + 1) + '">Suivant</button></li>';
+
+            pagEl.innerHTML = html;
+            pagEl.querySelectorAll("button.page-link").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    var target = Number(btn.getAttribute("data-page"));
+                    if (target >= 1 && target <= totalPages && target !== currentPage) {
+                        currentPage = target;
+                        renderPosts();
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                });
+            });
+        }
+
+        function renderPosts() {
+            var grid = document.getElementById("blogPostsGrid");
+            var info = document.getElementById("blogResultsInfo");
+            var filtered = getFilteredPosts();
+            var start = (currentPage - 1) * PAGE_SIZE;
+            var pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+            if (info) {
+                info.textContent = filtered.length + " article(s) — Page " + currentPage + "/" + Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            }
+
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="col-12"><div class="alert alert-light border text-center py-5">Aucun article trouvé.</div></div>';
+                renderPagination(0);
+                return;
+            }
+
+            grid.innerHTML = pageItems.map(function (p) {
                 var nb = countComments(p.id);
                 return (
                     '<div class="col-lg-6 col-xl-4">' +
@@ -272,6 +344,8 @@
                 );
             }).join("");
 
+            renderPagination(filtered.length);
+
             grid.querySelectorAll(".btn-read").forEach(function (btn) {
                 btn.addEventListener("click", function () { openReadModal(btn.getAttribute("data-id")); });
             });
@@ -294,6 +368,12 @@
             }).join("");
         }
 
+        function getPostShareUrl(postId) {
+            var url = new URL(window.location.href);
+            url.searchParams.set("post", postId);
+            return url.toString();
+        }
+
         function openReadModal(id) {
             var p = posts.find(function (x) { return x.id === id; });
             if (!p) return;
@@ -303,9 +383,35 @@
             document.getElementById("readPostMeta").textContent = (p.dateLabel || "") + " • Par " + (p.author || "Admin");
             document.getElementById("readPostImage").src = p.image || "img/blog-1.jpg";
             document.getElementById("readPostContent").textContent = p.content || p.excerpt || "";
+
+            var shareUrl = getPostShareUrl(p.id);
+            var shareText = "COMICO-RDC — " + (p.title || "Article");
+            document.getElementById("shareWhatsApp").href =
+                "https://wa.me/?text=" + encodeURIComponent(shareText + " : " + shareUrl);
+            document.getElementById("shareFacebook").href =
+                "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl);
+            document.getElementById("copyShareFeedback").classList.add("d-none");
+
             renderComments(p.id);
             readModal.show();
         }
+
+        document.getElementById("btnCopyShareLink").addEventListener("click", function () {
+            if (!activePostId) return;
+            var link = getPostShareUrl(activePostId);
+            var fb = document.getElementById("copyShareFeedback");
+            var showOk = function () {
+                fb.classList.remove("d-none");
+                setTimeout(function () { fb.classList.add("d-none"); }, 2000);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(showOk).catch(function () {
+                    window.prompt("Copiez ce lien :", link);
+                });
+            } else {
+                window.prompt("Copiez ce lien :", link);
+            }
+        });
 
         function openEditor(id) {
             var p = id ? posts.find(function (x) { return x.id === id; }) : null;
@@ -384,6 +490,7 @@
 
         document.getElementById("blogSearchInput").addEventListener("input", function (e) {
             searchQuery = e.target.value || "";
+            currentPage = 1;
             renderPosts();
         });
 
@@ -396,9 +503,19 @@
                 btn.classList.add("active", "btn-dark");
                 btn.classList.remove("btn-outline-dark");
                 activeCategory = btn.getAttribute("data-cat");
+                currentPage = 1;
                 renderPosts();
             });
         });
+
+        function openPostFromQuery() {
+            if (initialPostOpened) return;
+            var qId = new URLSearchParams(window.location.search).get("post");
+            if (qId && posts.some(function (x) { return x.id === qId; })) {
+                initialPostOpened = true;
+                openReadModal(qId);
+            }
+        }
 
         function connectFirebase() {
             var cfg = window.COMICO_FIREBASE_CONFIG;
@@ -414,6 +531,7 @@
                     posts = list;
                     saveLocal();
                     renderPosts();
+                    openPostFromQuery();
                 }, function () {});
                 db.collection(COMMENTS_COL).onSnapshot(function (snap) {
                     var list = [];
@@ -428,6 +546,7 @@
 
         loadLocal();
         renderPosts();
+        openPostFromQuery();
         connectFirebase();
     })();
     </script>
