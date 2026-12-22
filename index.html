@@ -513,7 +513,7 @@
                     <p class="fs-5 text-uppercase text-primary">Sermons</p>
                     <h1 class="display-3">Rejoignez la communauté islamique</h1>
                 </div>
-                <div class="row g-4 justify-content-center">
+                <div class="row g-4 justify-content-center" id="comicoIndexSermonsList">
                     <div class="col-lg-6 col-xl-4">
                         <div class="sermon-item wow fadeIn" data-wow-delay="0.1s">
                             <div class="overflow-hidden p-4 pb-0">
@@ -917,6 +917,26 @@
             </div>
         </div>
 
+        <!-- Modale Lecteur Sermon (natif Bootstrap) -->
+        <div class="modal fade" id="comicoSermonModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title mb-0" id="comicoSermonModalTitle">Sermon</h5>
+                            <small class="text-muted" id="comicoSermonModalMeta"></small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body" id="comicoSermonModalBody"></div>
+                    <div class="modal-footer">
+                        <a href="sermon.html" class="btn btn-outline-primary btn-sm">Ouvrir sermon.html</a>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fermer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- JavaScript Libraries -->
         <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -1196,6 +1216,221 @@
                 document.addEventListener("DOMContentLoaded", function () {
                     loadLocal();
                     renderEvents();
+                    startFirestoreSync();
+                });
+            })();
+        </script>
+
+        <!-- Synchronisation Temps Réel Sermons (sermon.html -> #sermons de index.html) -->
+        <script>
+            (function () {
+                var SERMONS_COLLECTION = "sermons";
+                var STORAGE_KEY = "comicordc_sermons_v1";
+                var FALLBACK_IMAGE = "img/sermon-1.jpg";
+
+                var DEFAULT_SERMONS = [
+                    {
+                        id: "sermon-1",
+                        title: "Comment se rapprocher d'Allah",
+                        date: "13 Nov 2026",
+                        author: "Admin",
+                        summary: "Conseils spirituels pour renforcer sa foi et sa pratique religieuse au quotidien.",
+                        image: "img/sermon-1.jpg",
+                        videoUrl: "",
+                        audioUrl: "",
+                        pdfUrl: "",
+                        createdAt: 1731456003000,
+                        fullText: "Conseils spirituels pour renforcer sa foi et sa pratique religieuse au quotidien."
+                    },
+                    {
+                        id: "sermon-2",
+                        title: "Importance du Hajj en Islam",
+                        date: "13 Nov 2026",
+                        author: "Admin",
+                        summary: "Comprendre le cinquième pilier de l'Islam et sa portée spirituelle majeure.",
+                        image: "img/sermon-2.jpg",
+                        videoUrl: "",
+                        audioUrl: "",
+                        pdfUrl: "",
+                        createdAt: 1731456002000,
+                        fullText: "Comprendre le cinquième pilier de l'Islam et sa portée spirituelle majeure."
+                    },
+                    {
+                        id: "sermon-3",
+                        title: "Importance des Piliers de l'Islam",
+                        date: "13 Nov 2026",
+                        author: "Admin",
+                        summary: "Fondements indispensables pour bâtir une vie de soumission et de piété.",
+                        image: "img/sermon-3.jpg",
+                        videoUrl: "",
+                        audioUrl: "",
+                        pdfUrl: "",
+                        createdAt: 1731456001000,
+                        fullText: "Fondements indispensables pour bâtir une vie de soumission et de piété."
+                    }
+                ];
+
+                var sermons = [];
+                var listenersStarted = false;
+
+                function escapeHtml(str) {
+                    return String(str || "")
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#39;");
+                }
+
+                function toEmbedUrl(url) {
+                    var m = String(url || "").match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)/);
+                    return m && m[1] ? "https://www.youtube.com/embed/" + m[1] : url;
+                }
+
+                function loadLocal() {
+                    try {
+                        var raw = localStorage.getItem(STORAGE_KEY);
+                        var parsed = raw ? JSON.parse(raw) : null;
+                        sermons = Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_SERMONS.slice();
+                    } catch (_) {
+                        sermons = DEFAULT_SERMONS.slice();
+                    }
+                }
+
+                function saveLocal() {
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sermons)); } catch (_) {}
+                }
+
+                function openSermonModal(sermon, mode) {
+                    if (!sermon) return;
+                    document.getElementById("comicoSermonModalTitle").textContent = sermon.title || "Sermon";
+                    document.getElementById("comicoSermonModalMeta").textContent =
+                        (sermon.date || "") + (sermon.author ? " • " + sermon.author : "");
+
+                    var html = "";
+                    if (mode === "video" && sermon.videoUrl) {
+                        var emb = toEmbedUrl(sermon.videoUrl);
+                        if (emb.indexOf("youtube.com/embed") !== -1 || emb.indexOf("vimeo.com") !== -1) {
+                            html += '<div class="ratio ratio-16x9 mb-3"><iframe src="' + escapeHtml(emb) + '" allowfullscreen></iframe></div>';
+                        } else {
+                            html += '<video controls class="w-100 mb-3"><source src="' + escapeHtml(sermon.videoUrl) + '"></video>';
+                        }
+                    } else if (mode === "audio" && sermon.audioUrl) {
+                        html += '<audio controls class="w-100 mb-3"><source src="' + escapeHtml(sermon.audioUrl) + '"></audio>';
+                    }
+
+                    html += '<p class="mb-0" style="white-space: pre-line;">' + escapeHtml(sermon.fullText || sermon.summary || "") + '</p>';
+                    if (sermon.pdfUrl) {
+                        html += '<div class="mt-3"><a href="' + escapeHtml(sermon.pdfUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-sm">Télécharger le PDF</a></div>';
+                    }
+
+                    document.getElementById("comicoSermonModalBody").innerHTML = html;
+                    new bootstrap.Modal(document.getElementById("comicoSermonModal")).show();
+                }
+
+                function renderSermons() {
+                    var listEl = document.getElementById("comicoIndexSermonsList");
+                    if (!listEl) return;
+
+                    if (!sermons.length) {
+                        listEl.innerHTML = '<div class="col-12"><div class="alert alert-light border text-center py-5">Aucun sermon publié pour le moment.</div></div>';
+                        return;
+                    }
+
+                    listEl.innerHTML = sermons.map(function (s, idx) {
+                        var delay = ((idx % 3) * 0.2 + 0.1).toFixed(1);
+                        return (
+                            '<div class="col-lg-6 col-xl-4">' +
+                                '<div class="sermon-item wow fadeIn" data-wow-delay="' + delay + 's">' +
+                                    '<div class="overflow-hidden p-4 pb-0">' +
+                                        '<img src="' + escapeHtml(s.image || FALLBACK_IMAGE) + '" onerror="this.onerror=null;this.src=\'' + FALLBACK_IMAGE + '\';" class="img-fluid w-100" alt="' + escapeHtml(s.title) + '">' +
+                                    '</div>' +
+                                    '<div class="p-4">' +
+                                        '<div class="sermon-meta d-flex justify-content-between pb-2">' +
+                                            '<div class="">' +
+                                                '<small><i class="fa fa-calendar me-2 text-muted"></i><a href="sermon.html" class="text-muted me-2">' + escapeHtml(s.date || "") + '</a></small>' +
+                                                '<small><i class="fas fa-user me-2 text-muted"></i><a href="sermon.html" class="text-muted">' + escapeHtml(s.author || "Admin") + '</a></small>' +
+                                            '</div>' +
+                                            '<div class="">' +
+                                                '<a href="#" class="me-1 comico-sermon-open" data-id="' + escapeHtml(s.id) + '" data-mode="video" title="Vidéo"><i class="fas fa-video text-muted"></i></a>' +
+                                                '<a href="#" class="me-1 comico-sermon-open" data-id="' + escapeHtml(s.id) + '" data-mode="audio" title="Audio"><i class="fas fa-headphones text-muted"></i></a>' +
+                                                '<a href="#" class="me-1 comico-sermon-open" data-id="' + escapeHtml(s.id) + '" data-mode="text" title="Texte"><i class="fas fa-file-alt text-muted"></i></a>' +
+                                            '</div>' +
+                                        '</div>' +
+                                        '<a href="#" class="d-inline-block h4 lh-sm mb-3 comico-sermon-open" data-id="' + escapeHtml(s.id) + '" data-mode="text">' + escapeHtml(s.title) + '</a>' +
+                                        '<p class="mb-0">' + escapeHtml(s.summary || "") + '</p>' +
+                                    '</div>' +
+                                '</div>' +
+                            '</div>'
+                        );
+                    }).join("");
+
+                    listEl.querySelectorAll(".comico-sermon-open").forEach(function (el) {
+                        el.addEventListener("click", function (ev) {
+                            ev.preventDefault();
+                            var id = el.getAttribute("data-id");
+                            var mode = el.getAttribute("data-mode") || "text";
+                            var found = sermons.find(function (item) { return item.id === id; });
+                            openSermonModal(found, mode);
+                        });
+                    });
+                }
+
+                function startFirestoreSync() {
+                    var cfg = window.COMICO_FIREBASE_CONFIG;
+                    if (!window.firebase || !cfg || !cfg.projectId || listenersStarted) return;
+                    try {
+                        var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                        var db = firebase.firestore(app);
+                        listenersStarted = true;
+
+                        var bindSnapshot = function () {
+                            db.collection(SERMONS_COLLECTION).onSnapshot(function (snap) {
+                                if (snap.empty) return;
+                                var remote = [];
+                                snap.forEach(function (doc) {
+                                    var d = doc.data() || {};
+                                    remote.push({
+                                        id: d.id || doc.id,
+                                        title: d.title || "",
+                                        date: d.date || "",
+                                        author: d.author || "Admin",
+                                        summary: d.summary || "",
+                                        fullText: d.fullText || d.summary || "",
+                                        image: d.image || FALLBACK_IMAGE,
+                                        videoUrl: d.videoUrl || "",
+                                        audioUrl: d.audioUrl || "",
+                                        pdfUrl: d.pdfUrl || "",
+                                        createdAt: d.createdAt || 0
+                                    });
+                                });
+                                remote.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+                                sermons = remote;
+                                saveLocal();
+                                renderSermons();
+                            }, function () {});
+                        };
+
+                        if (typeof app.auth === "function") {
+                            var auth = firebase.auth(app);
+                            auth.onAuthStateChanged(function (user) { if (user) bindSnapshot(); });
+                            auth.signInAnonymously().catch(bindSnapshot);
+                        } else {
+                            bindSnapshot();
+                        }
+                    } catch (_) {}
+                }
+
+                window.addEventListener("storage", function (e) {
+                    if (e.key === STORAGE_KEY) {
+                        loadLocal();
+                        renderSermons();
+                    }
+                });
+
+                document.addEventListener("DOMContentLoaded", function () {
+                    loadLocal();
+                    renderSermons();
                     startFirestoreSync();
                 });
             })();
