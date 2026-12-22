@@ -673,13 +673,20 @@
             });
         }
 
-        async function waitForFirebaseSync(timeoutMs = 5000) {
+        function withTimeout(promise, ms, fallbackValue = null) {
+            return Promise.race([
+                promise,
+                new Promise((resolve) => setTimeout(() => resolve(fallbackValue), ms))
+            ]);
+        }
+
+        async function waitForFirebaseSync(timeoutMs = 10000) {
             const start = Date.now();
-            const syncRef = () => window.firebaseSync || firebaseSync;
-            while ((!syncRef() || !syncRef().saveSermon) && Date.now() - start < timeoutMs) {
+            const getSync = () => window.firebaseSync || firebaseSync;
+            while ((!getSync() || !getSync().saveSermon) && Date.now() - start < timeoutMs) {
                 await new Promise((r) => setTimeout(r, 150));
             }
-            const readySync = syncRef();
+            const readySync = getSync();
             if (readySync && readySync.saveSermon) {
                 firebaseSync = readySync;
                 return true;
@@ -689,75 +696,87 @@
 
         async function handleAddSermon(e) {
             e.preventDefault();
+            const form = e.currentTarget;
             const btn = document.getElementById('publishSermonBtn');
+            if (btn.disabled) return;
+
+            if (!form.reportValidity()) return;
+
+            const originalBtnHtml = btn.innerHTML;
             btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Publication...';
 
-            const ready = await waitForFirebaseSync();
-            if (!ready) {
-                btn.disabled = false;
-                showToast(window.__firebaseInitError || "Firebase non prêt : actualisez la page ou vérifiez le réseau.", "error");
-                return;
-            }
+            try {
+                const ready = await waitForFirebaseSync();
+                if (!ready) {
+                    showToast(window.__firebaseInitError || "Firebase non prêt : réessayez dans quelques secondes.", "error");
+                    return;
+                }
 
-            const title = document.getElementById('newTitle').value.trim();
-            const date = document.getElementById('newDate').value.trim();
-            const author = document.getElementById('newAuthor').value.trim();
-            const summary = document.getElementById('newSummary').value.trim();
-            const fullText = document.getElementById('newFullText').value.trim();
-            const imageUrl = document.getElementById('newImageUrl').value.trim();
-            const videoUrl = document.getElementById('newVideoUrl').value.trim();
-            const audioUrl = document.getElementById('newAudioUrl').value.trim();
-            const pdfUrl = document.getElementById('newPdfUrl').value.trim();
-            const fileInput = document.getElementById('newImageFile');
+                const title = document.getElementById('newTitle').value.trim();
+                const date = document.getElementById('newDate').value.trim();
+                const author = document.getElementById('newAuthor').value.trim();
+                const summary = document.getElementById('newSummary').value.trim();
+                const fullText = document.getElementById('newFullText').value.trim();
+                const imageUrl = document.getElementById('newImageUrl').value.trim();
+                const videoUrl = document.getElementById('newVideoUrl').value.trim();
+                const audioUrl = document.getElementById('newAudioUrl').value.trim();
+                const pdfUrl = document.getElementById('newPdfUrl').value.trim();
+                const fileInput = document.getElementById('newImageFile');
 
-            let imgSrc = imageUrl || FALLBACK_IMAGE;
-            const sermonId = 'sermon-' + Date.now();
+                if (!title || !summary || !fullText) {
+                    showToast("Remplissez le titre, le résumé et le texte complet.", "error");
+                    return;
+                }
 
-            if (fileInput.files && fileInput.files[0]) {
-                if (firebaseSync.uploadImage) {
-                    const uploadedUrl = await firebaseSync.uploadImage(fileInput.files[0], sermonId);
+                let imgSrc = imageUrl || FALLBACK_IMAGE;
+                const sermonId = 'sermon-' + Date.now();
+
+                if (fileInput.files && fileInput.files[0]) {
+                    const file = fileInput.files[0];
+                    const uploadedUrl = firebaseSync.uploadImage
+                        ? await withTimeout(firebaseSync.uploadImage(file, sermonId), 8000, null)
+                        : null;
+
                     if (uploadedUrl) {
                         imgSrc = uploadedUrl;
                     } else {
-                        imgSrc = await compressImageDataUrl(fileInput.files[0]);
+                        imgSrc = await compressImageDataUrl(file);
                         if (imgSrc.length > 750000) {
-                            btn.disabled = false;
                             showToast("Image trop lourde pour Firestore. Utilisez une URL d'image.", "error");
                             return;
                         }
                     }
-                } else {
-                    imgSrc = await compressImageDataUrl(fileInput.files[0]);
-                    if (imgSrc.length > 750000) {
-                        btn.disabled = false;
-                        showToast("Image trop lourde pour Firestore. Utilisez une URL d'image.", "error");
-                        return;
-                    }
                 }
+
+                const newSermon = {
+                    id: sermonId,
+                    title,
+                    date,
+                    author,
+                    summary,
+                    fullText,
+                    image: imgSrc,
+                    videoUrl,
+                    audioUrl,
+                    pdfUrl,
+                    createdAt: Date.now()
+                };
+
+                const ok = await firebaseSync.saveSermon(newSermon);
+                if (!ok) return;
+
+                form.reset();
+                document.getElementById('newDate').value = '13 Nov 2026';
+                document.getElementById('newAuthor').value = 'Admin';
+                showToast(`Sermon "${title}" publié et synchronisé !`);
+            } catch (err) {
+                console.error('handleAddSermon:', err);
+                showToast(`Erreur lors de la publication (${err.message || 'inconnue'}).`, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
             }
-
-            const newSermon = {
-                id: sermonId,
-                title,
-                date,
-                author,
-                summary,
-                fullText,
-                image: imgSrc,
-                videoUrl,
-                audioUrl,
-                pdfUrl,
-                createdAt: Date.now()
-            };
-
-            const ok = await firebaseSync.saveSermon(newSermon);
-            btn.disabled = false;
-            if (!ok) return;
-
-            document.getElementById('addSermonForm').reset();
-            document.getElementById('newDate').value = '13 Nov 2026';
-            document.getElementById('newAuthor').value = 'Admin';
-            showToast(`Sermon "${title}" publié et synchronisé !`);
         }
 
         async function deleteSermon(id) {
