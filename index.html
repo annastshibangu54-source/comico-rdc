@@ -26,6 +26,34 @@
 
         <!-- Template Stylesheet -->
         <link href="css/style.css" rel="stylesheet">
+
+        <!-- Défilement continu des témoignages uniquement -->
+        <style>
+            .comico-marquee-viewport {
+                overflow: hidden;
+                width: 100%;
+                position: relative;
+            }
+            .comico-marquee-track {
+                display: flex;
+                flex-wrap: nowrap;
+                width: max-content;
+                animation: comicoTestimonialScroll 32s linear infinite;
+            }
+            .comico-marquee-viewport:hover .comico-marquee-track,
+            .comico-marquee-track.is-paused {
+                animation-play-state: paused;
+            }
+            .comico-marquee-item {
+                flex: 0 0 380px;
+                max-width: 90vw;
+                margin-right: 1.5rem;
+            }
+            @keyframes comicoTestimonialScroll {
+                0% { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+            }
+        </style>
     </head>
 
     <body>
@@ -1696,44 +1724,55 @@
                         '</div>';
                 }
 
+                function buildTestimonialCardHtml(t, adm, isClone) {
+                    var rating = Math.min(5, Math.max(1, Number(t.rating) || 5));
+                    var stars = "";
+                    for (var s = 1; s <= 5; s++) {
+                        stars += '<i class="' + (s <= rating ? "fas" : "far") + ' fa-star text-primary"></i>';
+                    }
+                    var deleteBtn = (adm && !isClone)
+                        ? '<button type="button" class="btn btn-danger btn-sm mt-3 comico-test-del" data-id="' + escapeHtml(t.id) + '"><i class="fa fa-trash me-1"></i>Supprimer (Admin Central)</button>'
+                        : "";
+                    return (
+                        '<div class="comico-marquee-item"' + (isClone ? ' aria-hidden="true"' : '') + '>' +
+                            '<div class="testimonial-item h-100">' +
+                                '<div class="d-flex mb-3">' +
+                                    '<div class="position-relative">' +
+                                        '<img src="' + escapeHtml(t.image || "img/testimonial-1.jpg") + '" class="img-fluid" alt="">' +
+                                        '<div class="btn-md-square bg-primary rounded-circle position-absolute" style="top: 25px; left: -25px;">' +
+                                            '<i class="fa fa-quote-left text-dark"></i>' +
+                                        '</div>' +
+                                    '</div>' +
+                                    '<div class="ps-3 my-auto ">' +
+                                        '<h5 class="mb-0">' + escapeHtml(t.name || "") + '</h5>' +
+                                        '<p class="m-0">' + escapeHtml(t.address || "") + '</p>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div class="testimonial-content">' +
+                                    '<div class="d-flex">' + stars + '</div>' +
+                                    '<p class="fs-5 m-0 pt-3">' + escapeHtml(t.comment || "") + '</p>' +
+                                    deleteBtn +
+                                '</div>' +
+                            '</div>' +
+                        '</div>'
+                    );
+                }
+
                 function renderTestimonials() {
                     var listEl = document.getElementById("comicoIndexTestimonialList");
                     if (!listEl) return;
                     var adm = isAdmUnlocked();
 
-                    listEl.innerHTML = testimonials.map(function (t, idx) {
-                        var rating = Math.min(5, Math.max(1, Number(t.rating) || 5));
-                        var stars = "";
-                        for (var s = 1; s <= 5; s++) {
-                            stars += '<i class="' + (s <= rating ? "fas" : "far") + ' fa-star text-primary"></i>';
-                        }
-                        var deleteBtn = adm
-                            ? '<button type="button" class="btn btn-danger btn-sm mt-3 comico-test-del" data-id="' + escapeHtml(t.id) + '"><i class="fa fa-trash me-1"></i>Supprimer (Admin Central)</button>'
-                            : "";
-                        return (
-                            '<div class="col-md-6">' +
-                                '<div class="testimonial-item">' +
-                                    '<div class="d-flex mb-3">' +
-                                        '<div class="position-relative">' +
-                                            '<img src="' + escapeHtml(t.image || "img/testimonial-1.jpg") + '" class="img-fluid" alt="">' +
-                                            '<div class="btn-md-square bg-primary rounded-circle position-absolute" style="top: 25px; left: -25px;">' +
-                                                '<i class="fa fa-quote-left text-dark"></i>' +
-                                            '</div>' +
-                                        '</div>' +
-                                        '<div class="ps-3 my-auto ">' +
-                                            '<h5 class="mb-0">' + escapeHtml(t.name || "") + '</h5>' +
-                                            '<p class="m-0">' + escapeHtml(t.address || "") + '</p>' +
-                                        '</div>' +
-                                    '</div>' +
-                                    '<div class="testimonial-content">' +
-                                        '<div class="d-flex">' + stars + '</div>' +
-                                        '<p class="fs-5 m-0 pt-3">' + escapeHtml(t.comment || "") + '</p>' +
-                                        deleteBtn +
-                                    '</div>' +
-                                '</div>' +
-                            '</div>'
-                        );
-                    }).join("");
+                    var items = testimonials.length ? testimonials : DEFAULT_TESTIMONIALS.slice();
+                    var primaryCards = items.map(function (t) { return buildTestimonialCardHtml(t, adm, false); }).join("");
+                    var cloneCards = items.map(function (t) { return buildTestimonialCardHtml(t, adm, true); }).join("");
+
+                    listEl.className = "comico-marquee-viewport mb-5";
+                    listEl.innerHTML =
+                        '<div class="comico-marquee-track' + (adm ? " is-paused" : "") + '">' +
+                            primaryCards +
+                            cloneCards +
+                        '</div>';
 
                     listEl.querySelectorAll(".comico-test-del").forEach(function (btn) {
                         btn.addEventListener("click", function () {
