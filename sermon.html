@@ -933,7 +933,7 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
         const sermonsCol = collection(db, 'sermons');
 
         let unsubscribe = null;
-        let hasRemoteSnapshot = false;
+        let seededDefaults = false;
 
         window.firebaseSync = {
             async saveSermon(sermon) {
@@ -962,8 +962,9 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
                     for (const docSnap of snap.docs) {
                         await deleteDoc(doc(db, 'sermons', docSnap.id));
                     }
-                    for (const s of defaults) {
-                        await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() });
+                    for (let i = 0; i < defaults.length; i++) {
+                        const s = defaults[i];
+                        await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() - i * 1000 });
                     }
                     return true;
                 } catch (err) {
@@ -978,19 +979,26 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             if (!user) return;
             if (unsubscribe) unsubscribe();
 
-            unsubscribe = onSnapshot(sermonsCol, (snapshot) => {
+            unsubscribe = onSnapshot(sermonsCol, async (snapshot) => {
                 const remoteSermons = [];
                 snapshot.forEach((docSnap) => {
                     remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-                if (!hasRemoteSnapshot && remoteSermons.length === 0) {
-                    hasRemoteSnapshot = true;
-                    return;
+                if (remoteSermons.length === 0 && !seededDefaults) {
+                    seededDefaults = true;
+                    try {
+                        for (let i = 0; i < DEFAULT_SERMONS.length; i++) {
+                            const s = DEFAULT_SERMONS[i];
+                            await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() - i * 1000 });
+                        }
+                        return;
+                    } catch (err) {
+                        console.warn('Seed Firestore impossible :', err);
+                    }
                 }
 
-                hasRemoteSnapshot = true;
                 sermons = remoteSermons;
                 saveSermons();
                 renderAll();
