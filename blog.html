@@ -146,6 +146,8 @@
                             <div class="col-md-6">
                                 <label class="form-label">Image (URL ou img/blog-1.jpg)</label>
                                 <input type="text" class="form-control" id="editPostImage" value="img/blog-1.jpg">
+                                <input type="file" class="form-control form-control-sm mt-2" id="editPostImageFile" accept="image/*">
+                                <img id="editPostImagePreview" src="img/blog-1.jpg" alt="Aperçu" class="img-thumbnail mt-2" style="max-height: 110px; object-fit: cover;">
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Résumé court *</label>
@@ -173,6 +175,18 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+      authDomain: "comico-rdc-cce29.firebaseapp.com",
+      projectId: "comico-rdc-cce29",
+      storageBucket: "comico-rdc-cce29.firebasestorage.app",
+      messagingSenderId: "59405008311",
+      appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+    };
+    window.COMICO_FIREBASE_CONFIG = firebaseConfig;
+    </script>
 
     <script>
     (function () {
@@ -413,14 +427,54 @@
             }
         });
 
+        function compressImageFile(file, callback) {
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                var img = new Image();
+                img.onload = function () {
+                    var maxW = 900;
+                    var scale = img.width > maxW ? (maxW / img.width) : 1;
+                    var canvas = document.createElement("canvas");
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    var ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    callback(canvas.toDataURL("image/jpeg", 0.78));
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        var imageInput = document.getElementById("editPostImage");
+        var fileInput = document.getElementById("editPostImageFile");
+        var previewImg = document.getElementById("editPostImagePreview");
+
+        imageInput.addEventListener("input", function () {
+            var v = (imageInput.value || "").trim();
+            if (v) previewImg.src = v;
+        });
+
+        fileInput.addEventListener("change", function () {
+            var file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            compressImageFile(file, function (dataUrl) {
+                imageInput.value = dataUrl;
+                previewImg.src = dataUrl;
+            });
+        });
+
         function openEditor(id) {
             var p = id ? posts.find(function (x) { return x.id === id; }) : null;
+            var imgVal = p ? (p.image || "img/blog-1.jpg") : "img/blog-1.jpg";
             document.getElementById("editorModalTitle").textContent = p ? "Modifier l'article" : "Nouvel article de blog";
             document.getElementById("editPostId").value = p ? p.id : "";
             document.getElementById("editPostTitle").value = p ? p.title : "";
             document.getElementById("editPostCategory").value = p ? (p.category || "Unité") : "Unité";
             document.getElementById("editPostDate").value = p ? (p.dateLabel || "01 Jan") : "01 Jan";
-            document.getElementById("editPostImage").value = p ? (p.image || "img/blog-1.jpg") : "img/blog-1.jpg";
+            imageInput.value = imgVal;
+            fileInput.value = "";
+            previewImg.src = imgVal;
             document.getElementById("editPostExcerpt").value = p ? p.excerpt : "";
             document.getElementById("editPostContent").value = p ? (p.content || "") : "";
             document.getElementById("btnDeletePost").classList.toggle("d-none", !p);
@@ -447,7 +501,7 @@
                 category: document.getElementById("editPostCategory").value,
                 dateLabel: document.getElementById("editPostDate").value.trim() || "01 Jan",
                 author: "Admin",
-                image: document.getElementById("editPostImage").value.trim() || "img/blog-1.jpg",
+                image: imageInput.value.trim() || "img/blog-1.jpg",
                 excerpt: document.getElementById("editPostExcerpt").value.trim(),
                 content: document.getElementById("editPostContent").value.trim(),
                 createdAt: Date.now()
@@ -522,25 +576,35 @@
             if (!window.firebase || !cfg || !cfg.projectId) return;
             try {
                 var app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                var auth = firebase.auth(app);
                 db = firebase.firestore(app);
-                db.collection(POSTS_COL).onSnapshot(function (snap) {
-                    if (snap.empty) return;
-                    var list = [];
-                    snap.forEach(function (d) { list.push(Object.assign({ id: d.id }, d.data())); });
-                    list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-                    posts = list;
-                    saveLocal();
-                    renderPosts();
-                    openPostFromQuery();
-                }, function () {});
-                db.collection(COMMENTS_COL).onSnapshot(function (snap) {
-                    var list = [];
-                    snap.forEach(function (d) { list.push(Object.assign({ id: d.id }, d.data())); });
-                    comments = list;
-                    saveLocal();
-                    renderPosts();
-                    if (activePostId) renderComments(activePostId);
-                }, function () {});
+
+                var startListeners = function () {
+                    db.collection(POSTS_COL).onSnapshot(function (snap) {
+                        if (snap.empty) return;
+                        var list = [];
+                        snap.forEach(function (d) { list.push(Object.assign({ id: d.id }, d.data())); });
+                        list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+                        posts = list;
+                        saveLocal();
+                        renderPosts();
+                        openPostFromQuery();
+                    }, function () {});
+                    db.collection(COMMENTS_COL).onSnapshot(function (snap) {
+                        var list = [];
+                        snap.forEach(function (d) { list.push(Object.assign({ id: d.id }, d.data())); });
+                        comments = list;
+                        saveLocal();
+                        renderPosts();
+                        if (activePostId) renderComments(activePostId);
+                    }, function () {});
+                };
+
+                if (auth.currentUser) {
+                    startListeners();
+                } else {
+                    auth.signInAnonymously().then(startListeners).catch(startListeners);
+                }
             } catch (_) {}
         }
 
