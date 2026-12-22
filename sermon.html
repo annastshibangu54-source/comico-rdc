@@ -912,6 +912,7 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
         const db = getFirestore(app);
         const sermonsCol = collection(db, 'sermons');
         let hasRemoteSnapshot = false;
+        let seededOnce = false;
 
         window.firebaseSync = {
             async saveSermon(sermon) {
@@ -950,18 +951,27 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             await signInAnonymously(auth);
         } catch (err) {
             console.warn('Firebase Auth anonyme non actif :', err);
+            showToast('Activez Connexion anonyme dans Firebase Auth.', 'error');
         }
 
-        onSnapshot(sermonsCol, (snapshot) => {
+        onSnapshot(sermonsCol, async (snapshot) => {
             const remoteSermons = [];
             snapshot.forEach((docSnap) => {
                 remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
             });
             remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-            if (!hasRemoteSnapshot && remoteSermons.length === 0) {
+            if (!hasRemoteSnapshot && remoteSermons.length === 0 && !seededOnce && auth.currentUser) {
+                seededOnce = true;
                 hasRemoteSnapshot = true;
-                return;
+                try {
+                    for (const s of DEFAULT_SERMONS) {
+                        await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() });
+                    }
+                    return;
+                } catch (err) {
+                    console.warn('Seed Firestore impossible :', err);
+                }
             }
 
             hasRemoteSnapshot = true;
@@ -969,7 +979,8 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             saveSermons();
             renderAll();
         }, (err) => {
-            console.warn('Firebase onSnapshot en attente de permissions :', err);
+            console.warn('Firebase onSnapshot :', err);
+            showToast('Lecture Firestore bloquée (vérifiez Auth/Règles).', 'error');
         });
     </script>
 </body>
