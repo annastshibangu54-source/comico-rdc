@@ -203,7 +203,8 @@
                 title: "L'unité de la communauté en RDC",
                 category: "Unité",
                 dateLabel: "01 Jan",
-                author: "Admin",
+                author: "Admin Central",
+                publishedByAdminCentral: true,
                 image: "img/blog-1.jpg",
                 excerpt: "Comment renforcer les liens fraternels entre mosquées à travers les provinces.",
                 content: "La cohésion des mosquées et des conseils locaux est essentielle pour porter la voix de la COMICO-RDC sur l'ensemble du territoire national.",
@@ -214,7 +215,8 @@
                 title: "Activités de jeunesse islamique",
                 category: "Jeunesse",
                 dateLabel: "01 Jan",
-                author: "Admin",
+                author: "Admin Central",
+                publishedByAdminCentral: true,
                 image: "img/blog-2.jpg",
                 excerpt: "Rôle des jeunes dans l'encadrement et l'animation des activités cultuelles.",
                 content: "L'implication de la jeunesse dans les cercles d'études, le bénévolat et le scoutisme musulman garantit la continuité des œuvres communautaires.",
@@ -225,7 +227,8 @@
                 title: "Gestion transparente des mosquées",
                 category: "Gestion",
                 dateLabel: "01 Jan",
-                author: "Admin",
+                author: "Admin Central",
+                publishedByAdminCentral: true,
                 image: "img/blog-3.jpg",
                 excerpt: "Importance de la digitalisation et du suivi rigoureux des comités.",
                 content: "La tenue d'archives numériques, la traçabilité des cotisations et la reddition périodique renforcent la confiance des fidèles.",
@@ -316,7 +319,10 @@
         }
 
         function isAdminCentralPost(p) {
-            return p && p.publishedByAdminCentral === true;
+            if (!p) return false;
+            if (p.publishedByAdminCentral === true) return true;
+            var author = String(p.author || "").trim().toLowerCase();
+            return author === "admin central" || author === "admin";
         }
 
         function deletePostById(id) {
@@ -533,7 +539,7 @@
                 category: document.getElementById("editPostCategory").value,
                 dateLabel: document.getElementById("editPostDate").value.trim() || "01 Jan",
                 author: existing && existing.author ? existing.author : "Admin Central",
-                publishedByAdminCentral: existing ? existing.publishedByAdminCentral === true : adminUnlocked,
+                publishedByAdminCentral: existing ? isAdminCentralPost(existing) : adminUnlocked,
                 image: imageInput.value.trim() || "img/blog-1.jpg",
                 excerpt: document.getElementById("editPostExcerpt").value.trim(),
                 content: document.getElementById("editPostContent").value.trim(),
