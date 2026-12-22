@@ -440,6 +440,15 @@
         const ADMIN_SECRET_KEY = 'Q09NSUNPMjAyNg==';
         const FALLBACK_IMAGE = 'https://placehold.co/600x400/cbd5e1/475569?text=COMICORDC';
 
+        const firebaseConfig = {
+          apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+          authDomain: "comico-rdc-cce29.firebaseapp.com",
+          projectId: "comico-rdc-cce29",
+          storageBucket: "comico-rdc-cce29.firebasestorage.app",
+          messagingSenderId: "59405008311",
+          appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+        };
+
         // Les 3 sermons par défaut fidèles à la capture d'écran
         const DEFAULT_SERMONS = [
             {
@@ -513,6 +522,7 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
         let sermons = [];
         let isAdminAuthenticated = false;
         let activeSermon = null;
+        let firebaseSync = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             loadSermons();
@@ -797,7 +807,7 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             const fileInput = document.getElementById('newImageFile');
 
             const createAndSave = (imgSrc) => {
-                sermons.unshift({
+                const newSermon = {
                     id: 'sermon-' + Date.now(),
                     title,
                     date,
@@ -807,10 +817,15 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
                     image: imgSrc || FALLBACK_IMAGE,
                     videoUrl,
                     audioUrl,
-                    pdfUrl
-                });
+                    pdfUrl,
+                    createdAt: Date.now()
+                };
+                sermons.unshift(newSermon);
                 saveSermons();
                 renderAll();
+                if (firebaseSync && firebaseSync.saveSermon) {
+                    firebaseSync.saveSermon(newSermon);
+                }
                 document.getElementById('addSermonForm').reset();
                 document.getElementById('newDate').value = '13 Nov 2026';
                 document.getElementById('newAuthor').value = 'Admin';
@@ -831,6 +846,9 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             sermons = sermons.filter(s => s.id !== id);
             saveSermons();
             renderAll();
+            if (firebaseSync && firebaseSync.deleteSermon) {
+                firebaseSync.deleteSermon(id);
+            }
             if (target) showToast(`"${target.title}" supprimé.`);
         }
 
@@ -838,6 +856,9 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             sermons = [...DEFAULT_SERMONS];
             saveSermons();
             renderAll();
+            if (firebaseSync && firebaseSync.resetDefaults) {
+                firebaseSync.resetDefaults(DEFAULT_SERMONS);
+            }
             showToast("Les 3 sermons par défaut ont été restaurés.");
         }
 
@@ -878,6 +899,65 @@ En consolidant ces cinq piliers, le croyant bâtit une foi solide et durable.`
             div.textContent = text;
             return div.innerHTML;
         }
+    </script>
+
+    <!-- ================= SYNCHRONISATION FIREBASE TEMPS RÉEL ================= -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+        import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const sermonsCol = collection(db, 'sermons');
+
+        window.firebaseSync = {
+            async saveSermon(sermon) {
+                try {
+                    await setDoc(doc(db, 'sermons', sermon.id), sermon);
+                } catch (err) {
+                    console.error('Firebase saveSermon:', err);
+                }
+            },
+            async deleteSermon(id) {
+                try {
+                    await deleteDoc(doc(db, 'sermons', id));
+                } catch (err) {
+                    console.error('Firebase deleteSermon:', err);
+                }
+            },
+            async resetDefaults(defaults) {
+                try {
+                    for (const s of defaults) {
+                        await setDoc(doc(db, 'sermons', s.id), { ...s, createdAt: Date.now() });
+                    }
+                } catch (err) {
+                    console.error('Firebase resetDefaults:', err);
+                }
+            }
+        };
+
+        try {
+            await signInAnonymously(auth);
+        } catch (err) {
+            console.warn('Firebase Auth anonyme non actif :', err);
+        }
+
+        onSnapshot(sermonsCol, (snapshot) => {
+            const remoteSermons = [];
+            snapshot.forEach((docSnap) => {
+                remoteSermons.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            if (remoteSermons.length > 0) {
+                remoteSermons.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                sermons = remoteSermons;
+                saveSermons();
+                renderAll();
+            }
+        }, (err) => {
+            console.warn('Firebase onSnapshot en attente de permissions :', err);
+        });
     </script>
 </body>
 </html>
