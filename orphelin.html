@@ -604,6 +604,10 @@
               </select>
             </div>
             <div class="field">
+              <label for="progProvince">Province (26 provinces RDC)</label>
+              <select id="progProvince" class="select"></select>
+            </div>
+            <div class="field">
               <label for="progPillar">Axe</label>
               <select id="progPillar" class="select">
                 <option value="Scolarité">Scolarité</option>
@@ -743,6 +747,11 @@
             <option value="Provinces (antennes locales)">Provinces (antennes locales)</option>
             <option value="Répartition équilibrée Kinshasa & Provinces">Répartition équilibrée Kinshasa &amp; Provinces</option>
           </select>
+        </div>
+
+        <div class="field">
+          <label for="simProvince">Province d'affectation (26 provinces RDC)</label>
+          <select id="simProvince" class="select"></select>
         </div>
 
         <div class="impact-preview" id="impactPreview"></div>
@@ -955,6 +964,8 @@
       state.amount = amount;
       const freqLabel = state.frequency === "mensuel" ? "par mois" : "en don ponctuel";
       const zoneLabel = simZoneEl.value;
+      const provSelect = document.getElementById("simProvince");
+      const provLabel = provSelect && provSelect.value ? ` • ${provSelect.value}` : "";
 
       let repere = "Soutien ciblé aux fournitures scolaires, à l’hygiène ou à l’alimentation d’appoint.";
       if (amount >= 120) {
@@ -966,7 +977,7 @@
       }
 
       impactPreviewEl.innerHTML = `
-        <strong>Aperçu :</strong> <strong>${amount} $</strong> ${freqLabel} — <em>${escapeHtml(zoneLabel)}</em>.<br />
+        <strong>Aperçu :</strong> <strong>${amount} $</strong> ${freqLabel} — <em>${escapeHtml(zoneLabel + provLabel)}</em>.<br />
         <span>${escapeHtml(repere)}</span>
       `;
     }
@@ -1002,6 +1013,8 @@
       searchInputEl.value = "";
       zoneFilterEl.value = "all";
       pillarFilterEl.value = "all";
+      const provFilter = document.getElementById("provinceFilter");
+      if (provFilter) provFilter.value = "all";
       renderPrograms();
     });
 
@@ -1034,7 +1047,9 @@
     applySimBtnEl.addEventListener("click", () => {
       pledgeTypeEl.value = state.frequency === "mensuel" ? "Parrainage mensuel" : "Don financier ponctuel";
       const suffix = state.frequency === "mensuel" ? "/mois" : " (ponctuel)";
-      pledgeTargetEl.value = `${state.amount} $${suffix} — ${simZoneEl.value}`;
+      const provSelect = document.getElementById("simProvince");
+      const provLabel = provSelect && provSelect.value ? ` • ${provSelect.value}` : "";
+      pledgeTargetEl.value = `${state.amount} $${suffix} — ${simZoneEl.value}${provLabel}`;
     });
 
     pledgeFormEl.addEventListener("submit", e => {
@@ -1058,7 +1073,9 @@
       pledgeFeedbackEl.textContent = `Merci ${name} : votre proposition (${type} • ${target}) a bien été enregistrée et transmise à l'Admin Central.`;
       pledgeFeedbackEl.style.display = "block";
       pledgeFormEl.reset();
-      pledgeTargetEl.value = `${state.amount} $${state.frequency === "mensuel" ? "/mois" : " (ponctuel)"} — ${simZoneEl.value}`;
+      const provSelect = document.getElementById("simProvince");
+      const provLabel = provSelect && provSelect.value ? ` • ${provSelect.value}` : "";
+      pledgeTargetEl.value = `${state.amount} $${state.frequency === "mensuel" ? "/mois" : " (ponctuel)"} — ${simZoneEl.value}${provLabel}`;
     });
 
     renderPrograms();
@@ -1067,6 +1084,81 @@
 
   <script>
     (function () {
+      const PROVINCES_RDC = [
+        "Kinshasa",
+        "Kongo Central",
+        "Kwango",
+        "Kwilu",
+        "Mai-Ndombe",
+        "Kasaï",
+        "Kasaï-Central",
+        "Kasaï-Oriental",
+        "Lomami",
+        "Sankuru",
+        "Maniema",
+        "Sud-Kivu",
+        "Nord-Kivu",
+        "Ituri",
+        "Haut-Uele",
+        "Bas-Uele",
+        "Tshopo",
+        "Mongala",
+        "Nord-Ubangi",
+        "Sud-Ubangi",
+        "Équateur",
+        "Tshuapa",
+        "Tanganyika",
+        "Haut-Lomami",
+        "Lualaba",
+        "Haut-Katanga"
+      ];
+
+      // Peupler les sélecteurs des 26 provinces RDC
+      const progProvEl = document.getElementById("progProvince");
+      const simProvEl = document.getElementById("simProvince");
+
+      if (progProvEl) {
+        progProvEl.innerHTML = PROVINCES_RDC.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      }
+      if (simProvEl) {
+        simProvEl.innerHTML =
+          `<option value="Toutes les 26 provinces">Toutes les 26 provinces</option>` +
+          PROVINCES_RDC.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+        simProvEl.addEventListener("change", updateImpactPreview);
+        updateImpactPreview();
+      }
+
+      // Ajouter le filtre par province à côté des filtres existants sans toucher à la grille d'origine
+      const filtersGrid = document.querySelector(".filters-grid");
+      if (filtersGrid) {
+        const provFilterEl = document.createElement("select");
+        provFilterEl.id = "provinceFilter";
+        provFilterEl.className = "select";
+        provFilterEl.setAttribute("aria-label", "Filtrer par province (26 provinces RDC)");
+        provFilterEl.innerHTML =
+          `<option value="all">Toutes les 26 provinces</option>` +
+          PROVINCES_RDC.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+        filtersGrid.insertBefore(provFilterEl, document.getElementById("resetBtn"));
+
+        provFilterEl.addEventListener("change", () => {
+          const val = provFilterEl.value;
+          const prevSearch = state.search;
+          const q = val === "all" ? "" : val.toLowerCase();
+          const cards = Array.from(document.querySelectorAll("#programsGrid .program-card"));
+          if (!q) {
+            state.search = prevSearch;
+            renderPrograms();
+            return;
+          }
+          cards.forEach(card => {
+            const txt = card.textContent.toLowerCase();
+            const isProvZone = txt.includes("provinces") || txt.includes("kinshasa");
+            const matches = txt.includes(q) || (val === "Kinshasa" && txt.includes("kinshasa")) || (val !== "Kinshasa" && isProvZone);
+            card.style.display = matches ? "" : "none";
+          });
+        });
+      }
+
       const ADMIN_SECRET_CODE = "COMICO-ADM-2026";
       const STORAGE_KEY = "comico_orphelins_dyn_v1";
 
@@ -1293,8 +1385,9 @@
         e.preventDefault();
         const title = document.getElementById("progTitle").value.trim();
         const zone = document.getElementById("progZone").value;
+        const province = document.getElementById("progProvince").value;
         const pillar = document.getElementById("progPillar").value;
-        const area = document.getElementById("progArea").value.trim();
+        const area = `${province} — ${document.getElementById("progArea").value.trim()}`;
         const priority = document.getElementById("progPriority").value.trim();
         const summary = document.getElementById("progSummary").value.trim();
         const needs = document.getElementById("progNeeds").value
@@ -1318,7 +1411,7 @@
         renderPrograms();
         e.target.reset();
         const fb = document.getElementById("adminProgramFeedback");
-        fb.textContent = `Programme « ${title} » publié avec succès.`;
+        fb.textContent = `Programme « ${title} » (${province}) publié avec succès.`;
         fb.style.display = "block";
       });
 
