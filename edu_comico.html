@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -6076,5 +6075,430 @@ function deleteSchoolFromAdmin(id) {
     CommicoAlert("Madras supprimée.");
 }
 </script>
+
+  --->Bulletins----
+
+  <script>
+(function () {
+  const STORAGE_KEY = 'comico_bulletins_students_v1';
+  const PASS_THRESHOLD = 50; // % minimum pour être PASSÉ (sinon DOUBLANT)
+
+  const app = document.getElementById('comico-bulletins-app');
+  if (!app) return;
+
+  const classSelect = app.querySelector('[data-role="class-select"]');
+  const studentSelect = app.querySelector('[data-role="student-select"]');
+  const statusMsg = app.querySelector('[data-role="status-msg"]');
+  const docButtons = Array.from(app.querySelectorAll('[data-role="doc-menu"] .doc-btn'));
+  const sheets = Array.from(app.querySelectorAll('.sheet'));
+
+  const extClassSelect = document.getElementById('bulletinClassSelect');
+  const extStudentSelect = document.getElementById('bulletinStudentSelect');
+
+  function loadStudents() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveStudents(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function parseNum(val) {
+    if (val === null || val === undefined) return NaN;
+    const cleaned = String(val).replace(',', '.').replace(/[^\d.-]/g, '');
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function getActiveSheet() {
+    return app.querySelector('.sheet.active') || sheets[0] || null;
+  }
+
+  function fillBoxes(sheet, attr, value) {
+    const container = sheet.querySelector(`[data-field-boxes="${attr}"]`);
+    if (!container) return;
+    const boxes = Array.from(container.querySelectorAll('.box'));
+    const chars = String(value || '').trim().split('');
+    boxes.forEach((box, idx) => {
+      box.textContent = chars[idx] || '';
+    });
+  }
+
+  function populateStudentInfo(student) {
+    const sheet = getActiveSheet();
+    if (!sheet || !student) return;
+
+    const map = {
+      name: student.name || student.stName || '',
+      sex: student.sex || student.stSexe || '',
+      birthPlace: student.birthPlace || student.stBirthPlace || '',
+      birthDate: student.birthDate || student.stBirthDate || '',
+      father: student.father || student.stFather || '',
+      schoolName: student.schoolName || student.school || ''
+    };
+
+    Object.entries(map).forEach(([field, val]) => {
+      sheet.querySelectorAll(`[data-field="${field}"]`).forEach((el) => {
+        el.textContent = val;
+      });
+    });
+
+    fillBoxes(sheet, 'id', student.idNum || student.stId || '');
+    fillBoxes(sheet, 'perm', student.perm || student.stPerm || '');
+
+    // Certificats Coran / Filles
+    sheet.querySelectorAll('.blank-input-quran, .blank-input-girls').forEach((el) => {
+      if (map.name) el.textContent = map.name;
+    });
+  }
+
+  function computeRanks(students, selectedClass) {
+    const pool = students.filter((s) => {
+      if (!selectedClass || selectedClass === 'all') return true;
+      const sc = s.className || s.stClass || '';
+      return sc === selectedClass;
+    });
+
+    const scored = pool
+      .map((s, idx) => ({
+        key: s.id || s.perm || `${s.name || s.stName || ''}_${idx}`,
+        pct: parseNum(s.lastPercentage)
+      }))
+      .filter((x) => !Number.isNaN(x.pct))
+      .sort((a, b) => b.pct - a.pct);
+
+    const rankMap = new Map();
+    scored.forEach((item, i) => {
+      if (i > 0 && item.pct === scored[i - 1].pct) {
+        rankMap.set(item.key, rankMap.get(scored[i - 1].key));
+      } else {
+        rankMap.set(item.key, i + 1);
+      }
+    });
+    return { rankMap, totalPool: pool.length };
+  }
+
+  function calculateBulletin() {
+    const sheet = getActiveSheet();
+    if (!sheet) return;
+
+    const table = sheet.querySelector('table.grades');
+    if (!table) return;
+
+    const totalRow = table.querySelector('tr.total-gen');
+    if (!totalRow) return;
+
+    const rows = Array.from(table.querySelectorAll('tbody tr')).filter(
+      (r) => !r.classList.contains('domain') &&
+             !r.classList.contains('subdomain') &&
+             !r.classList.contains('subtotal') &&
+             !r.classList.contains('total-gen')
+    );
+
+    let sumMax = 0;
+    let sumP1 = 0;
+    let sumP2 = 0;
+    let sumP3 = 0;
+    let sumP4 = 0;
+    let sumTot = 0;
+
+    rows.forEach((tr) => {
+      const cells = Array.from(tr.querySelectorAll('td'));
+      if (cells.length < 7) return;
+
+      const maxVal = parseNum(cells[1].textContent);
+      const p1 = parseNum(cells[2].textContent);
+      const p2 = parseNum(cells[3].textContent);
+      const p3 = parseNum(cells[4].textContent);
+      const p4 = parseNum(cells[5].textContent);
+
+      if (!Number.isNaN(maxVal)) sumMax += maxVal;
+      if (!Number.isNaN(p1)) sumP1 += p1;
+      if (!Number.isNaN(p2)) sumP2 += p2;
+      if (!Number.isNaN(p3)) sumP3 += p3;
+      if (!Number.isNaN(p4)) sumP4 += p4;
+
+      const periods = [p1, p2, p3, p4].filter((n) => !Number.isNaN(n));
+      let rowTotal = parseNum(cells[6].textContent);
+      if (periods.length > 0) {
+        rowTotal = periods.reduce((a, b) => a + b, 0);
+        cells[6].textContent = Number.isInteger(rowTotal) ? rowTotal : rowTotal.toFixed(1);
+      }
+      if (!Number.isNaN(rowTotal)) sumTot += rowTotal;
+    });
+
+    const totalCells = Array.from(totalRow.querySelectorAll('td'));
+    if (totalCells.length >= 7) {
+      totalCells[1].textContent = sumMax ? (Number.isInteger(sumMax) ? sumMax : sumMax.toFixed(1)) : '';
+      totalCells[2].textContent = sumP1 ? (Number.isInteger(sumP1) ? sumP1 : sumP1.toFixed(1)) : '';
+      totalCells[3].textContent = sumP2 ? (Number.isInteger(sumP2) ? sumP2 : sumP2.toFixed(1)) : '';
+      totalCells[4].textContent = sumP3 ? (Number.isInteger(sumP3) ? sumP3 : sumP3.toFixed(1)) : '';
+      totalCells[5].textContent = sumP4 ? (Number.isInteger(sumP4) ? sumP4 : sumP4.toFixed(1)) : '';
+      totalCells[6].textContent = sumTot ? (Number.isInteger(sumTot) ? sumTot : sumTot.toFixed(1)) : '';
+    }
+
+    // Pourcentage : si MAX est renseigné, (TOTAL / MAX) * 100 ; sinon moyenne sur 4 périodes si possible
+    let percentage = NaN;
+    if (sumMax > 0 && sumTot > 0) {
+      percentage = (sumTot / sumMax) * 100;
+    }
+
+    const pctSpan = sheet.querySelector('.footer .editable-line');
+    const placeSpan = sheet.querySelectorAll('.footer .editable-line')[1] || null;
+    const footerDiv = sheet.querySelector('.footer');
+
+    if (pctSpan && !Number.isNaN(percentage)) {
+      pctSpan.textContent = percentage.toFixed(1);
+    }
+
+    // Sauvegarder le pourcentage dans l'élève sélectionné pour calculer la place
+    const students = loadStudents();
+    const selectedIdx = parseInt(studentSelect && studentSelect.value, 10);
+    const currentClass = (classSelect && classSelect.value) || 'all';
+
+    if (!Number.isNaN(selectedIdx) && students[selectedIdx]) {
+      if (!Number.isNaN(percentage)) {
+        students[selectedIdx].lastPercentage = Number(percentage.toFixed(2));
+        students[selectedIdx].lastTotal = sumTot;
+        saveStudents(students);
+      }
+
+      const { rankMap, totalPool } = computeRanks(students, currentClass);
+      const student = students[selectedIdx];
+      const key = student.id || student.perm || `${student.name || student.stName || ''}_${selectedIdx}`;
+      const rank = rankMap.get(key);
+
+      if (placeSpan && rank) {
+        const suffix = rank === 1 ? 'er' : 'ème';
+        placeSpan.textContent = `${rank}${suffix} / ${totalPool || 1}`;
+      }
+    }
+
+    // Mention PASSÉ / DOUBLANT
+    if (footerDiv && !Number.isNaN(percentage)) {
+      const decision = percentage >= PASS_THRESHOLD ? 'PASSÉ' : 'DOUBLANT';
+      let badge = footerDiv.querySelector('[data-role="decision-badge"]');
+      if (!badge) {
+        badge = document.createElement('div');
+        badge.setAttribute('data-role', 'decision-badge');
+        badge.style.marginTop = '4px';
+        badge.style.fontWeight = 'bold';
+        footerDiv.insertBefore(badge, footerDiv.querySelector('.footer-row') || null);
+      }
+      badge.textContent = `DÉCISION : ${decision}`;
+      badge.style.color = decision === 'PASSÉ' ? '#14532d' : '#991b1b';
+
+      if (statusMsg) {
+        statusMsg.textContent = `Total: ${sumTot} | ${percentage.toFixed(1)}% | ${decision}`;
+      }
+    }
+  }
+
+  function refreshStudentDropdown() {
+    if (!studentSelect) return;
+    const students = loadStudents();
+    const selectedClass = classSelect ? classSelect.value : 'all';
+    const prevVal = studentSelect.value;
+
+    studentSelect.innerHTML = '<option value="">-- Choisir un élève pour remplir --</option>';
+
+    students.forEach((st, idx) => {
+      const sc = st.className || st.stClass || '';
+      if (selectedClass !== 'all' && sc && sc !== selectedClass) return;
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `${st.name || st.stName || 'Élève'}${sc ? ` (${sc})` : ''}`;
+      studentSelect.appendChild(opt);
+    });
+
+    if (prevVal && studentSelect.querySelector(`option[value="${prevVal}"]`)) {
+      studentSelect.value = prevVal;
+    }
+
+    if (extStudentSelect) {
+      extStudentSelect.innerHTML = studentSelect.innerHTML;
+    }
+  }
+
+  function activateDoc(target) {
+    docButtons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.target === target);
+    });
+    sheets.forEach((sh) => {
+      sh.classList.toggle('active', sh.dataset.sheet === target);
+    });
+    applySelectedStudentAndCompute();
+  }
+
+  function applySelectedStudentAndCompute() {
+    const students = loadStudents();
+    const idx = studentSelect ? parseInt(studentSelect.value, 10) : NaN;
+    if (!Number.isNaN(idx) && students[idx]) {
+      populateStudentInfo(students[idx]);
+    }
+    calculateBulletin();
+  }
+
+  // Événements menu documents
+  docButtons.forEach((btn) => {
+    btn.addEventListener('click', () => activateDoc(btn.dataset.target));
+  });
+
+  // Changement de classe
+  if (classSelect) {
+    classSelect.addEventListener('change', () => {
+      if (extClassSelect && extClassSelect.value !== classSelect.value) {
+        extClassSelect.value = classSelect.value;
+      }
+      refreshStudentDropdown();
+      applySelectedStudentAndCompute();
+    });
+  }
+
+  if (extClassSelect) {
+    extClassSelect.addEventListener('change', () => {
+      if (classSelect && classSelect.value !== extClassSelect.value) {
+        classSelect.value = extClassSelect.value;
+      }
+      refreshStudentDropdown();
+      applySelectedStudentAndCompute();
+    });
+  }
+
+  // Changement d'élève
+  if (studentSelect) {
+    studentSelect.addEventListener('change', () => {
+      if (extStudentSelect && extStudentSelect.value !== studentSelect.value) {
+        extStudentSelect.value = studentSelect.value;
+      }
+      applySelectedStudentAndCompute();
+    });
+  }
+
+  if (extStudentSelect) {
+    extStudentSelect.addEventListener('change', () => {
+      if (studentSelect && studentSelect.value !== extStudentSelect.value) {
+        studentSelect.value = extStudentSelect.value;
+      }
+      applySelectedStudentAndCompute();
+    });
+  }
+
+  // Recalcul en direct quand l'utilisateur modifie les notes
+  app.addEventListener('input', (e) => {
+    if (e.target && e.target.closest('table.grades')) {
+      calculateBulletin();
+    }
+  });
+
+  // Bouton Vider / Bulletin vierge
+  const blankBtn = app.querySelector('[data-action="blank"]');
+  if (blankBtn) {
+    blankBtn.addEventListener('click', () => {
+      const sheet = getActiveSheet();
+      if (!sheet) return;
+      sheet.querySelectorAll('[contenteditable="true"]').forEach((el) => {
+        if (!el.closest('td.branch')) el.textContent = '';
+      });
+      const badge = sheet.querySelector('[data-role="decision-badge"]');
+      if (badge) badge.remove();
+      if (statusMsg) statusMsg.textContent = 'Bulletin vidé.';
+    });
+  }
+
+  // Bouton Imprimer / PDF
+  const printBtn = app.querySelector('[data-action="print"]');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => window.print());
+  }
+
+  // Toggle panneau élèves
+  const panel = app.querySelector('[data-role="student-panel"]');
+  const toggleBtn = app.querySelector('[data-action="toggle-students"]');
+  const closeBtn = app.querySelector('[data-action="close-students"]');
+  if (toggleBtn && panel) {
+    toggleBtn.addEventListener('click', () => panel.classList.toggle('hidden'));
+  }
+  if (closeBtn && panel) {
+    closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+  }
+
+  // Ajout d'élève dans localStorage
+  const addForm = app.querySelector('[data-role="add-student-form"]');
+  const tbody = app.querySelector('[data-role="student-table-body"]');
+
+  function renderStudentTable() {
+    if (!tbody) return;
+    const students = loadStudents();
+    tbody.innerHTML = '';
+    students.forEach((st, idx) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="border border-slate-200 p-1.5">${st.name || ''}</td>
+        <td class="border border-slate-200 p-1.5">${st.className || ''}</td>
+        <td class="border border-slate-200 p-1.5">${st.sex || ''}</td>
+        <td class="border border-slate-200 p-1.5">${st.birthPlace || ''} ${st.birthDate || ''}</td>
+        <td class="border border-slate-200 p-1.5 text-center">
+          <button type="button" data-del="${idx}" class="px-2 py-0.5 rounded bg-red-600 text-white text-xs cursor-pointer">Suppr.</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  if (addForm) {
+    addForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const getVal = (f) => (addForm.querySelector(`[data-field="${f}"]`)?.value || '').trim();
+      const name = getVal('stName');
+      if (!name) return;
+
+      const students = loadStudents();
+      students.push({
+        id: 'st_' + Date.now(),
+        name,
+        className: getVal('stClass'),
+        sex: getVal('stSexe'),
+        birthPlace: getVal('stBirthPlace'),
+        birthDate: getVal('stBirthDate'),
+        father: getVal('stFather'),
+        idNum: getVal('stId'),
+        perm: getVal('stPerm')
+      });
+      saveStudents(students);
+      addForm.reset();
+      renderStudentTable();
+      refreshStudentDropdown();
+    });
+  }
+
+  if (tbody) {
+    tbody.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-del]');
+      if (!btn) return;
+      const idx = parseInt(btn.dataset.del, 10);
+      const students = loadStudents();
+      students.splice(idx, 1);
+      saveStudents(students);
+      renderStudentTable();
+      refreshStudentDropdown();
+    });
+  }
+
+  // Initialisation
+  renderStudentTable();
+  refreshStudentDropdown();
+  calculateBulletin();
+})();
+</script>
+         
 </body>
 </html>
