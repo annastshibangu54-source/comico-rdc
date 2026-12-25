@@ -1,0 +1,1630 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bulletins &amp; Documents - Application Interactive RDC</title>
+  <!-- Tailwind CSS pour la mise en page réactive -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Police arabe Amiri pour un rendu calligraphique fidèle -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Configuration de la page pour l'impression A4 */
+    @page {
+      size: A4 portrait;
+      margin: 6mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Inter", Arial, Helvetica, sans-serif;
+      background-color: #eef1f5;
+      color: #000;
+      margin: 0;
+      padding: 12px;
+    }
+
+    .arabic-font {
+      font-family: "Amiri", "Traditional Arabic", "Scheherazade New", serif;
+    }
+
+    /* Navigation et barre d'outils */
+    .no-print {
+      max-width: 1040px;
+      margin: 0 auto 14px;
+    }
+
+    .doc-btn.active {
+      background-color: #f2c94c !important;
+      color: #000 !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Feuilles des 6 documents */
+    .sheet {
+      display: none;
+      max-width: 1040px;
+      margin: 0 auto 24px;
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+      overflow-x: auto;
+    }
+
+    .sheet.active {
+      display: block;
+    }
+
+    /* Styles spécifiques aux Bulletins Scolaires RDC */
+    .bulletin-sheet {
+      border: 2px solid #000;
+      padding: 8px 10px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9.5px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid #000;
+      padding-bottom: 5px;
+      margin-bottom: 4px;
+    }
+
+    .header-title {
+      text-align: center;
+      flex: 1;
+      padding: 0 10px;
+    }
+
+    .header-title h1 {
+      font-size: 13px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 0;
+    }
+
+    .header-title h2 {
+      font-size: 10.5px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 2px 0 0;
+    }
+
+    .id-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-weight: bold;
+      font-size: 9px;
+      flex-wrap: wrap;
+    }
+
+    .boxes {
+      display: inline-flex;
+    }
+
+    .box {
+      width: 15px;
+      height: 15px;
+      border: 1px solid #000;
+      border-right: none;
+      text-align: center;
+      line-height: 14px;
+      font-size: 9px;
+      outline: none;
+    }
+
+    .box:last-child {
+      border-right: 1px solid #000;
+    }
+
+    .box:focus {
+      background: #fff8dc;
+    }
+
+    .info-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 4px;
+      font-size: 8.5px;
+    }
+
+    .info-grid td {
+      border: 1px solid #000;
+      padding: 3px 5px;
+      vertical-align: middle;
+      line-height: 1.5;
+    }
+
+    .editable-line {
+      display: inline-block;
+      min-width: 75px;
+      border-bottom: 1px dotted #444;
+      outline: none;
+      padding: 0 3px;
+    }
+
+    .editable-line:focus {
+      background: #fff8dc;
+    }
+
+    .bulletin-banner {
+      text-align: center;
+      font-weight: bold;
+      font-size: 9.5px;
+      border: 1.5px solid #000;
+      padding: 3px;
+      margin-bottom: 4px;
+      background: #f0f2f5;
+      text-transform: uppercase;
+    }
+
+    .layout-flex {
+      display: flex;
+      gap: 4px;
+      align-items: stretch;
+    }
+
+    .main-table-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .side-panel {
+      width: 125px;
+      flex-shrink: 0;
+      border: 1px solid #000;
+      padding: 4px;
+      font-size: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    table.grades {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8px;
+      table-layout: auto;
+    }
+
+    table.grades th,
+    table.grades td {
+      border: 1px solid #000;
+      padding: 1.5px 2px;
+      text-align: center;
+      height: 15.5px;
+      outline: none;
+    }
+
+    table.grades th {
+      background: #eaeaea;
+      font-weight: bold;
+      font-size: 7px;
+      line-height: 1.1;
+    }
+
+    table.grades td.branch {
+      text-align: left;
+      padding-left: 4px;
+      white-space: nowrap;
+    }
+
+    table.grades td[contenteditable="true"]:focus {
+      background: #fff8dc;
+      box-shadow: inset 0 0 0 1px #1a3a6c;
+    }
+
+    table.grades tr.domain td {
+      background: #d9d9d9;
+      font-weight: bold;
+      text-align: center;
+      font-size: 7.5px;
+      text-transform: uppercase;
+    }
+
+    table.grades tr.subdomain td {
+      background: #efefef;
+      font-weight: bold;
+      text-align: left;
+      padding-left: 6px;
+      font-size: 7.5px;
+    }
+
+    table.grades tr.subtotal td {
+      font-weight: bold;
+      background: #f7f7f7;
+    }
+
+    table.grades tr.total-gen td {
+      font-weight: bold;
+      background: #e5e5e5;
+    }
+
+    .black-cell {
+      background: #000 !important;
+    }
+
+    .gray-cell {
+      background: #ccc;
+    }
+
+    .side-title {
+      font-weight: bold;
+      text-align: center;
+      border-bottom: 1px solid #000;
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      font-size: 8px;
+    }
+
+    .side-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 5px;
+    }
+
+    .side-table th,
+    .side-table td {
+      border: 1px solid #000;
+      padding: 2px;
+      text-align: center;
+      font-size: 7px;
+      outline: none;
+    }
+
+    .side-table td[contenteditable="true"]:focus {
+      background: #fff8dc;
+    }
+
+    .footer {
+      margin-top: 6px;
+      font-size: 8px;
+    }
+
+    .footer-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    .footer-row > div {
+      width: 32%;
+    }
+
+    .footer-note {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.2px;
+      font-style: italic;
+      border-top: 1px solid #000;
+      padding-top: 3px;
+    }
+
+    /* Styles Document 4 : Attestation Da'wa */
+    .cert-dawa {
+      background: #ffffff;
+      border: 10px solid #2e6f5e;
+      outline: 3px solid #c9a24d;
+      outline-offset: -16px;
+      color: #1f2421;
+      line-height: 1.9;
+    }
+
+    .org-fr {
+      direction: ltr;
+      text-align: left;
+      font-family: "Georgia", serif;
+    }
+
+    .stamp-box {
+      border: 2px dashed #b33939;
+      color: #b33939;
+      transform: rotate(-12deg);
+    }
+
+    /* Styles Document 5 : Certificat Coran */
+    .cert-quran {
+      background: #ffffff;
+      border: 14px solid #2b6e5f;
+      outline: 3px solid #b89b42;
+      outline-offset: -8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cert-quran::before {
+      content: "القرآن الكريم";
+      position: absolute;
+      inset: 52% auto auto 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(56px, 11vw, 124px);
+      color: rgba(43, 110, 95, 0.07);
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+    }
+
+    .emblem-quran {
+      border: 3px solid #b89b42;
+      color: #1f4f44;
+      background: #f8faf9;
+    }
+
+    .banner-title-quran {
+      background: #1f6b5b;
+      color: #ffffff;
+      border-radius: 26px 26px 6px 6px;
+    }
+
+    .banner-subtitle-quran {
+      background: #a5892d;
+      color: #ffffff;
+      border-radius: 0 0 14px 14px;
+    }
+
+    .logo-hex-quran {
+      background: #1f6b5b;
+      color: #ffffff;
+      clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+    }
+
+    .blank-input-quran {
+      display: inline-block;
+      min-width: 140px;
+      max-width: 240px;
+      border: none;
+      border-bottom: 2px dashed #4a5550;
+      background: transparent;
+      color: #143d34;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 700;
+      text-align: center;
+      padding: 0 6px;
+      margin: 0 4px;
+      outline: none;
+    }
+
+    .blank-input-quran:focus {
+      border-bottom-style: solid;
+      border-bottom-color: #1f6b5b;
+      background-color: rgba(31, 107, 91, 0.06);
+      border-radius: 6px 6px 0 0;
+    }
+
+    .field-line-quran {
+      border-bottom: 2px solid #2b6e5f;
+      padding: 0 8px 2px;
+      min-width: 120px;
+      display: inline-block;
+      text-align: center;
+    }
+
+    /* Styles Document 6 : Attestation Coran Filles */
+    .cert-girls {
+      background: #ffffff;
+      border: 14px solid #6d162c;
+      outline: 3px solid #8f9837;
+      outline-offset: -18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cert-girls::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(109, 22, 44, 0.20) 0, rgba(143, 152, 55, 0.14) 24%, transparent 42%),
+        radial-gradient(circle at 100% 0%, rgba(109, 22, 44, 0.12) 0, transparent 34%),
+        radial-gradient(circle at 0% 100%, rgba(143, 152, 55, 0.16) 0, transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(109, 22, 44, 0.22) 0, rgba(143, 152, 55, 0.14) 24%, transparent 42%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .corner-arc {
+      position: absolute;
+      width: 185px;
+      height: 185px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .corner-arc--tl { top: -8px; right: -8px; transform: scaleX(-1); }
+    .corner-arc--tr { top: -8px; left: -8px; }
+    .corner-arc--bl { bottom: -8px; right: -8px; transform: scale(-1, -1); }
+    .corner-arc--br { bottom: -8px; left: -8px; transform: scaleY(-1); }
+
+    .subtitle-banner-girls {
+      background: #8f9837;
+      color: #ffffff;
+    }
+
+    .emblem-girls {
+      border: 3px solid #8f9837;
+      box-shadow: inset 0 0 0 3px #6d162c;
+      color: #6d162c;
+      background: #faf9f6;
+    }
+
+    .logo-hex-girls {
+      background: #ffffff;
+      color: #232021;
+      clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+      border: 3px solid #8f9837;
+    }
+
+    .blank-input-girls {
+      display: inline-block;
+      min-width: 120px;
+      max-width: 220px;
+      border: none;
+      border-bottom: 2px solid #4d484a;
+      background: transparent;
+      color: #6d162c;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 700;
+      text-align: center;
+      padding: 0 6px;
+      margin: 0 3px;
+      outline: none;
+    }
+
+    .blank-input-girls:focus {
+      border-bottom-color: #8f9837;
+      background-color: rgba(143, 152, 55, 0.12);
+      border-radius: 6px 6px 0 0;
+    }
+
+    .meta-input-girls {
+      display: inline-block;
+      min-width: 115px;
+      max-width: 145px;
+      border: none;
+      border-bottom: 2px solid #4d484a;
+      background: transparent;
+      color: #232021;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 700;
+      text-align: center;
+      padding: 0 6px 2px;
+      outline: none;
+    }
+
+    /* Mode impression */
+    @media print {
+      body {
+        background: #fff !important;
+        padding: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .sheet {
+        box-shadow: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+
+      .bulletin-sheet {
+        border: 1.5px solid #000 !important;
+        padding: 4px 6px !important;
+      }
+
+      .editable-line {
+        border-bottom: none !important;
+      }
+
+      .blank-input-quran,
+      .blank-input-girls,
+      .meta-input-girls {
+        border-bottom-color: #4a5550 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRE DE NAVIGATION PRINCIPALE : BULLETINS & DOCUMENTS -->
+  <div class="no-print bg-[#1a3a6c] text-white p-3 sm:p-4 rounded-xl shadow-md space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/20 pb-2.5">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold leading-tight">Bulletins &amp; Documents</h1>
+        <p class="text-xs text-blue-100">Modèles officiels RDC &amp; Certificats — Cliquez sur une case pour modifier</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btnToggleStudents" class="px-3 py-1.5 rounded-lg bg-blue-800 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold border border-white/20 cursor-pointer transition">
+          Gérer les élèves
+        </button>
+        <button type="button" id="btnBlank" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-white text-slate-900 text-xs sm:text-sm font-semibold cursor-pointer transition">
+          Vider / Bulletin vierge
+        </button>
+        <button type="button" id="btnPrint" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold cursor-pointer transition">
+          Imprimer / PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Menu des 6 documents -->
+    <div class="flex flex-wrap gap-2" id="docMenu">
+      <button type="button" class="doc-btn active px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="primaire">1. Primaire</button>
+      <button type="button" class="doc-btn px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="eb">2. 7ème et 8ème</button>
+      <button type="button" class="doc-btn px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="humanites">3. Humanitaires</button>
+      <button type="button" class="doc-btn px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="attestation-dawa">4. Attestations</button>
+      <button type="button" class="doc-btn px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="certificat-coran">5. Certificat</button>
+      <button type="button" class="doc-btn px-3 py-1.5 rounded-lg bg-white text-[#1a3a6c] text-xs sm:text-sm font-bold cursor-pointer transition hover:bg-blue-50" data-target="attestation-coran-filles">6. Attestation pour le Coran</button>
+    </div>
+
+    <!-- Sélecteur automatique d'élève selon la classe -->
+    <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-white/15 text-xs sm:text-sm">
+      <div class="flex items-center gap-2">
+        <label for="classSelect" class="font-semibold text-blue-100">Classe :</label>
+        <select id="classSelect" class="rounded-lg px-2.5 py-1 text-slate-900 bg-white font-medium outline-none">
+          <option value="all">Toutes les classes</option>
+          <option value="Primaire">Primaire</option>
+          <option value="7ème / 8ème">7ème et 8ème</option>
+          <option value="Humanitaires">Humanitaires</option>
+          <option value="Coran">Coran / Da'wa</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+        <label for="studentSelect" class="font-semibold text-blue-100">Élève :</label>
+        <select id="studentSelect" class="rounded-lg px-2.5 py-1 text-slate-900 bg-white font-medium outline-none flex-1 max-w-xs">
+          <option value="">-- Choisir un élève pour remplir --</option>
+        </select>
+      </div>
+      <span id="statusMsg" class="text-xs text-amber-300 font-medium"></span>
+    </div>
+  </div>
+
+  <!-- PANNEAU DE GESTION DES ÉLÈVES (localStorage) -->
+  <div id="studentPanel" class="no-print hidden bg-white border border-slate-300 rounded-xl shadow-md p-4">
+    <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+      <h2 class="text-sm sm:text-base font-bold text-[#1a3a6c]">Liste des élèves (sauvegardée dans ce navigateur)</h2>
+      <button type="button" id="btnCloseStudents" class="text-xs px-2.5 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer">Fermer</button>
+    </div>
+
+    <form id="addStudentForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 text-xs">
+      <input type="text" id="stName" placeholder="Nom complet de l'élève *" required class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <select id="stClass" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]">
+        <option value="Primaire">Primaire</option>
+        <option value="7ème / 8ème">7ème / 8ème</option>
+        <option value="Humanitaires">Humanitaires</option>
+        <option value="Coran">Coran / Da'wa</option>
+      </select>
+      <input type="text" id="stSexe" placeholder="Sexe (M / F)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <input type="text" id="stBirthPlace" placeholder="Lieu de naissance" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <input type="text" id="stBirthDate" placeholder="Date de naissance (JJ/MM/AAAA)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <input type="text" id="stFather" placeholder="Nom du père (pour Coran)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <input type="text" id="stId" placeholder="N° ID" class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <input type="text" id="stPerm" placeholder="N° Perm." class="border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#1a3a6c]" />
+      <button type="submit" class="sm:col-span-2 lg:col-span-4 bg-[#1a3a6c] hover:bg-blue-900 text-white font-bold py-1.5 rounded-lg cursor-pointer transition">
+        + Ajouter l'élève à la liste
+      </button>
+    </form>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs border-collapse border border-slate-200">
+        <thead>
+          <tr class="bg-slate-100 text-left">
+            <th class="border border-slate-200 p-1.5">Nom</th>
+            <th class="border border-slate-200 p-1.5">Classe</th>
+            <th class="border border-slate-200 p-1.5">Sexe</th>
+            <th class="border border-slate-200 p-1.5">Naissance</th>
+            <th class="border border-slate-200 p-1.5 text-center">Action</th>
+          </tr>
+        </thead>
+        <tbody id="studentTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. BULLETIN PRIMAIRE (DEGRÉ ÉLÉMENTAIRE IGE/P.S/004)      -->
+  <!-- ========================================================= -->
+  <div id="primaire" class="sheet bulletin-sheet active">
+    <div class="header">
+      <svg width="68" height="46" viewBox="0 0 68 46" style="border:1px solid #000; flex-shrink:0;">
+        <rect width="68" height="46" fill="#007FFF"/>
+        <polygon points="0,37 56,0 68,0 68,9 12,46 0,46" fill="#F7D618"/>
+        <polygon points="0,40 60,0 68,0 68,6 8,46 0,46" fill="#CE1021"/>
+        <polygon points="12,5 14.5,12 22,12 16,16.5 18.2,23.5 12,19 5.8,23.5 8,16.5 2,12 9.5,12" fill="#F7D618"/>
+      </svg>
+      <div class="header-title">
+        <h1>République Démocratique du Congo</h1>
+        <h2>Ministère de l'Éducation Nationale et Nouvelle Citoyenneté</h2>
+      </div>
+      <svg width="50" height="50" viewBox="0 0 60 60" style="flex-shrink:0;">
+        <circle cx="30" cy="30" r="27" fill="#f8fafc" stroke="#1a3a6c" stroke-width="2"/>
+        <path d="M18,42 C18,22 24,14 30,14 C36,14 42,22 42,42 Z" fill="#F7D618" stroke="#000" stroke-width="1"/>
+        <path d="M22,38 L38,24 M22,24 L38,38" stroke="#CE1021" stroke-width="2.5"/>
+        <circle cx="30" cy="24" r="5" fill="#007FFF"/>
+        <text x="30" y="51" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#1a3a6c">RDC</text>
+      </svg>
+    </div>
+
+    <div class="id-row">
+      <span>N° ID.</span>
+      <span class="boxes" data-field-boxes="id">
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+      </span>
+    </div>
+
+    <table class="info-grid">
+      <tr>
+        <td style="width:52%;">
+          <strong>PROVINCE ÉDUCATIONNELLE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>VILLE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>COMMUNE / TER. (1) :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>ÉCOLE :</strong> <span class="editable-line" contenteditable="true" style="min-width:140px;"></span><br>
+          <strong>CODE :</strong>
+          <span class="boxes">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+        <td style="width:48%;">
+          <strong>ÉLÈVE :</strong> <span class="editable-line" data-field="name" contenteditable="true" style="min-width:120px;"></span> <strong>SEXE :</strong> <span class="editable-line" data-field="sexe" contenteditable="true" style="min-width:25px;"></span><br>
+          <strong>NÉ(E) À :</strong> <span class="editable-line" data-field="birthPlace" contenteditable="true"></span> <strong>LE :</strong> <span class="editable-line" data-field="birthDate" contenteditable="true" style="min-width:55px;"></span><br>
+          <strong>CLASSE :</strong> <span class="editable-line" data-field="classe" contenteditable="true">1ère / 2ème Année</span><br>
+          <strong>N° PERM. :</strong>
+          <span class="boxes" data-field-boxes="perm">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+      </tr>
+    </table>
+
+    <div class="bulletin-banner">
+      BULLETIN DE L'ÉLÈVE DEGRÉ ÉLÉMENTAIRE (1ère, 2ème ANNÉE) (1) &nbsp;&nbsp;&nbsp; ANNÉE SCOLAIRE <span contenteditable="true" style="outline:none;">2024 - 2025</span>
+    </div>
+
+    <table class="grades" data-bulletin="primaire">
+      <thead>
+        <tr>
+          <th rowspan="2" style="width:22%;">BRANCHES</th>
+          <th colspan="6">PREMIER TRIMESTRE</th>
+          <th colspan="5">DEUXIÈME TRIMESTRE</th>
+          <th colspan="5">TROISIÈME TRIMESTRE</th>
+          <th colspan="2">TOTAL</th>
+        </tr>
+        <tr>
+          <th>MAX<br>PER</th><th>1re P.</th><th>2e P.</th><th>MAX<br>EX.</th><th>MAX<br>TRIM</th><th>PTS<br>OBT.</th>
+          <th>3e P.</th><th>4e P.</th><th>MAX<br>EX.</th><th>MAX<br>TRIM</th><th>PTS<br>OBT.</th>
+          <th>5e P.</th><th>6e P.</th><th>MAX<br>EX.</th><th>MAX<br>TRIM</th><th>PTS<br>OBT.</th>
+          <th>MAX</th><th>PTS<br>OBT.</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="domain"><td colspan="19">DOMAINE DES LANGUES</td></tr>
+        <tr class="subdomain"><td colspan="19">LANGUES CONGOLAISES</td></tr>
+        <tr><td class="branch">Expression Orale</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Expression Écrite</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td><td>480</td><td contenteditable="true"></td></tr>
+
+        <tr class="subdomain"><td colspan="19">FRANÇAIS</td></tr>
+        <tr><td class="branch">Vocabulaire</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Expression Orale</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td>360</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Lect.-Écriture en Langues Cong.</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td>360</td><td contenteditable="true"></td></tr>
+
+        <tr class="domain"><td colspan="19">DOMAINE DES MATHÉMATIQUES, SCIENCES ET TECHNOLOGIE</td></tr>
+        <tr class="subdomain"><td colspan="19">MATHÉMATIQUES</td></tr>
+        <tr><td class="branch">Mesures des grandeurs</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Formes géométriques</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Numération</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Opérations</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Problèmes</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+
+        <tr class="subdomain"><td colspan="19">SCIENCES</td></tr>
+        <tr><td class="branch">Sciences d'éveil</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+
+        <tr class="subdomain"><td colspan="19">TECHNOLOGIE</td></tr>
+        <tr><td class="branch">Technologie</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>110</td><td contenteditable="true"></td><td contenteditable="true"></td><td>220</td><td>440</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>220</td><td>440</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>220</td><td>440</td><td contenteditable="true"></td><td>1320</td><td contenteditable="true"></td></tr>
+
+        <tr class="domain"><td colspan="19">DOMAINE DE L'UNIVERS SOCIAL ET ENVIRONNEMENT</td></tr>
+        <tr><td class="branch">Éd. Civ. &amp; Morale</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Éd. Santé &amp; Env.</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+
+        <tr class="domain"><td colspan="19">DOMAINE DES ARTS</td></tr>
+        <tr><td class="branch">Arts plastiques</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Arts dramatiques</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td><td>240</td><td contenteditable="true"></td></tr>
+
+        <tr class="domain"><td colspan="19">DOMAINE DU DÉVELOPPEMENT PERSONNEL</td></tr>
+        <tr><td class="branch">Éd. phys. &amp; sportive</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Init. Trav. Prod.</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr><td class="branch">Religion (1)</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td>40</td><td contenteditable="true"></td><td>120</td><td contenteditable="true"></td></tr>
+        <tr class="subtotal"><td class="branch">Sous-total</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td>120</td><td contenteditable="true"></td><td>360</td><td contenteditable="true"></td></tr>
+
+        <tr class="total-gen"><td class="branch">Maxima généraux</td><td>280</td><td contenteditable="true"></td><td contenteditable="true"></td><td>560</td><td>1120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>560</td><td>1120</td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td>560</td><td>1120</td><td contenteditable="true"></td><td>3360</td><td contenteditable="true"></td></tr>
+        <tr class="percent-row"><td class="branch"><strong>POURCENTAGE</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td></tr>
+        <tr><td class="branch"><strong>PLACE / NBRE D'ÉLÈVES</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td></tr>
+        <tr><td class="branch"><strong>APPLICATION</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+        <tr><td class="branch"><strong>CONDUITE</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+        <tr><td class="branch"><strong>SIGNAT. DE L'INST.</strong></td><td colspan="18" contenteditable="true"></td></tr>
+        <tr><td class="branch"><strong>SIGNAT. DU RESP.</strong></td><td colspan="18" contenteditable="true"></td></tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <div style="display:flex; justify-content:space-between; margin-top:4px;">
+        <div>
+          - L'élève passe dans la classe supérieure (1)<br>
+          - L'élève double la classe (1)
+        </div>
+        <div>Fait à <span class="editable-line" contenteditable="true"></span>, le <span class="editable-line" contenteditable="true" style="min-width:55px;"></span></div>
+      </div>
+      <div class="footer-row">
+        <div><strong>Signature de l'élève</strong></div>
+        <div><strong>Sceau de l'École</strong></div>
+        <div><strong>Chef d'Établissement</strong><br><br>Noms &amp; Signature</div>
+      </div>
+      <div class="footer-note">
+        <span>(1) Biffer la mention inutile. NOTE IMPORTANTE : Le bulletin est sans valeur s'il est raturé ou surchargé.</span>
+        <span><strong>IGE/P.S/004</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. BULLETIN 7ème ET 8ème (ÉDUCATION DE BASE)              -->
+  <!-- ========================================================= -->
+  <div id="eb" class="sheet bulletin-sheet">
+    <div class="header">
+      <svg width="68" height="46" viewBox="0 0 68 46" style="border:1px solid #000; flex-shrink:0;">
+        <rect width="68" height="46" fill="#007FFF"/>
+        <polygon points="0,37 56,0 68,0 68,9 12,46 0,46" fill="#F7D618"/>
+        <polygon points="0,40 60,0 68,0 68,6 8,46 0,46" fill="#CE1021"/>
+        <polygon points="12,5 14.5,12 22,12 16,16.5 18.2,23.5 12,19 5.8,23.5 8,16.5 2,12 9.5,12" fill="#F7D618"/>
+      </svg>
+      <div class="header-title">
+        <h1>République Démocratique du Congo</h1>
+        <h2>Ministère de l'Éducation Nationale et Nouvelle Citoyenneté</h2>
+      </div>
+      <svg width="50" height="50" viewBox="0 0 60 60" style="flex-shrink:0;">
+        <circle cx="30" cy="30" r="27" fill="#f8fafc" stroke="#1a3a6c" stroke-width="2"/>
+        <path d="M18,42 C18,22 24,14 30,14 C36,14 42,22 42,42 Z" fill="#F7D618" stroke="#000" stroke-width="1"/>
+        <path d="M22,38 L38,24 M22,24 L38,38" stroke="#CE1021" stroke-width="2.5"/>
+        <circle cx="30" cy="24" r="5" fill="#007FFF"/>
+        <text x="30" y="51" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#1a3a6c">RDC</text>
+      </svg>
+    </div>
+
+    <div class="id-row">
+      <span>N° ID</span>
+      <span class="boxes" data-field-boxes="id">
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+      </span>
+    </div>
+
+    <table class="info-grid">
+      <tr>
+        <td style="width:52%;">
+          <strong>PROVINCE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>VILLE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>COMMUNE / TER. :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>ÉCOLE :</strong> <span class="editable-line" contenteditable="true" style="min-width:140px;"></span><br>
+          <strong>CODE :</strong>
+          <span class="boxes">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+        <td style="width:48%;">
+          <strong>ÉLÈVE :</strong> <span class="editable-line" data-field="name" contenteditable="true" style="min-width:120px;"></span> <strong>SEXE :</strong> <span class="editable-line" data-field="sexe" contenteditable="true" style="min-width:25px;"></span><br>
+          <strong>NÉ(E) À :</strong> <span class="editable-line" data-field="birthPlace" contenteditable="true"></span> <strong>LE :</strong> <span class="editable-line" data-field="birthDate" contenteditable="true" style="min-width:55px;"></span><br>
+          <strong>CLASSE :</strong> <span class="editable-line" data-field="classe" contenteditable="true">7ème / 8ème ANNÉE ÉDUCATION DE BASE</span><br>
+          <strong>N° PERM. :</strong>
+          <span class="boxes" data-field-boxes="perm">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+      </tr>
+    </table>
+
+    <div class="bulletin-banner">
+      BULLETIN DE LA 7ème / 8ème ANNÉE CYCLE DE L'ÉDUCATION DE BASE &nbsp;&nbsp;&nbsp; ANNÉE SCOLAIRE <span contenteditable="true" style="outline:none;">20... - 20...</span>
+    </div>
+
+    <div class="layout-flex">
+      <div class="main-table-wrap">
+        <table class="grades" data-bulletin="eb">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:24%;">BRANCHES</th>
+              <th colspan="6">PREMIER SEMESTRE</th>
+              <th colspan="6">SECOND SEMESTRE</th>
+              <th colspan="2">TOT. GEN.</th>
+            </tr>
+            <tr>
+              <th>MAX</th><th>1re P</th><th>2e P</th><th>MAX<br>EX</th><th>EX</th><th>TOT</th>
+              <th>MAX</th><th>3e P</th><th>4e P</th><th>MAX<br>EX</th><th>EX</th><th>TOT</th>
+              <th>MAX</th><th>TOT</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="domain"><td colspan="15">DOMAINE DES SCIENCES</td></tr>
+            <tr class="subdomain"><td colspan="15">Sous-domaine des mathématiques</td></tr>
+            <tr><td class="branch">Algèbre</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>320</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Arithmétique</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Géométrie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Statistique</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>640</td><td contenteditable="true"></td></tr>
+
+            <tr class="subdomain"><td colspan="15">Sous-domaine des sciences de la vie et de la terre</td></tr>
+            <tr><td class="branch">Anatomie</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Botanique</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Zoologie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>320</td><td contenteditable="true"></td></tr>
+
+            <tr class="subdomain"><td colspan="15">Sous-domaine des sciences Physiques, Technologie &amp; TIC</td></tr>
+            <tr><td class="branch">Sciences Physiques</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Technologie</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Techn. d'Infor &amp; Com TIC</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td><td contenteditable="true"></td></tr>
+
+            <tr class="domain"><td colspan="15">DOMAINE DES LANGUES</td></tr>
+            <tr><td class="branch">Anglais</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Français</td><td>50</td><td contenteditable="true"></td><td contenteditable="true"></td><td>100</td><td contenteditable="true"></td><td>200</td><td>50</td><td contenteditable="true"></td><td contenteditable="true"></td><td>100</td><td contenteditable="true"></td><td>200</td><td>400</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>640</td><td contenteditable="true"></td></tr>
+
+            <tr class="domain"><td colspan="15">DOMAINE DE L'UNIVERS SOCIAL ET ENVIRONNEMENT</td></tr>
+            <tr><td class="branch">Religion (1)</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Éducation à la vie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Éd. civique et morale</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Géographie</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Histoire</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>110</td><td contenteditable="true"></td><td contenteditable="true"></td><td>220</td><td contenteditable="true"></td><td>440</td><td>110</td><td contenteditable="true"></td><td contenteditable="true"></td><td>220</td><td contenteditable="true"></td><td>440</td><td>880</td><td contenteditable="true"></td></tr>
+
+            <tr class="domain"><td colspan="15">DOMAINE DES ARTS</td></tr>
+            <tr><td class="branch">Dessin</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr><td class="branch">Musique</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>320</td><td contenteditable="true"></td></tr>
+
+            <tr class="domain"><td colspan="15">DOMAINE DU DÉVELOPPEMENT PERSONNEL</td></tr>
+            <tr><td class="branch">Éducation physique</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+            <tr class="subtotal"><td class="branch">Sous-total</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td><td contenteditable="true"></td></tr>
+
+            <tr class="total-gen"><td class="branch">MAXIMA GÉNÉRAUX</td><td>400</td><td contenteditable="true"></td><td contenteditable="true"></td><td>800</td><td contenteditable="true"></td><td>1600</td><td>400</td><td contenteditable="true"></td><td contenteditable="true"></td><td>800</td><td contenteditable="true"></td><td>1600</td><td>3200</td><td contenteditable="true"></td></tr>
+            <tr class="percent-row"><td class="branch"><strong>POURCENTAGE</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td></tr>
+            <tr><td class="branch"><strong>PLACE / N° ÉLÈVES</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="gray-cell"></td><td contenteditable="true"></td></tr>
+            <tr><td class="branch"><strong>APPLICATION</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+            <tr><td class="branch"><strong>CONDUITE</strong></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="gray-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+            <tr><td class="branch"><strong>Signature du responsable</strong></td><td colspan="14" contenteditable="true"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-panel">
+        <div>
+          <div class="side-title">EXAMEN DE<br>REPÊCHAGE</div>
+          <table class="side-table">
+            <thead>
+              <tr><th>%</th><th>Sign. Prof</th></tr>
+            </thead>
+            <tbody>
+              <tr><td style="height:240px;" contenteditable="true"></td><td contenteditable="true"></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="border-top:1px solid #000; padding-top:6px;">
+          - Passe (1)<br>
+          - Double (1)<br><br>
+          <strong>Le chef<br>d'établissement</strong><br><br><br>
+          <em>Sceau de l'école</em>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div style="margin-top:4px;">
+        1. L'élève ne pourra passer dans la classe supérieure s'il n'a pas subi avec succès un examen de repêchage en : <span class="editable-line" contenteditable="true" style="min-width:160px;"></span><br>
+        2. L'élève passe dans la classe supérieure (1) &nbsp;&nbsp;&nbsp; 3. L'élève double la classe (1)
+      </div>
+      <div class="footer-row">
+        <div><strong>Signature de l'élève</strong></div>
+        <div><strong>Sceau de l'école</strong></div>
+        <div><strong>LE CHEF D'ÉTABLISSEMENT</strong><br><br>Nom et signature</div>
+      </div>
+      <div class="footer-note">
+        <span>(1) Biffer la mention inutile. NOTE IMPORTANTE : Le bulletin est sans valeur s'il est raturé ou surchargé.</span>
+        <span>Fait à <span class="editable-line" contenteditable="true"></span>, le <span class="editable-line" contenteditable="true" style="min-width:45px;"></span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. BULLETIN HUMANITÉS (4ème ANNÉE SCIENTIFIQUES IGE/P.S/010) -->
+  <!-- ========================================================= -->
+  <div id="humanites" class="sheet bulletin-sheet">
+    <div class="header">
+      <svg width="68" height="46" viewBox="0 0 68 46" style="border:1px solid #000; flex-shrink:0;">
+        <rect width="68" height="46" fill="#007FFF"/>
+        <polygon points="0,37 56,0 68,0 68,9 12,46 0,46" fill="#F7D618"/>
+        <polygon points="0,40 60,0 68,0 68,6 8,46 0,46" fill="#CE1021"/>
+        <polygon points="12,5 14.5,12 22,12 16,16.5 18.2,23.5 12,19 5.8,23.5 8,16.5 2,12 9.5,12" fill="#F7D618"/>
+      </svg>
+      <div class="header-title">
+        <h1>République Démocratique du Congo</h1>
+        <h2>Ministère de l'Éducation Nationale et Nouvelle Citoyenneté</h2>
+      </div>
+      <svg width="50" height="50" viewBox="0 0 60 60" style="flex-shrink:0;">
+        <circle cx="30" cy="30" r="27" fill="#f8fafc" stroke="#1a3a6c" stroke-width="2"/>
+        <path d="M18,42 C18,22 24,14 30,14 C36,14 42,22 42,42 Z" fill="#F7D618" stroke="#000" stroke-width="1"/>
+        <path d="M22,38 L38,24 M22,24 L38,38" stroke="#CE1021" stroke-width="2.5"/>
+        <circle cx="30" cy="24" r="5" fill="#007FFF"/>
+        <text x="30" y="51" font-size="6.5" font-weight="bold" text-anchor="middle" fill="#1a3a6c">RDC</text>
+      </svg>
+    </div>
+
+    <div class="id-row">
+      <span>N° ID</span>
+      <span class="boxes" data-field-boxes="id">
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+      </span>
+      <span style="margin-left:10px;" class="boxes">
+        <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+      </span>
+    </div>
+
+    <table class="info-grid">
+      <tr>
+        <td style="width:52%;">
+          <strong>PROVINCE ÉDUCATIONNELLE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>VILLE :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>COMMUNE / TER. (1) :</strong> <span class="editable-line" contenteditable="true"></span><br>
+          <strong>ÉCOLE :</strong> <span class="editable-line" contenteditable="true" style="min-width:140px;"></span><br>
+          <strong>CODE :</strong>
+          <span class="boxes">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+        <td style="width:48%;">
+          <strong>ÉLÈVE :</strong> <span class="editable-line" data-field="name" contenteditable="true" style="min-width:120px;"></span> <strong>Sexe :</strong> <span class="editable-line" data-field="sexe" contenteditable="true" style="min-width:25px;"></span><br>
+          <strong>NÉ(E) À :</strong> <span class="editable-line" data-field="birthPlace" contenteditable="true"></span> <strong>Le :</strong> <span class="editable-line" data-field="birthDate" contenteditable="true" style="min-width:55px;"></span><br>
+          <strong>CLASSE :</strong> <span class="editable-line" data-field="classe" contenteditable="true">4ème ANNÉE DES HUMANITÉS SCIENTIFIQUES</span><br>
+          <strong>N° PERM. :</strong>
+          <span class="boxes" data-field-boxes="perm">
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+            <span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span><span class="box" contenteditable="true"></span>
+          </span>
+        </td>
+      </tr>
+    </table>
+
+    <div class="bulletin-banner">
+      BULLETIN DE LA 4ème ANNÉE DES HUMANITÉS SCIENTIFIQUES &nbsp;&nbsp;&nbsp; ANNÉE SCOLAIRE <span contenteditable="true" style="outline:none;">2025 - 2026</span>
+    </div>
+
+    <div class="layout-flex">
+      <div class="main-table-wrap">
+        <table class="grades" data-bulletin="humanites">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:26%;">BRANCHES</th>
+              <th colspan="6">PREMIER SEMESTRE</th>
+              <th colspan="6">SECOND SEMESTRE</th>
+              <th rowspan="2">TOTAL<br>GÉNÉRAL</th>
+            </tr>
+            <tr>
+              <th>MAX</th><th>1re P</th><th>2e P</th><th>MAX<br>EX</th><th>EX</th><th>TOTAL</th>
+              <th>MAX</th><th>3e P</th><th>4e P</th><th>MAX<br>EX</th><th>EX</th><th>TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="domain"><td colspan="14">DOMAINE DES SCIENCES</td></tr>
+            <tr class="subdomain"><td colspan="14">Sous-domaine des Mathématiques</td></tr>
+            <tr><td class="branch">Algèbre &amp; Analyse</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td></tr>
+            <tr><td class="branch">Géométrie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td></tr>
+            <tr><td class="branch">Probabilité</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr><td class="branch">Dessin scientifique</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>70</td><td contenteditable="true"></td><td contenteditable="true"></td><td>140</td><td contenteditable="true"></td><td>280</td><td>70</td><td contenteditable="true"></td><td contenteditable="true"></td><td>140</td><td contenteditable="true"></td><td>280</td><td>560</td></tr>
+
+            <tr class="subdomain"><td colspan="14">Sous-domaine des Sciences de la Vie et de la Terre</td></tr>
+            <tr><td class="branch">Biologie générale</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td></tr>
+            <tr><td class="branch">Écologie</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr><td class="branch">Géologie/Évolution</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>40</td><td contenteditable="true"></td><td contenteditable="true"></td><td>80</td><td contenteditable="true"></td><td>160</td><td>320</td></tr>
+
+            <tr class="subdomain"><td colspan="14">Sous-domaine des Sciences Physiques, Technologie et TIC</td></tr>
+            <tr><td class="branch">Chimie</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td></tr>
+            <tr><td class="branch">Physique</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td></tr>
+            <tr><td class="branch">Tech. d'info et com (TIC)</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>70</td><td contenteditable="true"></td><td contenteditable="true"></td><td>140</td><td contenteditable="true"></td><td>280</td><td>70</td><td contenteditable="true"></td><td contenteditable="true"></td><td>140</td><td contenteditable="true"></td><td>280</td><td>560</td></tr>
+
+            <tr class="domain"><td colspan="14">DOMAINE DES LANGUES</td></tr>
+            <tr><td class="branch">Français</td><td>50</td><td contenteditable="true"></td><td contenteditable="true"></td><td>100</td><td contenteditable="true"></td><td>200</td><td>50</td><td contenteditable="true"></td><td contenteditable="true"></td><td>100</td><td contenteditable="true"></td><td>200</td><td>400</td></tr>
+            <tr><td class="branch">Anglais</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>30</td><td contenteditable="true"></td><td contenteditable="true"></td><td>60</td><td contenteditable="true"></td><td>120</td><td>240</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>80</td><td contenteditable="true"></td><td contenteditable="true"></td><td>160</td><td contenteditable="true"></td><td>320</td><td>640</td></tr>
+
+            <tr class="domain"><td colspan="14">DOMAINE DE L'UNIVERS SOCIAL ET ENVIRONNEMENT</td></tr>
+            <tr><td class="branch">Géographie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td></tr>
+            <tr><td class="branch">Histoire</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td></tr>
+            <tr><td class="branch">Philosophie</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>20</td><td contenteditable="true"></td><td contenteditable="true"></td><td>40</td><td contenteditable="true"></td><td>80</td><td>160</td></tr>
+            <tr><td class="branch">Éducation à la vie</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr><td class="branch">Éd. civ. et morale</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr><td class="branch">Religion (1)</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>90</td><td contenteditable="true"></td><td contenteditable="true"></td><td>180</td><td contenteditable="true"></td><td>360</td><td>90</td><td contenteditable="true"></td><td contenteditable="true"></td><td>180</td><td contenteditable="true"></td><td>360</td><td>720</td></tr>
+
+            <tr class="domain"><td colspan="14">DOMAINE DU DÉVELOPPEMENT PERSONNEL</td></tr>
+            <tr><td class="branch">Éducation physique</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+            <tr class="subtotal"><td class="branch">Sous-Total</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>10</td><td contenteditable="true"></td><td contenteditable="true"></td><td>20</td><td contenteditable="true"></td><td>40</td><td>80</td></tr>
+
+            <tr class="total-gen"><td class="branch">MAXIMA GÉNÉRAUX</td><td>360</td><td contenteditable="true"></td><td contenteditable="true"></td><td>720</td><td contenteditable="true"></td><td>1440</td><td>360</td><td contenteditable="true"></td><td contenteditable="true"></td><td>720</td><td contenteditable="true"></td><td>1440</td><td>2880</td></tr>
+            <tr class="totals-row"><td class="branch"><strong>TOTAUX</strong></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td></tr>
+            <tr class="percent-row"><td class="branch"><strong>POURCENTAGE</strong></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td></tr>
+            <tr><td class="branch"><strong>PLACE/NBRE ÉLÈVES</strong></td><td class="black-cell"></td><td contenteditable="true">/</td><td contenteditable="true">/</td><td class="black-cell"></td><td contenteditable="true">/</td><td contenteditable="true">/</td><td class="black-cell"></td><td contenteditable="true">/</td><td contenteditable="true">/</td><td class="black-cell"></td><td contenteditable="true">/</td><td contenteditable="true">/</td><td contenteditable="true">/</td></tr>
+            <tr><td class="branch"><strong>APPLICATION</strong></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+            <tr><td class="branch"><strong>CONDUITE</strong></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td contenteditable="true"></td><td contenteditable="true"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td><td class="black-cell"></td></tr>
+            <tr><td class="branch"><strong>SIGNATURE</strong></td><td colspan="13" contenteditable="true"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="side-panel">
+        <div>
+          <div class="side-title">EXAMEN D'ÉTAT</div>
+          <table class="side-table">
+            <thead>
+              <tr><th></th><th>Points<br>Obt.</th><th>MAX</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>MEC</strong></td><td contenteditable="true"></td><td contenteditable="true"></td></tr>
+              <tr><td><strong>%</strong></td><td contenteditable="true"></td><td contenteditable="true"></td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px;">
+            Pour le contrôle<br>
+            le <span class="editable-line" contenteditable="true" style="min-width:60px;"></span><br><br>
+            Nom et signature<br>
+            du Chef de centre<br><br><br>
+            Code du Centre
+            <div class="boxes" style="margin-top:3px;">
+              <span class="box" style="width:14px;" contenteditable="true"></span><span class="box" style="width:14px;" contenteditable="true"></span><span class="box" style="width:14px;" contenteditable="true"></span>
+              <span class="box" style="width:14px;" contenteditable="true"></span><span class="box" style="width:14px;" contenteditable="true"></span><span class="box" style="width:14px;" contenteditable="true"></span><span class="box" style="width:14px;" contenteditable="true"></span>
+            </div>
+          </div>
+          <div style="margin-top:12px; border-top:1px solid #000; padding-top:6px;">
+            <div class="side-title" style="border:none;">RÉSULTAT FINAL</div>
+            Diplôme (1)<br>
+            Avec <span class="editable-line" contenteditable="true" style="min-width:25px;"></span> %<br>
+            A échoué (1)
+          </div>
+        </div>
+        <div style="border-top:1px solid #000; padding-top:6px; text-align:center;">
+          Pour témoignage<br><br>
+          Le <span class="editable-line" contenteditable="true" style="min-width:45px;"></span><br>
+          Le chef d'établissement<br><br><br>
+          <em>Sceau de l'école</em>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div style="text-align:right; margin-top:4px;">
+        Fait à <span class="editable-line" contenteditable="true"></span>, le <span class="editable-line" contenteditable="true" style="min-width:55px;"></span>
+      </div>
+      <div class="footer-row">
+        <div><strong>Signature de l'élève</strong></div>
+        <div><strong>Sceau de l'école</strong></div>
+        <div><strong>Le Chef d'Établissement,</strong><br><br>Nom et Signature</div>
+      </div>
+      <div class="footer-note">
+        <span>(1) Biffer la mention inutile. Note importante : Le bulletin est sans valeur s'il est raturé ou surchargé.</span>
+        <span><strong>IGE/P.S/010</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 4. ATTESTATION (شهادة حضور دورة علمية - RTL)             -->
+  <!-- ========================================================= -->
+  <div id="attestation-dawa" class="sheet arabic-font" dir="rtl">
+    <article class="cert-dawa w-full rounded-xl p-6 sm:p-11 relative">
+      <header class="flex flex-col sm:flex-row justify-between items-start gap-4 text-sm sm:text-base">
+        <div>
+          <div class="text-xl sm:text-2xl font-bold mb-1">بسم الله الرحمن الرحيم</div>
+          <div>إدارة الدعوة والتعليم</div>
+        </div>
+        <div class="org-fr text-xs sm:text-sm text-slate-700 space-y-0.5">
+          <div>République Démocratique du Congo</div>
+          <div>Ville de Kinshasa</div>
+          <div>Commune de la N'sele</div>
+          <div>Direction de Da'wa et Enseignement</div>
+          <div>Ordonnance n° 072/194 du 26 Mars 1972</div>
+        </div>
+      </header>
+
+      <section class="text-center my-6 sm:my-7">
+        <h1 class="text-2xl sm:text-4xl font-bold text-[#1f5c4d] m-0">شهادة حضور دورة علمية</h1>
+        <div class="font-mono tracking-[0.2em] text-slate-500 mt-2 text-xs sm:text-sm break-all" contenteditable="true">
+          000000000000000000000
+        </div>
+      </section>
+
+      <section class="text-lg sm:text-xl text-justify space-y-4">
+        <p>
+          الحمد لله رب العالمين والصلاة والسلام وأسنة نبيه صلى الله عليه وعلى آله وصحبه ومن اهتدى بهديه إلى يوم الدين أما بعد:
+        </p>
+        <p>
+          فإن
+          <span data-field="name" contenteditable="true" class="font-bold text-[#1f5c4d] border-b border-dotted border-slate-500 px-1 outline-none">كاشيكا مكوغي كوندالله</span>
+          حضر دورة علمية في الركن الخامس (الإستقرار) وذلك لمدة من
+          <span contenteditable="true" class="border-b border-dotted border-slate-500 px-1 outline-none">11/10/2023م</span>
+          إلى
+          <span contenteditable="true" class="border-b border-dotted border-slate-500 px-1 outline-none">1/10/2023م</span>
+          وإذ تتقدم له إدارة الدعوة والتعليم هذه الوثيقة توصيه بتقوى الله عز وجل والعمل بكتابه وسنة نبيه صلى الله عليه وعلى آله وصحبه
+          وسلم والاجتهاد في الدعوة إلى الله بالحكمة والموعظة الحسنة والمجادلة بالتي هي أحسن ونسأل الله له العون والتوفيق.
+        </p>
+      </section>
+
+      <footer class="mt-10 sm:mt-12 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 text-lg sm:text-xl">
+        <div class="text-right space-y-1">
+          <div><strong>المشرف على الدورة</strong></div>
+          <div>الاسم: <span contenteditable="true" class="outline-none">أوا (ي) فؤجي نبيل</span></div>
+          <div>التوقيع: ______________________</div>
+          <div>التاريخ: <span contenteditable="true" class="outline-none">11 / 10 / 2023 م</span></div>
+        </div>
+        <div class="stamp-box rounded-full w-32 h-32 flex flex-col items-center justify-center text-center text-xs font-sans shrink-0 self-center sm:self-end">
+          <span class="font-bold tracking-wider">COMICO</span>
+          <span>Cachet officiel</span>
+        </div>
+      </footer>
+    </article>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 5. CERTIFICAT CORAN (مدرسة دار التحفيظ كراتشى باكستان)    -->
+  <!-- ========================================================= -->
+  <div id="certificat-coran" class="sheet arabic-font" dir="rtl">
+    <article class="cert-quran w-full rounded-lg p-5 sm:p-9 relative">
+      <header class="relative z-10 grid grid-cols-1 sm:grid-cols-[108px_1fr_116px] items-center gap-4 mb-6">
+        <div class="emblem-quran w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center text-center text-lg sm:text-xl font-bold mx-auto">
+          القرآن<br />الكريم
+        </div>
+        <div class="flex flex-col items-center w-full">
+          <div class="banner-title-quran w-full text-center text-2xl sm:text-4xl font-bold py-2 px-5">
+            شهادة حفظ القرآن الكريم
+          </div>
+          <div class="banner-subtitle-quran w-11/12 sm:w-4/5 text-center text-lg sm:text-2xl font-bold py-1 px-4">
+            مدرسة دار التحفيظ كراتشى باكستان
+          </div>
+        </div>
+        <div class="logo-hex-quran w-28 h-24 flex items-center justify-center text-center font-sans text-sm sm:text-base font-bold leading-tight mx-auto">
+          LOGO<br />HERE
+        </div>
+      </header>
+
+      <main class="relative z-10 text-lg sm:text-2xl leading-[1.95] text-justify space-y-3">
+        <p class="text-center font-bold">
+          الحمد لله الذي يكرم عباده بحفظ كتابه والعمل بأحكامه. والصلاة والسلام على نبيه المصطفى، خير من تلا القرآن وعلمه.
+        </p>
+        <p>
+          أما بعد، فإننا نمنح هذه الشهادة المباركة للحافظ
+          <input type="text" data-input-field="name" class="blank-input-quran" aria-label="اسم الحافظ" placeholder="................" />
+          بن
+          <input type="text" data-input-field="father" class="blank-input-quran" aria-label="اسم الأب" placeholder="................" />
+          من
+          <input type="text" data-input-field="birthPlace" class="blank-input-quran" aria-label="مكان الميلاد" placeholder="................" />
+          المولود في
+          <input type="text" data-input-field="birthDate" class="blank-input-quran" aria-label="تاريخ الميلاد" placeholder="................" />
+          تقديرًا لجهوده المباركة في حفظ كتاب الله عز وجل، وإتقانه تلاوته تجويدًا وأداءً. لقد بذل جهدًا كبيرًا في إتمام هذا المشوار المبارك، فأضحى مستحقًا لهذا التكريم العظيم. ونسأل الله تعالى أن ينير بصيرته بنور القرآن، وأن يجعله ممن يقال لهم: "اقرأ وارتق ورتل كما كنت ترتل في الدنيا"، وأن ينفع به الإسلام والمسلمين.
+        </p>
+      </main>
+
+      <hr class="relative z-10 border-0 border-t-2 border-[#2b6e5f] my-6" />
+
+      <footer class="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-5 text-lg sm:text-xl font-bold">
+        <div class="flex flex-wrap gap-7 sm:gap-10">
+          <span>ختم المدرسة</span>
+          <span>توقيع المدرس</span>
+          <span>توقيع المدير</span>
+        </div>
+        <div class="flex flex-col gap-2 text-left self-end">
+          <div>
+            الدرجات المحصلة
+            <span class="field-line-quran" dir="ltr" contenteditable="true">100/100</span>
+          </div>
+          <div>
+            تاريخ الإصدار
+            <span class="field-line-quran" dir="ltr" contenteditable="true">08/05/2024</span>
+          </div>
+        </div>
+      </footer>
+    </article>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 6. ATTESTATION CORAN FILLES (مدرسة التحفيظ للبنات باكستان) -->
+  <!-- ========================================================= -->
+  <div id="attestation-coran-filles" class="sheet arabic-font" dir="rtl">
+    <article class="cert-girls w-full rounded-lg p-5 sm:p-9 relative">
+      <svg class="corner-arc corner-arc--tl" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+        <path d="M0 155 Q 35 35 155 0" stroke="#6d162c" stroke-width="10" />
+        <path d="M0 180 Q 55 55 180 0" stroke="#8f9837" stroke-width="5" />
+      </svg>
+      <svg class="corner-arc corner-arc--tr" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+        <path d="M0 155 Q 35 35 155 0" stroke="#6d162c" stroke-width="10" />
+        <path d="M0 180 Q 55 55 180 0" stroke="#8f9837" stroke-width="5" />
+      </svg>
+      <svg class="corner-arc corner-arc--bl" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+        <path d="M0 155 Q 35 35 155 0" stroke="#6d162c" stroke-width="10" />
+        <path d="M0 180 Q 55 55 180 0" stroke="#8f9837" stroke-width="5" />
+      </svg>
+      <svg class="corner-arc corner-arc--br" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+        <path d="M0 155 Q 35 35 155 0" stroke="#6d162c" stroke-width="10" />
+        <path d="M0 180 Q 55 55 180 0" stroke="#8f9837" stroke-width="5" />
+      </svg>
+
+      <header class="relative z-10 text-center mb-5">
+        <h1 class="text-3xl sm:text-5xl font-bold text-[#6d162c] leading-tight m-0 mb-2">
+          شهادة حفظ القرآن الكريم
+        </h1>
+        <div class="subtitle-banner-girls inline-block w-full sm:w-3/5 text-xl sm:text-2xl font-bold py-1.5 px-6 rounded">
+          مدرسة التحفيظ للبنات باكستان
+        </div>
+      </header>
+
+      <div class="relative z-10 grid grid-cols-1 sm:grid-cols-[136px_1fr] gap-5 items-start mt-4">
+        <aside class="flex sm:flex-col items-center justify-center gap-4 pt-1">
+          <div class="emblem-girls w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center text-center text-lg sm:text-xl font-bold leading-snug shrink-0">
+            القرآن<br />الكريم
+          </div>
+          <div class="logo-hex-girls w-28 h-24 flex items-center justify-center text-center font-sans text-sm sm:text-base font-bold leading-tight shrink-0">
+            LOGO<br />HERE
+          </div>
+        </aside>
+
+        <main class="text-lg sm:text-2xl leading-[1.9] text-justify space-y-2">
+          <p class="text-center font-bold m-0">
+            الحمد لله الذي يكرم عباده بحفظ كتابه والعمل بأحكامه. والصلاة والسلام على نبيه المصطفى، خير من تلا القرآن وعلمه.
+          </p>
+          <p class="m-0">
+            أما بعد، فإننا نمنح هذه الشهادة المباركة للحافظة
+            <input type="text" data-input-field="name" class="blank-input-girls" aria-label="اسم الحافظة" placeholder="............" />
+            بنت
+            <input type="text" data-input-field="father" class="blank-input-girls" aria-label="اسم الأب" placeholder="............" />
+            من
+            <input type="text" data-input-field="birthPlace" class="blank-input-girls" aria-label="مكان الميلاد" placeholder="............" />
+            المولودة في
+            <input type="text" data-input-field="birthDate" class="blank-input-girls" aria-label="تاريخ الميلاد" placeholder="............" />
+            تقديرًا لجهودها المباركة في حفظ كتاب الله عز وجل، وإتقانها تلاوته تجويدًا وأداءً. لقد بذلت جهدًا كبيرًا في إتمام هذا المشوار المبارك، فأضحت مستحقةً لهذا التكريم العظيم. ونسأل الله تعالى أن ينير بصيرتها بنور القرآن، وأن يجعلها ممن يقال لهم: "اقرأ وارتق ورتل كما كنت ترتل في الدنيا"، وأن ينفع بها الإسلام والمسلمين.
+          </p>
+        </main>
+      </div>
+
+      <hr class="relative z-10 border-0 border-t-2 border-[#6d162c] my-5" />
+
+      <footer class="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-5 text-lg sm:text-xl font-bold">
+        <div class="flex flex-wrap gap-6 sm:gap-9">
+          <span>ختم المدرسة</span>
+          <span>توقيع المعلمة</span>
+          <span>توقيع المدير</span>
+        </div>
+        <div class="flex flex-col gap-2 text-left self-end">
+          <div>
+            الدرجات المحصلة
+            <input type="text" class="meta-input-girls" dir="ltr" value="100/100" aria-label="الدرجات المحصلة" />
+          </div>
+          <div>
+            تاريخ الإصدار
+            <input type="text" class="meta-input-girls" dir="ltr" value="08/05/2024" aria-label="تاريخ الإصدار" />
+          </div>
+        </div>
+      </footer>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "rdc_bulletins_students_v1";
+      const DEFAULT_STUDENTS = [
+        { name: "Kalala Mwamba", classe: "Primaire", sexe: "M", birthPlace: "Kinshasa", birthDate: "14/05/2017", father: "Mwamba", id: "102938475612", perm: "2024001" },
+        { name: "Mbuyi Tshiala", classe: "7ème / 8ème", sexe: "F", birthPlace: "Lubumbashi", birthDate: "03/11/2012", father: "Tshiala", id: "740217463810", perm: "2024002" },
+        { name: "Ilunga Kabongo", classe: "Humanitaires", sexe: "M", birthPlace: "Kolwezi", birthDate: "22/08/2008", father: "Kabongo", id: "740217463814", perm: "174638104" },
+        { name: "بلال أحمد", classe: "Coran", sexe: "M", birthPlace: "كراتشي", birthDate: "12/03/2012", father: "محمود", id: "000001", perm: "000001" },
+        { name: "عائشة طارق", classe: "Coran", sexe: "F", birthPlace: "لاهور", birthDate: "15/06/2013", father: "طارق", id: "000002", perm: "000002" }
+      ];
+
+      let students = loadStudents();
+
+      function loadStudents() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          return saved ? JSON.parse(saved) : [...DEFAULT_STUDENTS];
+        } catch (e) {
+          return [...DEFAULT_STUDENTS];
+        }
+      }
+
+      function saveStudents() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+        } catch (e) {
+          setStatus("Impossible d'enregistrer dans le navigateur.");
+        }
+      }
+
+      function setStatus(msg) {
+        const el = document.getElementById("statusMsg");
+        if (el) el.textContent = msg;
+      }
+
+      // Navigation entre les 6 documents
+      const docButtons = document.querySelectorAll("#docMenu .doc-btn[data-target]");
+      docButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.dataset.target;
+          document.querySelectorAll(".sheet").forEach(s => s.classList.remove("active"));
+          docButtons.forEach(b => b.classList.remove("active"));
+          const activeSheet = document.getElementById(targetId);
+          if (activeSheet) activeSheet.classList.add("active");
+          btn.classList.add("active");
+
+          // Adapter le filtre de classe automatiquement
+          const classMap = {
+            "primaire": "Primaire",
+            "eb": "7ème / 8ème",
+            "humanites": "Humanitaires",
+            "attestation-dawa": "Coran",
+            "certificat-coran": "Coran",
+            "attestation-coran-filles": "Coran"
+          };
+          const classSelect = document.getElementById("classSelect");
+          if (classSelect && classMap[targetId]) {
+            classSelect.value = classMap[targetId];
+            renderStudentSelect();
+          }
+          setStatus("Document affiché : " + btn.textContent.trim());
+        });
+      });
+
+      // Affichage du sélecteur d'élèves filtré par classe
+      function renderStudentSelect() {
+        const classFilter = document.getElementById("classSelect").value;
+        const studentSelect = document.getElementById("studentSelect");
+        studentSelect.innerHTML = '<option value="">-- Choisir un élève pour remplir --</option>';
+
+        students.forEach((st, idx) => {
+          if (classFilter === "all" || st.classe === classFilter) {
+            const opt = document.createElement("option");
+            opt.value = String(idx);
+            opt.textContent = `${st.name} (${st.classe})`;
+            studentSelect.appendChild(opt);
+          }
+        });
+      }
+
+      // Rendu du tableau de gestion des élèves
+      function renderStudentTable() {
+        const tbody = document.getElementById("studentTableBody");
+        tbody.innerHTML = "";
+        students.forEach((st, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="border border-slate-200 p-1.5 font-medium">${st.name}</td>
+            <td class="border border-slate-200 p-1.5">${st.classe}</td>
+            <td class="border border-slate-200 p-1.5">${st.sexe || "-"}</td>
+            <td class="border border-slate-200 p-1.5">${st.birthPlace || ""} ${st.birthDate || ""}</td>
+            <td class="border border-slate-200 p-1.5 text-center">
+              <button type="button" data-del="${idx}" class="text-red-600 hover:text-red-800 font-bold cursor-pointer">Supprimer</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll("button[data-del]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const i = Number(btn.dataset.del);
+            students.splice(i, 1);
+            saveStudents();
+            renderStudentTable();
+            renderStudentSelect();
+            setStatus("Élève supprimé.");
+          });
+        });
+      }
+
+      // Remplir les cases de chiffres (N° ID, N° Perm)
+      function fillBoxes(container, value) {
+        if (!container) return;
+        const boxes = container.querySelectorAll(".box");
+        const chars = String(value || "").split("");
+        boxes.forEach((box, i) => {
+          box.textContent = chars[i] || "";
+        });
+      }
+
+      // Appliquer un élève sur le document actif
+      function applyStudentToActiveSheet(st) {
+        const activeSheet = document.querySelector(".sheet.active");
+        if (!activeSheet || !st) return;
+
+        activeSheet.querySelectorAll("[data-field]").forEach(el => {
+          const key = el.dataset.field;
+          if (st[key] !== undefined) el.textContent = st[key];
+        });
+
+        activeSheet.querySelectorAll("[data-input-field]").forEach(input => {
+          const key = input.dataset.inputField;
+          if (st[key] !== undefined) input.value = st[key];
+        });
+
+        activeSheet.querySelectorAll("[data-field-boxes]").forEach(container => {
+          const key = container.dataset.fieldBoxes;
+          fillBoxes(container, st[key] || "");
+        });
+
+        setStatus("Données chargées pour : " + st.name);
+      }
+
+      // Vider le document actif (Bulletin vierge)
+      document.getElementById("btnBlank").addEventListener("click", () => {
+        const activeSheet = document.querySelector(".sheet.active");
+        if (!activeSheet) return;
+
+        activeSheet.querySelectorAll('[data-field], .editable-line, .box').forEach(el => {
+          el.textContent = "";
+        });
+        activeSheet.querySelectorAll("table.grades td[contenteditable='true']").forEach(td => {
+          td.textContent = "";
+        });
+        activeSheet.querySelectorAll("[data-input-field]").forEach(input => {
+          input.value = "";
+        });
+        document.getElementById("studentSelect").value = "";
+        setStatus("Document remis à vierge.");
+      });
+
+      // Calcul automatique simple sur les tableaux de notes
+      document.querySelectorAll("table.grades").forEach(table => {
+        table.addEventListener("input", () => {
+          const tbody = table.querySelector("tbody");
+          if (!tbody) return;
+          const rows = Array.from(tbody.querySelectorAll("tr"));
+          let currentSumByCol = {};
+          const totalSumByCol = {};
+
+          rows.forEach(row => {
+            if (row.classList.contains("domain") || row.classList.contains("subdomain")) {
+              currentSumByCol = {};
+              return;
+            }
+            const cells = Array.from(row.children);
+            if (row.classList.contains("subtotal")) {
+              Object.keys(currentSumByCol).forEach(colIdx => {
+                const targetCell = cells[colIdx];
+                if (targetCell && targetCell.getAttribute("contenteditable") === "true" && currentSumByCol[colIdx] > 0) {
+                  targetCell.textContent = Number.isInteger(currentSumByCol[colIdx])
+                    ? currentSumByCol[colIdx]
+                    : currentSumByCol[colIdx].toFixed(1);
+                }
+              });
+              currentSumByCol = {};
+              return;
+            }
+            if (row.classList.contains("total-gen") || row.classList.contains("totals-row")) {
+              Object.keys(totalSumByCol).forEach(colIdx => {
+                const targetCell = cells[colIdx];
+                if (targetCell && targetCell.getAttribute("contenteditable") === "true" && totalSumByCol[colIdx] > 0) {
+                  targetCell.textContent = Number.isInteger(totalSumByCol[colIdx])
+                    ? totalSumByCol[colIdx]
+                    : totalSumByCol[colIdx].toFixed(1);
+                }
+              });
+              return;
+            }
+            if (row.classList.contains("percent-row")) {
+              const maxRow = tbody.querySelector("tr.total-gen");
+              if (maxRow) {
+                const maxCells = Array.from(maxRow.children);
+                cells.forEach((cell, colIdx) => {
+                  if (cell.getAttribute("contenteditable") === "true" && totalSumByCol[colIdx] > 0) {
+                    const maxVal = parseFloat((maxCells[colIdx]?.textContent || "").replace(",", "."));
+                    if (!isNaN(maxVal) && maxVal > 0) {
+                      cell.textContent = ((totalSumByCol[colIdx] / maxVal) * 100).toFixed(1) + "%";
+                    }
+                  }
+                });
+              }
+              return;
+            }
+
+            cells.forEach((cell, colIdx) => {
+              if (cell.getAttribute("contenteditable") === "true") {
+                const val = parseFloat(cell.textContent.trim().replace(",", "."));
+                if (!isNaN(val)) {
+                  currentSumByCol[colIdx] = (currentSumByCol[colIdx] || 0) + val;
+                  totalSumByCol[colIdx] = (totalSumByCol[colIdx] || 0) + val;
+                }
+              }
+            });
+          });
+        });
+      });
+
+      // Événements du sélecteur et du panneau élèves
+      document.getElementById("classSelect").addEventListener("change", renderStudentSelect);
+      document.getElementById("studentSelect").addEventListener("change", e => {
+        if (e.target.value !== "") {
+          applyStudentToActiveSheet(students[Number(e.target.value)]);
+        }
+      });
+
+      document.getElementById("btnToggleStudents").addEventListener("click", () => {
+        document.getElementById("studentPanel").classList.toggle("hidden");
+      });
+      document.getElementById("btnCloseStudents").addEventListener("click", () => {
+        document.getElementById("studentPanel").classList.add("hidden");
+      });
+
+      document.getElementById("addStudentForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const newSt = {
+          name: document.getElementById("stName").value.trim(),
+          classe: document.getElementById("stClass").value,
+          sexe: document.getElementById("stSexe").value.trim(),
+          birthPlace: document.getElementById("stBirthPlace").value.trim(),
+          birthDate: document.getElementById("stBirthDate").value.trim(),
+          father: document.getElementById("stFather").value.trim(),
+          id: document.getElementById("stId").value.trim(),
+          perm: document.getElementById("stPerm").value.trim()
+        };
+        if (!newSt.name) return;
+        students.push(newSt);
+        saveStudents();
+        renderStudentTable();
+        renderStudentSelect();
+        e.target.reset();
+        setStatus("Élève ajouté : " + newSt.name);
+      });
+
+      document.getElementById("btnPrint").addEventListener("click", () => {
+        window.print();
+      });
+
+      // Initialisation
+      renderStudentSelect();
+      renderStudentTable();
+    })();
+  </script>
+</body>
+</html>
