@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Calcul Notes, % et Place - RDC</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #eef1f5; padding: 16px; }
+    .box { max-width: 900px; margin: auto; background: #fff; padding: 16px; border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: center; }
+    th { background: #1a3a6c; color: #fff; }
+    input[type="number"] { width: 70px; padding: 4px; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Calculateur Notes, % et Place (partagé avec Bulletins RDC)</h2>
+    <div class="bar">
+      <label>Classe :
+        <select id="filterClass">
+          <option value="all">Toutes</option>
+          <option value="Primaire">Primaire</option>
+          <option value="7ème / 8ème">7ème / 8ème</option>
+          <option value="Humanitaires">Humanitaires</option>
+          <option value="Coran">Coran</option>
+        </select>
+      </label>
+      <label>Max général : <input type="number" id="maxGen" value="100" min="1" /></label>
+      <button type="button" id="btnCalc">Calculer les places</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Place</th>
+          <th>Élève</th>
+          <th>Classe</th>
+          <th>Points obtenus</th>
+          <th>%</th>
+          <th>Bulletin</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const KEY = "rdc_bulletins_students_v1";
+    const SCORES_KEY = "rdc_bulletins_scores_v1";
+
+    let students = JSON.parse(localStorage.getItem(KEY) || "[]");
+    let scores = JSON.parse(localStorage.getItem(SCORES_KEY) || "{}");
+
+    function render() {
+      const cls = document.getElementById("filterClass").value;
+      const maxGen = Math.max(1, Number(document.getElementById("maxGen").value) || 100);
+      const tbody = document.getElementById("rows");
+
+      const list = students
+        .map((s, i) => ({
+          idx: i,
+          ...s,
+          pts: Number(scores[s.name] ?? 0)
+        }))
+        .filter(s => cls === "all" || s.classe === cls)
+        .sort((a, b) => b.pts - a.pts);
+
+      // Gestion des ex-aequo pour la place
+      let rank = 0;
+      let prevPts = null;
+
+      tbody.innerHTML = list.map((s, i) => {
+        if (s.pts !== prevPts) {
+          rank = i + 1;
+          prevPts = s.pts;
+        }
+        const pct = ((s.pts / maxGen) * 100).toFixed(1) + "%";
+        const docTarget =
+          s.classe === "Primaire" ? "primaire" :
+          s.classe === "7ème / 8ème" ? "eb" :
+          s.classe === "Humanitaires" ? "humanites" : "certificat-coran";
+
+        return `
+          <tr>
+            <td><strong>${rank}e</strong> / ${list.length}</td>
+            <td style="text-align:left;">${s.name}</td>
+            <td>${s.classe}</td>
+            <td><input type="number" step="0.5" value="${s.pts}" data-name="${s.name.replace(/"/g, "&quot;")}" /></td>
+            <td>${pct}</td>
+            <td><a href="bulletins-rdc.html?doc=${docTarget}&student=${encodeURIComponent(s.name)}" target="_blank">Ouvrir</a></td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("input[type='number']").forEach(inp => {
+        inp.addEventListener("change", () => {
+          scores[inp.dataset.name] = Number(inp.value) || 0;
+          localStorage.setItem(SCORES_KEY, JSON.stringify(scores));
+          render();
+        });
+      });
+    }
+
+    document.getElementById("filterClass").addEventListener("change", render);
+    document.getElementById("btnCalc").addEventListener("click", render);
+    render();
+  </script>
+</body>
+</html>
