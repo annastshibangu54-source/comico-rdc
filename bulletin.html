@@ -1368,9 +1368,6 @@
 
   <script>
     (function () {
-      /* =========================================================
-         1. CONFIGURATION FIREBASE & SYNCHRONISATION TEMPS RÉEL
-         ========================================================= */
       const firebaseConfig = {
         apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
         authDomain: "comico-rdc-cce29.firebaseapp.com",
@@ -1389,107 +1386,40 @@
         { name: "عائشة طارق", classe: "Coran", sexe: "F", birthPlace: "لاهور", birthDate: "15/06/2013", father: "طارق", id: "000002", perm: "000002" }
       ];
 
+      const STUDENT_COLS = ["students", "eleves", "edu_comico_students", "elèves"];
+      const NOTE_COLS = ["notes", "grades", "bulletins", "resultats", "scores"];
+      const SCHOOL_COLS = ["schools", "ecoles", "écoles", "config", "settings", "comico_config"];
+
       let db = null;
-      let students = loadStudents();
+      let students = loadStudentsLocal();
       let schoolsMap = {};
       let gradesMap = {};
       let defaultSchoolLogo = "";
+      let authReady = false;
 
-      function initFirebase() {
-        if (typeof firebase === "undefined") {
-          setStatus("Mode local (Firebase non chargé).");
-          return;
-        }
-        try {
-          if (!firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-          }
-          db = firebase.firestore();
-
-          // Authentification anonyme pour satisfaire la règle : allow read, write: if request.auth != null;
-          firebase.auth().signInAnonymously()
-            .then(() => {
-              setStatus("Connecté à Firebase (synchronisation active).");
-              listenRealtimeData();
-            })
-            .catch(err => {
-              console.warn("Erreur Auth Firebase :", err);
-              setStatus("Mode local (activez l'Auth Anonyme dans Firebase).");
-            });
-        } catch (err) {
-          console.warn("Erreur init Firebase :", err);
-          setStatus("Erreur de connexion Firebase.");
-        }
+      function setStatus(msg) {
+        const el = document.getElementById("statusMsg");
+        if (el) el.textContent = msg;
       }
 
-      function listenRealtimeData() {
-        if (!db) return;
-
-        // Écoute en temps réel de la collection des élèves (partagée avec edu_comico.html)
-        db.collection("students").onSnapshot(snapshot => {
-          const remoteStudents = [];
-          snapshot.forEach(doc => {
-            const data = doc.data() || {};
-            remoteStudents.push({ docId: doc.id, ...data });
-          });
-          if (remoteStudents.length > 0) {
-            students = remoteStudents;
-            saveStudentsLocal();
-            renderStudentSelect();
-            renderStudentTable();
-          }
-        }, err => console.warn("Snapshot students:", err));
-
-        // Écoute en temps réel de la collection des écoles (logos)
-        db.collection("schools").onSnapshot(snapshot => {
-          schoolsMap = {};
-          snapshot.forEach(doc => {
-            const d = doc.data() || {};
-            const key = (d.name || d.nom || doc.id || "").toLowerCase().trim();
-            if (d.logo || d.logoUrl) {
-              schoolsMap[key] = d.logo || d.logoUrl;
-              if (!defaultSchoolLogo) defaultSchoolLogo = d.logo || d.logoUrl;
-            }
-          });
-          const selIdx = document.getElementById("studentSelect").value;
-          if (selIdx !== "" && students[Number(selIdx)]) {
-            applySchoolLogo(students[Number(selIdx)]);
-          } else if (defaultSchoolLogo) {
-            applySchoolLogo({ logo: defaultSchoolLogo });
-          }
-        }, () => {});
-
-        // Écoute en temps réel des notes enregistrées depuis edu_comico.html
-        db.collection("notes").onSnapshot(snapshot => {
-          gradesMap = {};
-          snapshot.forEach(doc => {
-            const d = doc.data() || {};
-            const stKey = d.studentId || d.eleveId || d.studentName || doc.id;
-            gradesMap[stKey] = d;
-          });
-        }, () => {});
-
-        // Fallback sur les clés edu_comico.html si présentes dans localStorage
-        loadFromEduComicoLocal();
+      function normalizeClass(raw) {
+        const v = String(raw || "").toLowerCase();
+        if (v.includes("prim") || v.includes("1ère") || v.includes("2ème") || v.includes("élém")) return "Primaire";
+        if (v.includes("7") || v.includes("8") || v.includes("eb") || v.includes("base")) return "7ème / 8ème";
+        if (v.includes("hum") || v.includes("4ème") || v.includes("scient")) return "Humanitaires";
+        if (v.includes("coran") || v.includes("da'wa") || v.includes("dawa") || v.includes("tahfiz")) return "Coran";
+        return raw || "Primaire";
       }
 
-      function loadFromEduComicoLocal() {
-        try {
-          const eduStudents = localStorage.getItem("edu_comico_students") || localStorage.getItem("eleves");
-          if (eduStudents) {
-            const parsed = JSON.parse(eduStudents);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              students = parsed;
-              renderStudentSelect();
-              renderStudentTable();
-            }
-          }
-          const eduLogo = localStorage.getItem("edu_comico_logo") || localStorage.getItem("school_logo");
-          if (eduLogo) defaultSchoolLogo = eduLogo;
-        } catch (e) {}
+      function extractLogo(obj) {
+        if (!obj || typeof obj !== "object") return "";
+        return (
+          obj.logo || obj.logoUrl || obj.logo_url || obj.schoolLogo || obj.school_logo ||
+          obj.logoEcole || obj.logoBase64 || obj.image || obj.photo || ""
+        );
       }
 
-      function loadStudents() {
+      function loadStudentsLocal() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
           return saved ? JSON.parse(saved) : [...DEFAULT_STUDENTS];
@@ -1504,21 +1434,183 @@
         } catch (e) {}
       }
 
-      function setStatus(msg) {
-        const el = document.getElementById("statusMsg");
-        if (el) el.textContent = msg;
+      function scanLocalStorageEduComico() {
+        let foundStudents = [];
+        let foundNotes = 0;
+
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          const lowKey = key.toLowerCase();
+          let parsed = null;
+          try {
+            parsed = JSON.parse(localStorage.getItem(key));
+          } catch (e) {
+            const raw = localStorage.getItem(key) || "";
+            if ((lowKey.includes("logo") || lowKey.includes("ecole")) && (raw.startsWith("data:image") || raw.startsWith("http"))) {
+              defaultSchoolLogo = raw;
+            }
+            continue;
+          }
+
+          if (!parsed) continue;
+
+          if (lowKey.includes("logo") || lowKey.includes("ecole") || lowKey.includes("school") || lowKey.includes("config")) {
+            const l = extractLogo(parsed);
+            if (l) defaultSchoolLogo = l;
+          }
+
+          if (Array.isArray(parsed) && (lowKey.includes("eleve") || lowKey.includes("student") || lowKey.includes("edu_comico"))) {
+            parsed.forEach(item => {
+              if (item && (item.name || item.nom || item.fullName)) {
+                foundStudents.push({
+                  docId: item.id || item.docId || "",
+                  name: item.name || item.nom || item.fullName,
+                  classe: normalizeClass(item.classe || item.class || item.niveau),
+                  sexe: item.sexe || item.gender || "",
+                  birthPlace: item.birthPlace || item.lieuNaissance || item.lieu || "",
+                  birthDate: item.birthDate || item.dateNaissance || item.date || "",
+                  father: item.father || item.pere || "",
+                  id: item.id || item.matricule || item.numId || "",
+                  perm: item.perm || item.numPerm || "",
+                  ecole: item.ecole || item.school || item.etablissement || "",
+                  schoolLogo: extractLogo(item),
+                  notes: item.notes || item.grades || null
+                });
+              }
+            });
+          }
+
+          if (lowKey.includes("note") || lowKey.includes("grade") || lowKey.includes("bulletin")) {
+            if (Array.isArray(parsed)) {
+              parsed.forEach(n => {
+                const k = n.studentId || n.eleveId || n.studentName || n.nom;
+                if (k) { gradesMap[k] = n; foundNotes++; }
+              });
+            } else if (typeof parsed === "object") {
+              Object.keys(parsed).forEach(k => {
+                gradesMap[k] = parsed[k];
+                foundNotes++;
+              });
+            }
+          }
+        }
+
+        if (foundStudents.length > 0) {
+          students = foundStudents;
+          saveStudentsLocal();
+          renderStudentSelect();
+          renderStudentTable();
+        }
+        if (defaultSchoolLogo) {
+          applySchoolLogo({ logo: defaultSchoolLogo });
+        }
+        return { studentsCount: foundStudents.length, notesCount: foundNotes, hasLogo: !!defaultSchoolLogo };
       }
 
-      /* =========================================================
-         2. RÉCUPÉRATION AUTOMATIQUE DU LOGO DE L'ÉCOLE
-         ========================================================= */
+      function initFirebase() {
+        const localStats = scanLocalStorageEduComico();
+
+        if (typeof firebase === "undefined") {
+          setStatus(`Local: ${students.length} élèves, ${localStats.notesCount} notes, logo=${localStats.hasLogo ? "OK" : "non"}`);
+          return;
+        }
+
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          db = firebase.firestore();
+
+          firebase.auth().signInAnonymously()
+            .then(() => {
+              authReady = true;
+              listenAllCollections();
+            })
+            .catch(err => {
+              console.warn("Auth anonyme échouée:", err);
+              setStatus("Erreur Auth Firebase : activez 'Anonymous' dans Authentication.");
+            });
+        } catch (err) {
+          console.warn("Init Firebase échouée:", err);
+          setStatus("Erreur Firebase.");
+        }
+      }
+
+      function listenAllCollections() {
+        if (!db || !authReady) return;
+        const aggregatedStudents = new Map();
+        let notesCount = 0;
+
+        STUDENT_COLS.forEach(colName => {
+          db.collection(colName).onSnapshot(snap => {
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              const name = d.name || d.nom || d.fullName || d.eleve;
+              if (!name) return;
+              const key = `${colName}_${doc.id}`;
+              aggregatedStudents.set(key, {
+                docId: doc.id,
+                _col: colName,
+                name,
+                classe: normalizeClass(d.classe || d.class || d.niveau),
+                sexe: d.sexe || d.gender || "",
+                birthPlace: d.birthPlace || d.lieuNaissance || d.lieu || "",
+                birthDate: d.birthDate || d.dateNaissance || d.date || "",
+                father: d.father || d.pere || "",
+                id: d.id || d.matricule || d.numId || "",
+                perm: d.perm || d.numPerm || "",
+                ecole: d.ecole || d.school || d.etablissement || "",
+                schoolLogo: extractLogo(d),
+                notes: d.notes || d.grades || null
+              });
+            });
+
+            if (aggregatedStudents.size > 0) {
+              students = Array.from(aggregatedStudents.values());
+              saveStudentsLocal();
+              renderStudentSelect();
+              renderStudentTable();
+            }
+            setStatus(`Firebase OK | ${students.length} élèves | ${notesCount} notes | Logo: ${defaultSchoolLogo ? "OK" : "absent"}`);
+          }, () => {});
+        });
+
+        NOTE_COLS.forEach(colName => {
+          db.collection(colName).onSnapshot(snap => {
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              const keys = [doc.id, d.studentId, d.eleveId, d.studentName, d.nom, d.matricule].filter(Boolean);
+              keys.forEach(k => { gradesMap[k] = d; });
+              notesCount = Object.keys(gradesMap).length;
+            });
+            setStatus(`Firebase OK | ${students.length} élèves | ${notesCount} notes | Logo: ${defaultSchoolLogo ? "OK" : "absent"}`);
+          }, () => {});
+        });
+
+        SCHOOL_COLS.forEach(colName => {
+          db.collection(colName).onSnapshot(snap => {
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              const logo = extractLogo(d);
+              if (logo) {
+                const key = String(d.name || d.nom || d.ecole || doc.id).toLowerCase().trim();
+                schoolsMap[key] = logo;
+                defaultSchoolLogo = logo;
+              }
+            });
+            const selIdx = document.getElementById("studentSelect").value;
+            const st = selIdx !== "" ? students[Number(selIdx)] : null;
+            applySchoolLogo(st || { logo: defaultSchoolLogo });
+            setStatus(`Firebase OK | ${students.length} élèves | ${notesCount} notes | Logo: ${defaultSchoolLogo ? "OK" : "absent"}`);
+          }, () => {});
+        });
+      }
+
       function getLogoForStudent(st) {
-        if (!st) return defaultSchoolLogo;
-        if (st.schoolLogo) return st.schoolLogo;
-        if (st.logo) return st.logo;
-        if (st.ecole) {
-          const key = String(st.ecole).toLowerCase().trim();
-          if (schoolsMap[key]) return schoolsMap[key];
+        if (st && st.schoolLogo) return st.schoolLogo;
+        if (st && st.logo) return st.logo;
+        if (st && st.ecole) {
+          const k = String(st.ecole).toLowerCase().trim();
+          if (schoolsMap[k]) return schoolsMap[k];
         }
         return defaultSchoolLogo;
       }
@@ -1527,20 +1619,14 @@
         const logoUrl = getLogoForStudent(st);
         if (!logoUrl) return;
 
-        // Pour les 3 Bulletins : logo de l'école affiché à DROITE de l'en-tête
         document.querySelectorAll(".school-logo-right").forEach(slot => {
           slot.innerHTML = `<img src="${logoUrl}" alt="Logo École" style="width:100%; height:100%; object-fit:contain;" />`;
         });
-
-        // Pour l'Attestation & les Certificats : logo affiché là où se trouve le mot LOGO / Cachet
         document.querySelectorAll(".school-logo-slot").forEach(slot => {
           slot.innerHTML = `<img src="${logoUrl}" alt="Logo École" style="width:100%; height:100%; object-fit:contain; padding:4px;" />`;
         });
       }
 
-      /* =========================================================
-         3. CALCUL DE LA MENTION & DE LA PLACE DANS LA CLASSE
-         ========================================================= */
       function getMention(pct) {
         if (isNaN(pct)) return "";
         if (pct >= 90) return "Plus Grande Distinction";
@@ -1555,7 +1641,8 @@
         const sameClass = students.filter(s => s.classe === st.classe);
         if (sameClass.length <= 1) return `1 / ${Math.max(1, sameClass.length)}`;
         const scores = sameClass.map(s => {
-          const p = parseFloat(s.pourcentage ?? s.percentage ?? (gradesMap[s.docId || s.id || s.name]?.pourcentage));
+          const g = gradesMap[s.docId] || gradesMap[s.id] || gradesMap[s.name] || s.notes || {};
+          const p = parseFloat(s.pourcentage ?? s.percentage ?? g.pourcentage ?? g.percentage);
           return isNaN(p) ? -1 : p;
         });
         scores.sort((a, b) => b - a);
@@ -1563,9 +1650,6 @@
         return `${rank >= 0 ? rank + 1 : sameClass.length} / ${sameClass.length}`;
       }
 
-      /* =========================================================
-         4. NAVIGATION ENTRE LES 6 DOCUMENTS
-         ========================================================= */
       const docButtons = document.querySelectorAll("#docMenu .doc-btn[data-target]");
       docButtons.forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1589,6 +1673,9 @@
             classSelect.value = classMap[targetId];
             renderStudentSelect();
           }
+          const selIdx = document.getElementById("studentSelect").value;
+          const st = selIdx !== "" ? students[Number(selIdx)] : null;
+          applySchoolLogo(st || { logo: defaultSchoolLogo });
           setStatus("Document affiché : " + btn.textContent.trim());
         });
       });
@@ -1629,8 +1716,8 @@
           btn.addEventListener("click", () => {
             const i = Number(btn.dataset.del);
             const target = students[i];
-            if (db && target && target.docId) {
-              db.collection("students").doc(target.docId).delete().catch(() => {});
+            if (db && target && target.docId && target._col) {
+              db.collection(target._col).doc(target.docId).delete().catch(() => {});
             }
             students.splice(i, 1);
             saveStudentsLocal();
@@ -1645,9 +1732,7 @@
         if (!container) return;
         const boxes = container.querySelectorAll(".box");
         const chars = String(value || "").split("");
-        boxes.forEach((box, i) => {
-          box.textContent = chars[i] || "";
-        });
+        boxes.forEach((box, i) => { box.textContent = chars[i] || ""; });
       }
 
       function applyStudentToActiveSheet(st) {
@@ -1658,22 +1743,21 @@
           const key = el.dataset.field;
           if (st[key] !== undefined) el.textContent = st[key];
         });
-
         activeSheet.querySelectorAll("[data-input-field]").forEach(input => {
           const key = input.dataset.inputField;
           if (st[key] !== undefined) input.value = st[key];
         });
-
         activeSheet.querySelectorAll("[data-field-boxes]").forEach(container => {
           const key = container.dataset.fieldBoxes;
           fillBoxes(container, st[key] || "");
         });
 
-        // Injection automatique du logo de l'école
         applySchoolLogo(st);
 
-        // Injection automatique des notes (si présentes depuis edu_comico.html / Firebase)
-        const studentGrades = st.notes || st.grades || gradesMap[st.docId] || gradesMap[st.id] || gradesMap[st.name] || null;
+        const studentGrades =
+          st.notes || st.grades ||
+          gradesMap[st.docId] || gradesMap[st.id] || gradesMap[st.name] || null;
+
         if (studentGrades) {
           const gradeTable = activeSheet.querySelector("table.grades");
           if (gradeTable) {
@@ -1682,7 +1766,7 @@
               const branchCell = row.querySelector("td.branch");
               if (!branchCell) return;
               const branchName = branchCell.textContent.trim();
-              const branchData = studentGrades[branchName];
+              const branchData = studentGrades[branchName] || (studentGrades.branches && studentGrades.branches[branchName]);
               if (branchData && typeof branchData === "object") {
                 const cells = Array.from(row.children);
                 Object.keys(branchData).forEach(colKey => {
@@ -1696,7 +1780,6 @@
             recalculateTable(gradeTable, st);
           }
 
-          // Pour les certificats Coran (note globale /100)
           const scoreVal = studentGrades.total ?? studentGrades.score ?? st.score ?? "";
           if (scoreVal !== "") {
             activeSheet.querySelectorAll(".auto-cert-score").forEach(el => {
@@ -1705,7 +1788,6 @@
             });
           }
         }
-
         setStatus("Données chargées pour : " + st.name);
       }
 
@@ -1783,28 +1865,17 @@
 
         const sheet = table.closest(".sheet");
         if (sheet && !isNaN(lastPct)) {
-          sheet.querySelectorAll(".auto-mention").forEach(el => {
-            el.textContent = getMention(lastPct);
-          });
-          sheet.querySelectorAll(".auto-final-pct").forEach(el => {
-            el.textContent = lastPct.toFixed(1);
-          });
+          sheet.querySelectorAll(".auto-mention").forEach(el => { el.textContent = getMention(lastPct); });
+          sheet.querySelectorAll(".auto-final-pct").forEach(el => { el.textContent = lastPct.toFixed(1); });
         }
       }
 
       document.getElementById("btnBlank").addEventListener("click", () => {
         const activeSheet = document.querySelector(".sheet.active");
         if (!activeSheet) return;
-
-        activeSheet.querySelectorAll('[data-field], .editable-line, .box, .auto-mention').forEach(el => {
-          el.textContent = "";
-        });
-        activeSheet.querySelectorAll("table.grades td[contenteditable='true']").forEach(td => {
-          td.textContent = "";
-        });
-        activeSheet.querySelectorAll("[data-input-field]").forEach(input => {
-          input.value = "";
-        });
+        activeSheet.querySelectorAll('[data-field], .editable-line, .box, .auto-mention').forEach(el => { el.textContent = ""; });
+        activeSheet.querySelectorAll("table.grades td[contenteditable='true']").forEach(td => { td.textContent = ""; });
+        activeSheet.querySelectorAll("[data-input-field]").forEach(input => { input.value = ""; });
         document.getElementById("studentSelect").value = "";
         setStatus("Document remis à vierge.");
       });
@@ -1819,9 +1890,7 @@
 
       document.getElementById("classSelect").addEventListener("change", renderStudentSelect);
       document.getElementById("studentSelect").addEventListener("change", e => {
-        if (e.target.value !== "") {
-          applyStudentToActiveSheet(students[Number(e.target.value)]);
-        }
+        if (e.target.value !== "") applyStudentToActiveSheet(students[Number(e.target.value)]);
       });
 
       document.getElementById("btnToggleStudents").addEventListener("click", () => {
@@ -1847,9 +1916,9 @@
         if (!newSt.name) return;
         students.push(newSt);
         saveStudentsLocal();
-        if (db) {
+        if (db && authReady) {
           db.collection("students").add(newSt)
-            .then(docRef => { newSt.docId = docRef.id; })
+            .then(docRef => { newSt.docId = docRef.id; newSt._col = "students"; })
             .catch(() => {});
         }
         renderStudentTable();
@@ -1858,11 +1927,10 @@
         setStatus("Élève ajouté et synchronisé : " + newSt.name);
       });
 
-      document.getElementById("btnPrint").addEventListener("click", () => {
-        window.print();
-      });
+      document.getElementById("btnPrint").addEventListener("click", () => window.print());
 
-      // Initialisation
+      window.addEventListener("storage", () => scanLocalStorageEduComico());
+
       renderStudentSelect();
       renderStudentTable();
       initFirebase();
