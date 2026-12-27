@@ -42,7 +42,9 @@
         <!-- Spinner End -->
 
         <!-- Son d'accueil Adhan Start -->
-        <audio id="comicoAdhanAudio" src="music/adhan1.mp3" preload="auto" autoplay></audio>
+        <audio id="comicoAdhanAudio" preload="auto" autoplay playsinline>
+            <source src="music/adhan1.mp3" type="audio/mpeg">
+        </audio>
         <script>
             (function () {
                 var audio = document.getElementById("comicoAdhanAudio");
@@ -50,12 +52,15 @@
 
                 var started = false;
                 var stopped = false;
+                audio.volume = 1.0;
 
                 function removeStartListeners() {
                     document.removeEventListener("click", tryPlay);
                     document.removeEventListener("touchend", tryPlay);
+                    document.removeEventListener("touchstart", tryPlay);
                     document.removeEventListener("pointerdown", tryPlay);
                     document.removeEventListener("keydown", tryPlay);
+                    audio.removeEventListener("canplay", tryPlay);
                 }
 
                 function removeStopListeners() {
@@ -82,21 +87,26 @@
 
                 function tryPlay() {
                     if (started || stopped) return;
-                    var playPromise = audio.play();
-                    if (playPromise && typeof playPromise.then === "function") {
-                        playPromise.then(function () {
+                    try {
+                        var playPromise = audio.play();
+                        if (playPromise && typeof playPromise.then === "function") {
+                            playPromise.then(function () {
+                                started = true;
+                                removeStartListeners();
+                            }).catch(function () {});
+                        } else {
                             started = true;
                             removeStartListeners();
-                        }).catch(function () {});
-                    } else {
-                        started = true;
-                        removeStartListeners();
-                    }
+                        }
+                    } catch (_) {}
                 }
 
+                audio.load();
                 tryPlay();
+                audio.addEventListener("canplay", tryPlay, { once: true });
                 document.addEventListener("click", tryPlay, { passive: true });
                 document.addEventListener("touchend", tryPlay, { passive: true });
+                document.addEventListener("touchstart", tryPlay, { passive: true });
                 document.addEventListener("pointerdown", tryPlay, { passive: true });
                 document.addEventListener("keydown", tryPlay, { passive: true });
                 window.addEventListener("scroll", onScrollStop, { passive: true });
