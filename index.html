@@ -42,9 +42,7 @@
         <!-- Spinner End -->
 
         <!-- Son d'accueil Adhan Start -->
-        <audio id="comicoAdhanAudio" preload="auto" autoplay playsinline>
-            <source src="music/adhan1.mp3" type="audio/mpeg">
-        </audio>
+        <audio id="comicoAdhanAudio" src="music/adhan1.mp3" preload="auto" autoplay playsinline></audio>
         <script>
             (function () {
                 var audio = document.getElementById("comicoAdhanAudio");
@@ -52,20 +50,19 @@
 
                 var started = false;
                 var stopped = false;
+                var attempting = false;
                 audio.volume = 1.0;
 
                 function removeStartListeners() {
-                    document.removeEventListener("click", tryPlay);
-                    document.removeEventListener("touchend", tryPlay);
-                    document.removeEventListener("touchstart", tryPlay);
-                    document.removeEventListener("pointerdown", tryPlay);
-                    document.removeEventListener("keydown", tryPlay);
-                    audio.removeEventListener("canplay", tryPlay);
+                    document.removeEventListener("click", onUserGesture);
+                    document.removeEventListener("touchend", onUserGesture);
+                    document.removeEventListener("keydown", onUserGesture);
+                    audio.removeEventListener("canplaythrough", tryAutoPlay);
                 }
 
                 function removeStopListeners() {
                     window.removeEventListener("scroll", onScrollStop);
-                    window.removeEventListener("wheel", stopAudio);
+                    window.removeEventListener("wheel", onWheelStop);
                 }
 
                 function stopAudio() {
@@ -85,32 +82,52 @@
                     }
                 }
 
-                function tryPlay() {
-                    if (started || stopped) return;
+                function onWheelStop() {
+                    if (started) {
+                        stopAudio();
+                    }
+                }
+
+                function attemptPlay() {
+                    if (started || stopped || attempting) return;
+                    attempting = true;
                     try {
                         var playPromise = audio.play();
                         if (playPromise && typeof playPromise.then === "function") {
                             playPromise.then(function () {
                                 started = true;
+                                attempting = false;
                                 removeStartListeners();
-                            }).catch(function () {});
+                            }).catch(function () {
+                                attempting = false;
+                            });
                         } else {
                             started = true;
+                            attempting = false;
                             removeStartListeners();
                         }
-                    } catch (_) {}
+                    } catch (_) {
+                        attempting = false;
+                    }
                 }
 
-                audio.load();
-                tryPlay();
-                audio.addEventListener("canplay", tryPlay, { once: true });
-                document.addEventListener("click", tryPlay, { passive: true });
-                document.addEventListener("touchend", tryPlay, { passive: true });
-                document.addEventListener("touchstart", tryPlay, { passive: true });
-                document.addEventListener("pointerdown", tryPlay, { passive: true });
-                document.addEventListener("keydown", tryPlay, { passive: true });
+                function tryAutoPlay() {
+                    attemptPlay();
+                }
+
+                function onUserGesture() {
+                    if (started || stopped) return;
+                    attemptPlay();
+                }
+
+                audio.addEventListener("canplaythrough", tryAutoPlay, { once: true });
+                document.addEventListener("click", onUserGesture, { passive: true });
+                document.addEventListener("touchend", onUserGesture, { passive: true });
+                document.addEventListener("keydown", onUserGesture, { passive: true });
                 window.addEventListener("scroll", onScrollStop, { passive: true });
-                window.addEventListener("wheel", function () { if (started) stopAudio(); }, { passive: true });
+                window.addEventListener("wheel", onWheelStop, { passive: true });
+
+                attemptPlay();
             })();
         </script>
         <!-- Son d'accueil Adhan End -->
