@@ -49,30 +49,58 @@
                 if (!audio) return;
 
                 var started = false;
-                function removeListeners() {
+                var stopped = false;
+
+                function removeStartListeners() {
                     document.removeEventListener("click", tryPlay);
-                    document.removeEventListener("touchstart", tryPlay);
+                    document.removeEventListener("touchend", tryPlay);
+                    document.removeEventListener("pointerdown", tryPlay);
                     document.removeEventListener("keydown", tryPlay);
                 }
 
+                function removeStopListeners() {
+                    window.removeEventListener("scroll", onScrollStop);
+                    window.removeEventListener("wheel", stopAudio);
+                }
+
+                function stopAudio() {
+                    if (stopped) return;
+                    stopped = true;
+                    removeStartListeners();
+                    removeStopListeners();
+                    try {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    } catch (_) {}
+                }
+
+                function onScrollStop() {
+                    if (window.scrollY > 40) {
+                        stopAudio();
+                    }
+                }
+
                 function tryPlay() {
-                    if (started) return;
+                    if (started || stopped) return;
                     var playPromise = audio.play();
                     if (playPromise && typeof playPromise.then === "function") {
                         playPromise.then(function () {
                             started = true;
-                            removeListeners();
+                            removeStartListeners();
                         }).catch(function () {});
                     } else {
                         started = true;
-                        removeListeners();
+                        removeStartListeners();
                     }
                 }
 
                 tryPlay();
                 document.addEventListener("click", tryPlay, { passive: true });
-                document.addEventListener("touchstart", tryPlay, { passive: true });
+                document.addEventListener("touchend", tryPlay, { passive: true });
+                document.addEventListener("pointerdown", tryPlay, { passive: true });
                 document.addEventListener("keydown", tryPlay, { passive: true });
+                window.addEventListener("scroll", onScrollStop, { passive: true });
+                window.addEventListener("wheel", stopAudio, { passive: true });
             })();
         </script>
         <!-- Son d'accueil Adhan End -->
