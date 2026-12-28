@@ -53,11 +53,27 @@
                 var attempting = false;
                 audio.volume = 1.0;
 
+                function unlockAudioContext() {
+                    try {
+                        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            if (!window.__comicoAdhanCtx) {
+                                window.__comicoAdhanCtx = new AudioCtx();
+                            }
+                            if (window.__comicoAdhanCtx.state === "suspended") {
+                                window.__comicoAdhanCtx.resume().catch(function () {});
+                            }
+                        }
+                    } catch (_) {}
+                }
+
                 function removeStartListeners() {
                     document.removeEventListener("click", onUserGesture);
                     document.removeEventListener("touchend", onUserGesture);
+                    document.removeEventListener("pointerup", onUserGesture);
                     document.removeEventListener("keydown", onUserGesture);
                     audio.removeEventListener("canplaythrough", tryAutoPlay);
+                    audio.removeEventListener("loadeddata", tryAutoPlay);
                 }
 
                 function removeStopListeners() {
@@ -91,7 +107,10 @@
                 function attemptPlay() {
                     if (started || stopped || attempting) return;
                     attempting = true;
+                    unlockAudioContext();
                     try {
+                        audio.muted = false;
+                        audio.volume = 1.0;
                         var playPromise = audio.play();
                         if (playPromise && typeof playPromise.then === "function") {
                             playPromise.then(function () {
@@ -121,11 +140,18 @@
                 }
 
                 audio.addEventListener("canplaythrough", tryAutoPlay, { once: true });
+                audio.addEventListener("loadeddata", tryAutoPlay, { once: true });
                 document.addEventListener("click", onUserGesture, { passive: true });
                 document.addEventListener("touchend", onUserGesture, { passive: true });
+                document.addEventListener("pointerup", onUserGesture, { passive: true });
                 document.addEventListener("keydown", onUserGesture, { passive: true });
                 window.addEventListener("scroll", onScrollStop, { passive: true });
                 window.addEventListener("wheel", onWheelStop, { passive: true });
+                document.addEventListener("visibilitychange", function () {
+                    if (!document.hidden && !started && !stopped) {
+                        attemptPlay();
+                    }
+                });
 
                 attemptPlay();
             })();
