@@ -134,14 +134,23 @@
             background: #9aaab8;
         }
 
-        /* Fix menu burger mobile : ouverture/fermeture propre */
+        /* Fix menu burger mobile : prioritaire sur Bootstrap et style.css */
         @media (max-width: 991.98px) {
-            #navbarCollapse {
+            .navbar .navbar-collapse {
                 display: none;
             }
-            #navbarCollapse.show,
-            #navbarCollapse.collapsing {
-                display: block;
+            .navbar .navbar-collapse.show,
+            .navbar .navbar-collapse.collapsing {
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                height: auto !important;
+                position: relative;
+                z-index: 1090;
+            }
+            .navbar-toggler {
+                position: relative;
+                z-index: 1095;
             }
         }
     </style>
@@ -584,22 +593,21 @@
                 }, 250);
             }
 
-            // Fix menu burger : toggle direct sans conflit avec Bootstrap / main.js
-            const navbarToggler = document.querySelector('.navbar-toggler[data-bs-target="#navbarCollapse"]');
+            // Fix menu burger : neutralise Bootstrap/jQuery et gère l'ouverture/fermeture directement
+            const navbarToggler = document.querySelector('.navbar-toggler');
             const navbarCollapseEl = document.getElementById('navbarCollapse');
             if (navbarToggler && navbarCollapseEl) {
-                $(navbarToggler).off('click');
+                navbarToggler.removeAttribute('data-bs-toggle');
+                if (window.jQuery) {
+                    window.jQuery(navbarToggler).off('click');
+                }
                 navbarToggler.addEventListener('click', (e) => {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     const isOpen = navbarCollapseEl.classList.contains('show');
-                    if (isOpen) {
-                        navbarCollapseEl.classList.remove('show');
-                        navbarToggler.setAttribute('aria-expanded', 'false');
-                    } else {
-                        navbarCollapseEl.classList.add('show');
-                        navbarToggler.setAttribute('aria-expanded', 'true');
-                    }
+                    navbarCollapseEl.classList.toggle('show', !isOpen);
+                    navbarCollapseEl.classList.toggle('collapse', isOpen);
+                    navbarToggler.setAttribute('aria-expanded', String(!isOpen));
                 }, true);
             }
 
