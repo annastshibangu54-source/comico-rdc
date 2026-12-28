@@ -459,7 +459,734 @@
         <script src="lib/owlcarousel/owl.carousel.min.js"></script>
 
         <!-- Template Javascript -->
-        <script src="js/main.js"></script>
-    </body>
+        <script>
+            (function () {
+    var currentFocus = "synthese";
+    var eduState = { primary: 0, secondary: 0, hasData: false };
+    var gestionState = { primary: 0, secondary: 0, hasData: false };
+
+    var platformStore = {
+        organs: [],
+        mosques: [],
+        members: [],
+        leaders: [],
+        waqf: [],
+        hajj: [],
+        certificates: [],
+        mainState: null
+    };
+    var schoolsStore = [];
+
+    var currentSnapshot = {
+        madras: 0,
+        apprenants: 0,
+        structures: 0,
+        membres: 0,
+        totalUnits: 0,
+        totalPeople: 0,
+        totalVolume: 0,
+        sourceStatus: "En attente de connexion Firebase"
+    };
+
+    function safeNumber(v) {
+        var n = Number(v);
+        return isNaN(n) || !isFinite(n) ? 0 : Math.max(0, n);
+    }
+
+    function formatFrNumber(v) {
+        return safeNumber(v).toLocaleString("fr-FR");
+    }
+
+    function formatFrPercent(part, total) {
+        if (!total || total <= 0) return "0,0 %";
+        var pct = (safeNumber(part) / total) * 100;
+        return pct.toFixed(1).replace(".", ",") + " %";
+    }
+
+    function formatFrRatio(num, den) {
+        if (!den || den <= 0) return "0,00";
+        return (safeNumber(num) / den).toFixed(2).replace(".", ",");
+    }
+
+    function unwrapDocData(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        if (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)) {
+            return raw.data;
+        }
+        return raw;
+    }
+
+    function extractItemsArray(raw) {
+        var unwrapped = unwrapDocData(raw);
+        if (!unwrapped) return [];
+        if (Array.isArray(unwrapped.items)) return unwrapped.items;
+        if (Array.isArray(unwrapped)) return unwrapped;
+        return [];
+    }
+
+    function parseMainStatePayload(raw) {
+        var unwrapped = unwrapDocData(raw);
+        if (!unwrapped) return null;
+        if (typeof unwrapped.payload === "string") {
+            try {
+                return JSON.parse(unwrapped.payload);
+            } catch (_) {
+                return null;
+            }
+        }
+        if (unwrapped.payload && typeof unwrapped.payload === "object") {
+            return unwrapped.payload;
+        }
+        return unwrapped;
+    }
+
+    function recomputeFromStores(statusText) {
+        var parsedEdu = parseMainStatePayload(platformStore.mainState);
+        var mainSchools = (parsedEdu && Array.isArray(parsedEdu.schools)) ? parsedEdu.schools : [];
+        var combinedSchools = schoolsStore.length > 0 ? schoolsStore : mainSchools;
+
+        var madrasCount = combinedSchools.length;
+        var apprenantsCount = 0;
+
+        if (combinedSchools.length > 0) {
+            for (var i = 0; i < combinedSchools.length; i++) {
+                var sc = combinedSchools[i] || {};
+                if (Array.isArray(sc.students)) {
+                    apprenantsCount += sc.students.length;
+                } else if (sc.studentsCount !== undefined) {
+                    apprenantsCount += safeNumber(sc.studentsCount);
+                } else if (sc.apprenants !== undefined) {
+                    apprenantsCount += safeNumber(sc.apprenants);
+                }
+            }
+        }
+
+        if (apprenantsCount === 0 && parsedEdu) {
+            if (Array.isArray(parsedEdu.students)) {
+                apprenantsCount = parsedEdu.students.length;
+            } else if (parsedEdu.studentsCount !== undefined) {
+                apprenantsCount = safeNumber(parsedEdu.studentsCount);
+            }
+        }
+
+        var structuresCount = platformStore.mosques.length + platformStore.organs.length;
+        var membresCount =
+            platformStore.members.length +
+            platformStore.leaders.length +
+            platformStore.waqf.length +
+            platformStore.hajj.length +
+            platformStore.certificates.length;
+
+        if (parsedEdu && structuresCount === 0 && Array.isArray(parsedEdu.mosques)) {
+            structuresCount = parsedEdu.mosques.length;
+        }
+        if (parsedEdu && membresCount === 0 && Array.isArray(parsedEdu.members)) {
+            membresCount = parsedEdu.members.length;
+        }
+
+        eduState = {
+            primary: madrasCount,
+            secondary: apprenantsCount,
+            hasData: combinedSchools.length > 0 || apprenantsCount > 0
+        };
+
+        gestionState = {
+            primary: structuresCount,
+            secondary: membresCount,
+            hasData:
+                platformStore.mosques.length > 0 ||
+                platformStore.organs.length > 0 ||
+                platformStore.members.length > 0 ||
+                platformStore.leaders.length > 0 ||
+                platformStore.waqf.length > 0 ||
+                platformStore.hajj.length > 0 ||
+                platformStore.certificates.length > 0
+        };
+
+        var totalUnits = safeNumber(eduState.primary) + safeNumber(gestionState.primary);
+        var totalPeople = safeNumber(eduState.secondary) + safeNumber(gestionState.secondary);
+        var totalVolume = totalUnits + totalPeople;
+
+        currentSnapshot = {
+            madras: safeNumber(eduState.primary),
+            apprenants: safeNumber(eduState.secondary),
+            structures: safeNumber(gestionState.primary),
+            membres: safeNumber(gestionState.secondary),
+            totalUnits: totalUnits,
+            totalPeople: totalPeople,
+            totalVolume: totalVolume,
+            sourceStatus: statusText || "Synchronisé avec Firebase (comico-rdc-cce29)"
+        };
+
+        renderAnalytics(currentFocus);
+    }
+
+    function applyPlatformDocument(docId, rawData) {
+        if (!rawData) return;
+        if (docId === "organs") platformStore.organs = extractItemsArray(rawData);
+        else if (docId === "mosques") platformStore.mosques = extractItemsArray(rawData);
+        else if (docId === "members") platformStore.members = extractItemsArray(rawData);
+        else if (docId === "leaders") platformStore.leaders = extractItemsArray(rawData);
+        else if (docId === "waqf") platformStore.waqf = extractItemsArray(rawData);
+        else if (docId === "hajj") platformStore.hajj = extractItemsArray(rawData);
+        else if (docId === "certificates") platformStore.certificates = extractItemsArray(rawData);
+        else if (docId === "main_state") platformStore.mainState = rawData;
+
+        recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_platform)");
+    }
+
+    function renderAnalytics(focusKey) {
+        if (focusKey) currentFocus = focusKey;
+        var snap = currentSnapshot;
+
+        var elMadras = document.getElementById("kpi-madras");
+        var elApprenants = document.getElementById("kpi-apprenants");
+        var elStructures = document.getElementById("kpi-structures");
+        var elMembres = document.getElementById("kpi-membres");
+
+        if (elMadras) elMadras.textContent = formatFrNumber(snap.madras);
+        if (elApprenants) elApprenants.textContent = formatFrNumber(snap.apprenants);
+        if (elStructures) elStructures.textContent = formatFrNumber(snap.structures);
+        if (elMembres) elMembres.textContent = formatFrNumber(snap.membres);
+
+        var elMadrasRatio = document.getElementById("kpi-madras-ratio");
+        var elApprenantsRatio = document.getElementById("kpi-apprenants-ratio");
+        var elStructuresRatio = document.getElementById("kpi-structures-ratio");
+        var elMembresRatio = document.getElementById("kpi-membres-ratio");
+
+        if (elMadrasRatio) {
+            elMadrasRatio.textContent =
+                "Part unités : " + formatFrPercent(snap.madras, snap.totalUnits) +
+                " | Moy. : " + formatFrRatio(snap.apprenants, snap.madras) + " / unité";
+        }
+        if (elApprenantsRatio) {
+            elApprenantsRatio.textContent =
+                "Part effectif : " + formatFrPercent(snap.apprenants, snap.totalPeople);
+        }
+        if (elStructuresRatio) {
+            elStructuresRatio.textContent =
+                "Part unités : " + formatFrPercent(snap.structures, snap.totalUnits);
+        }
+        if (elMembresRatio) {
+            elMembresRatio.textContent =
+                "Part effectif : " + formatFrPercent(snap.membres, snap.totalPeople) +
+                " | Moy. : " + formatFrRatio(snap.membres, snap.structures) + " / entité";
+        }
+
+        var eduScore = snap.totalVolume > 0 ? Math.min(100, ((snap.madras + snap.apprenants) / snap.totalVolume) * 100) : 0;
+        var gestionScore = snap.totalVolume > 0 ? Math.min(100, ((snap.structures + snap.membres) / snap.totalVolume) * 100) : 0;
+
+        var barEduLabel = document.getElementById("bar-edu-label");
+        var barEduProg = document.getElementById("bar-edu-progress");
+        var barGestionLabel = document.getElementById("bar-gestion-label");
+        var barGestionProg = document.getElementById("bar-gestion-progress");
+
+        if (barEduLabel) barEduLabel.textContent = eduScore.toFixed(1).replace(".", ",") + " %";
+        if (barEduProg) barEduProg.style.width = eduScore.toFixed(1) + "%";
+        if (barGestionLabel) barGestionLabel.textContent = gestionScore.toFixed(1).replace(".", ",") + " %";
+        if (barGestionProg) barGestionProg.style.width = gestionScore.toFixed(1) + "%";
+
+        var elTotalVol = document.getElementById("metric-total-volume");
+        var elRatioEdu = document.getElementById("metric-ratio-edu");
+        var elRatioGestion = document.getElementById("metric-ratio-gestion");
+
+        if (elTotalVol) elTotalVol.textContent = formatFrNumber(snap.totalVolume);
+        if (elRatioEdu) elRatioEdu.textContent = formatFrRatio(snap.apprenants, snap.madras);
+        if (elRatioGestion) elRatioGestion.textContent = formatFrRatio(snap.membres, snap.structures);
+
+        var eduVolume = snap.madras + snap.apprenants;
+        var gestionVolume = snap.structures + snap.membres;
+        var actifsVolume = snap.apprenants + snap.membres;
+
+        var rowEduVal = document.getElementById("row-edu-val");
+        var rowEduPct = document.getElementById("row-edu-pct");
+        var rowGestionVal = document.getElementById("row-gestion-val");
+        var rowGestionPct = document.getElementById("row-gestion-pct");
+        var rowActifsVal = document.getElementById("row-actifs-val");
+        var rowActifsPct = document.getElementById("row-actifs-pct");
+
+        if (rowEduVal) rowEduVal.textContent = formatFrNumber(eduVolume);
+        if (rowEduPct) rowEduPct.textContent = formatFrPercent(eduVolume, snap.totalVolume);
+        if (rowGestionVal) rowGestionVal.textContent = formatFrNumber(gestionVolume);
+        if (rowGestionPct) rowGestionPct.textContent = formatFrPercent(gestionVolume, snap.totalVolume);
+        if (rowActifsVal) rowActifsVal.textContent = formatFrNumber(actifsVolume);
+        if (rowActifsPct) rowActifsPct.textContent = formatFrPercent(actifsVolume, snap.totalVolume);
+
+        var badge = document.getElementById("analyse-focus-badge");
+        var desc = document.getElementById("analyse-focus-description");
+        var note = document.getElementById("analyse-detail-note");
+
+        var focusLabels = {
+            madras: {
+                title: "Axe Madras",
+                text: "Analyse du réseau éducatif : " + formatFrNumber(snap.madras) + " Madras pour " + formatFrNumber(snap.apprenants) + " apprenants (moyenne : " + formatFrRatio(snap.apprenants, snap.madras) + " par Madras)."
+            },
+            apprenants: {
+                title: "Axe Apprenants",
+                text: "Suivi des effectifs en formation : " + formatFrNumber(snap.apprenants) + " apprenants, représentant " + formatFrPercent(snap.apprenants, snap.totalPeople) + " de l'effectif global."
+            },
+            structures: {
+                title: "Axe Structures",
+                text: "Maillage organisationnel : " + formatFrNumber(snap.structures) + " structures et mosquées répertoriées sur un total de " + formatFrNumber(snap.totalUnits) + " unités."
+            },
+            membres: {
+                title: "Axe Membres & Dossiers",
+                text: "Dynamique communautaire : " + formatFrNumber(snap.membres) + " membres et dossiers actifs (moyenne : " + formatFrRatio(snap.membres, snap.structures) + " par structure)."
+            },
+            repartition: {
+                title: "Répartition analytique",
+                text: "Comparaison pondérée des pôles : Éducation (" + formatFrPercent(eduVolume, snap.totalVolume) + "), Structures & Communauté (" + formatFrPercent(gestionVolume, snap.totalVolume) + ")."
+            },
+            synthese: {
+                title: "Vue globale",
+                text: "Consolidation analytique : " + formatFrNumber(snap.totalUnits) + " unités recensées et " + formatFrNumber(snap.totalPeople) + " personnes encadrées."
+            }
+        };
+
+        var active = focusLabels[currentFocus] || focusLabels.synthese;
+        if (badge) badge.textContent = active.title;
+        if (desc) desc.textContent = active.text;
+        if (note) {
+            note.textContent = snap.sourceStatus + " — Volume total consolidé : " + formatFrNumber(snap.totalVolume) + ".";
+        }
+    }
+
+    function bindFirestoreListeners(db) {
+        var cfg = window.COMICO_FIREBASE_CONFIG || {};
+        var cols = cfg.collections || {};
+        var platformCol = cols.platform || "comico_platform";
+        var schoolsCol = cols.schools || "comico_schools";
+        var docIds = cols.platformDocs || [
+            "organs",
+            "mosques",
+            "members",
+            "leaders",
+            "finance",
+            "events",
+            "certificates",
+            "waqf",
+            "hajj",
+            "admin_settings",
+            "main_state"
+        ];
+
+        docIds.forEach(function (docId) {
+            var docRef = db.collection(platformCol).doc(docId);
+
+            docRef.get().then(function (snap) {
+                if (snap && snap.exists) {
+                    applyPlatformDocument(docId, snap.data());
+                }
+            }).catch(function () {});
+
+            docRef.onSnapshot(function (snap) {
+                if (snap && snap.exists) {
+                    applyPlatformDocument(docId, snap.data());
+                }
+            }, function () {});
+        });
+
+        var schoolsRef = db.collection(schoolsCol);
+
+        schoolsRef.get().then(function (snap) {
+            var list = [];
+            snap.forEach(function (docSnap) {
+                var d = docSnap.data() || {};
+                d._id = docSnap.id;
+                list.push(d);
+            });
+            schoolsStore = list;
+            recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_schools)");
+        }).catch(function () {});
+
+        schoolsRef.onSnapshot(function (snap) {
+            var list = [];
+            snap.forEach(function (docSnap) {
+                var d = docSnap.data() || {};
+                d._id = docSnap.id;
+                list.push(d);
+            });
+            schoolsStore = list;
+            recomputeFromStores("Données synchronisées en temps réel (Firestore • comico_schools)");
+        }, function () {});
+    }
+
+    function connectFirebase() {
+        var cfg = window.COMICO_FIREBASE_CONFIG || {};
+        if (!window.firebase || !cfg.projectId) {
+            recomputeFromStores("Configuration Firebase requise");
+            return;
+        }
+
+        try {
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+            if (typeof app.firestore !== "function") {
+                recomputeFromStores("Firestore non disponible");
+                return;
+            }
+
+            var db = firebase.firestore(app);
+
+            if (typeof app.auth === "function") {
+                var auth = firebase.auth(app);
+                auth.onAuthStateChanged(function (user) {
+                    if (user) {
+                        bindFirestoreListeners(db);
+                    }
+                });
+                auth.signInAnonymously().catch(function () {
+                    bindFirestoreListeners(db);
+                });
+            } else {
+                bindFirestoreListeners(db);
+            }
+        } catch (err) {
+            recomputeFromStores("Connexion Firebase en attente");
+        }
+    }
+
+    document.addEventListener("click", function (event) {
+        var panel = event.target.closest ? event.target.closest(".comico-stat-panel") : null;
+        if (panel) {
+            var key = panel.getAttribute("data-panel") || "synthese";
+            renderAnalytics(key);
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+            var panel = event.target.closest ? event.target.closest(".comico-stat-panel") : null;
+            if (panel) {
+                event.preventDefault();
+                var key = panel.getAttribute("data-panel") || "synthese";
+                renderAnalytics(key);
+            }
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+        renderAnalytics("synthese");
+        connectFirebase();
+    });
+})();
+
+(function () {
+    var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
+    var TESTIMONIALS_COL = "comicordc_testimonials";
+    var TESTIMONIALS_STORAGE = "comicordc_testimonials_v1";
+    var admCentralUnlocked = false;
+    var testimonialsListenersStarted = false;
+
+    var DEFAULT_TESTIMONIALS = [
+        {
+            id: "tem-1",
+            name: "Frère Rachid",
+            address: "Kinshasa",
+            comment: "La COMICO-RDC joue un rôle essentiel pour rassembler et guider notre communauté vers l'excellence.",
+            photo: "img/testimonial-1.jpg",
+            rating: 5,
+            createdAt: 1731456002000
+        },
+        {
+            id: "tem-2",
+            name: "Sœur Amina",
+            address: "Lubumbashi",
+            comment: "Des enseignements clairs et un encadrement formidable pour nos enfants.",
+            photo: "img/testimonial-2.jpg",
+            rating: 5,
+            createdAt: 1731456001000
+        }
+    ];
+
+    var testimonials = DEFAULT_TESTIMONIALS.slice();
+    var db = null;
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function normalizeAuthorKey(item) {
+        if (!item) return "";
+        var email = String(item.email || "").trim().toLowerCase();
+        if (email) return "email:" + email;
+        var name = String(item.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+        var address = String(item.address || "").trim().toLowerCase().replace(/\s+/g, " ");
+        return "author:" + name + "|" + address;
+    }
+
+    function deduplicateTestimonialsByUser(list) {
+        if (!Array.isArray(list)) return [];
+        var sorted = list.slice().sort(function (a, b) {
+            return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        var seen = {};
+        var unique = [];
+        sorted.forEach(function (item) {
+            var key = normalizeAuthorKey(item);
+            if (!key || seen[key]) return;
+            seen[key] = true;
+            unique.push(item);
+        });
+        return unique;
+    }
+
+    function requireAdmCentral() {
+        if (admCentralUnlocked) return true;
+        var code = window.prompt("Code secret Adm Central requis :");
+        if (code === null) return false;
+        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
+            window.alert("Code secret Adm Central incorrect.");
+            return false;
+        }
+        admCentralUnlocked = true;
+        return true;
+    }
+
+    function getDb() {
+        if (db) return db;
+        var cfg = window.COMICO_FIREBASE_CONFIG;
+        if (!window.firebase || !cfg || !cfg.projectId) return null;
+        try {
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+            db = firebase.firestore(app);
+            return db;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function fileToDataUrl(file, cb) {
+        if (!file) return cb("");
+        var reader = new FileReader();
+        reader.onload = function (ev) { cb(ev.target && ev.target.result ? ev.target.result : ""); };
+        reader.onerror = function () { cb(""); };
+        reader.readAsDataURL(file);
+    }
+
+    function loadLocalTestimonials() {
+        try {
+            var raw = localStorage.getItem(TESTIMONIALS_STORAGE);
+            var parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length) {
+                testimonials = deduplicateTestimonialsByUser(parsed);
+            }
+        } catch (_) {}
+    }
+
+    function saveLocalTestimonials() {
+        try { localStorage.setItem(TESTIMONIALS_STORAGE, JSON.stringify(testimonials)); } catch (_) {}
+    }
+
+    function renderStars(n) {
+        var count = Math.max(1, Math.min(5, Number(n) || 5));
+        var html = "";
+        for (var i = 1; i <= 5; i++) {
+            html += '<i class="' + (i <= count ? "fas" : "far") + ' fa-star text-primary me-1"></i>';
+        }
+        return html;
+    }
+
+    function renderTestimonials() {
+        var sec = document.getElementById("testimonial");
+        if (!sec) return;
+        var container = sec.querySelector(".container");
+        if (!container) return;
+
+        testimonials = deduplicateTestimonialsByUser(testimonials);
+
+        var carousel = container.querySelector(".testimonial-carousel");
+        if (carousel) {
+            if (window.jQuery && jQuery.fn && jQuery.fn.owlCarousel && jQuery(carousel).hasClass("owl-loaded")) {
+                jQuery(carousel).trigger("destroy.owl.carousel");
+            }
+            carousel.classList.remove("owl-carousel", "owl-theme", "owl-loaded", "owl-drag");
+            carousel.style.overflow = "hidden";
+            carousel.style.position = "relative";
+
+            var cardsHtml = testimonials.map(function (t) {
+                return (
+                    '<div class="testimonial-item bg-white border rounded p-4 shadow-sm flex-shrink-0" style="width: 340px; max-width: 85vw;">' +
+                        '<div class="d-flex mb-3">' +
+                            '<div class="position-relative">' +
+                                '<img src="' + escapeHtml(t.photo || "img/testimonial-1.jpg") + '" onerror="this.onerror=null;this.src=\'img/testimonial-1.jpg\';" class="img-fluid rounded-circle" style="width:64px;height:64px;object-fit:cover;" alt="' + escapeHtml(t.name) + '">' +
+                                '<div class="btn-md-square bg-primary rounded-circle position-absolute" style="top: 18px; left: -12px;">' +
+                                    '<i class="fa fa-quote-left text-dark"></i>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="ps-3 my-auto">' +
+                                '<h5 class="mb-0">' + escapeHtml(t.name) + '</h5>' +
+                                '<p class="m-0 small text-muted">' + escapeHtml(t.address || "") + '</p>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="testimonial-content">' +
+                            '<div class="d-flex align-items-center justify-content-between">' +
+                                '<div>' + renderStars(t.rating) + '</div>' +
+                                '<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 comico-del-testimonial" data-id="' + escapeHtml(t.id) + '" title="Supprimer (Adm Central seulement)">Supprimer</button>' +
+                            '</div>' +
+                            '<p class="fs-6 m-0 pt-3" style="white-space: pre-wrap;">' + escapeHtml(t.comment) + '</p>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join("");
+
+            var duration = Math.max(18, testimonials.length * 7);
+            carousel.innerHTML =
+                '<style>' +
+                    '@keyframes comicoMarqueeScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }' +
+                    '.comico-marquee-track { display: flex; gap: 24px; width: max-content; animation: comicoMarqueeScroll ' + duration + 's linear infinite; }' +
+                    '.comico-marquee-track:hover { animation-play-state: paused; }' +
+                '</style>' +
+                '<div class="comico-marquee-track">' + cardsHtml + (testimonials.length > 1 ? cardsHtml : "") + '</div>';
+
+            carousel.querySelectorAll(".comico-del-testimonial").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    if (!requireAdmCentral()) return;
+                    var id = btn.getAttribute("data-id");
+                    if (!id) return;
+                    if (!window.confirm("Supprimer ce témoignage définitivement ?")) return;
+                    testimonials = testimonials.filter(function (item) { return item.id !== id; });
+                    saveLocalTestimonials();
+                    renderTestimonials();
+                    var database = getDb();
+                    if (database) {
+                        database.collection(TESTIMONIALS_COL).doc(id).delete().catch(function () {});
+                    }
+                });
+            });
+        }
+
+        if (!document.getElementById("comicoTestimonialFormWrap")) {
+            var formWrap = document.createElement("div");
+            formWrap.id = "comicoTestimonialFormWrap";
+            formWrap.className = "mt-5 p-4 rounded bg-light border mx-auto";
+            formWrap.style.maxWidth = "780px";
+            formWrap.innerHTML =
+                '<h4 class="mb-3">Ajouter un témoignage</h4>' +
+                '<form id="comicoTestimonialForm" class="row g-3">' +
+                    '<div class="col-md-6"><input type="text" class="form-control" id="comicoTemName" required placeholder="Votre nom *"></div>' +
+                    '<div class="col-md-6"><input type="text" class="form-control" id="comicoTemAddress" required placeholder="Votre adresse (ex: Kinshasa, Gombe) *"></div>' +
+                    '<div class="col-md-6"><input type="file" accept="image/*" class="form-control" id="comicoTemPhotoFile"></div>' +
+                    '<div class="col-md-6">' +
+                        '<select class="form-select" id="comicoTemRating" required>' +
+                            '<option value="5" selected>5 étoiles (★★★★★)</option>' +
+                            '<option value="4">4 étoiles (★★★★☆)</option>' +
+                            '<option value="3">3 étoiles (★★★☆☆)</option>' +
+                            '<option value="2">2 étoiles (★★☆☆☆)</option>' +
+                            '<option value="1">1 étoile (★☆☆☆☆)</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div class="col-12"><textarea class="form-control" rows="3" id="comicoTemComment" required placeholder="Votre commentaire *"></textarea></div>' +
+                    '<div class="col-12 d-flex flex-wrap align-items-center gap-2">' +
+                        '<button type="submit" class="btn btn-primary px-4">Publier le témoignage</button>' +
+                        '<span id="comicoTemFeedback" class="small"></span>' +
+                    '</div>' +
+                '</form>';
+            container.appendChild(formWrap);
+
+            document.getElementById("comicoTestimonialForm").addEventListener("submit", function (e) {
+                e.preventDefault();
+                var name = document.getElementById("comicoTemName").value.trim();
+                var address = document.getElementById("comicoTemAddress").value.trim();
+                var comment = document.getElementById("comicoTemComment").value.trim();
+                var rating = Number(document.getElementById("comicoTemRating").value) || 5;
+                var file = document.getElementById("comicoTemPhotoFile").files[0];
+                var fb = document.getElementById("comicoTemFeedback");
+                if (!name || !address || !comment) return;
+
+                function publish(photoUrl) {
+                    var candidate = {
+                        id: "tem-" + Date.now(),
+                        name: name,
+                        address: address,
+                        comment: comment,
+                        photo: photoUrl || "img/testimonial-1.jpg",
+                        rating: rating,
+                        createdAt: Date.now()
+                    };
+                    var candidateKey = normalizeAuthorKey(candidate);
+                    var replacedItems = testimonials.filter(function (oldItem) {
+                        return normalizeAuthorKey(oldItem) === candidateKey;
+                    });
+
+                    testimonials = deduplicateTestimonialsByUser([candidate].concat(testimonials));
+                    saveLocalTestimonials();
+                    renderTestimonials();
+
+                    var database = getDb();
+                    if (database) {
+                        var batch = database.batch();
+                        replacedItems.forEach(function (oldItem) {
+                            if (oldItem && oldItem.id) {
+                                batch.delete(database.collection(TESTIMONIALS_COL).doc(oldItem.id));
+                            }
+                        });
+                        batch.set(database.collection(TESTIMONIALS_COL).doc(candidate.id), candidate);
+                        batch.commit().catch(function () {});
+                    }
+                    document.getElementById("comicoTestimonialForm").reset();
+                    if (fb) {
+                        fb.className = "small text-success";
+                        fb.textContent = replacedItems.length
+                            ? "Témoignage mis à jour (un seul affichage par utilisateur)."
+                            : "Témoignage publié.";
+                    }
+                }
+
+                if (file) {
+                    fileToDataUrl(file, publish);
+                } else {
+                    publish("img/testimonial-1.jpg");
+                }
+            });
+        }
+    }
+
+    function startSync() {
+        var database = getDb();
+        if (!database) return;
+
+        var bind = function () {
+            if (!testimonialsListenersStarted) {
+                testimonialsListenersStarted = true;
+                database.collection(TESTIMONIALS_COL).onSnapshot(function (snap) {
+                    if (snap.empty) return;
+                    var list = [];
+                    snap.forEach(function (doc) {
+                        list.push(Object.assign({ id: doc.id }, doc.data() || {}));
+                    });
+                    testimonials = deduplicateTestimonialsByUser(list);
+                    saveLocalTestimonials();
+                    renderTestimonials();
+                }, function () {});
+            }
+        };
+
+        try {
+            var app = firebase.app();
+            if (typeof app.auth === "function") {
+                var auth = firebase.auth(app);
+                auth.onAuthStateChanged(function (u) { if (u) bind(); });
+                auth.signInAnonymously().catch(bind);
+            } else {
+                bind();
+            }
+        } catch (_) {
+            bind();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        loadLocalTestimonials();
+        renderTestimonials();
+        startSync();
+    });
+})();
+        </script>
+        </body>
 
 </html>
