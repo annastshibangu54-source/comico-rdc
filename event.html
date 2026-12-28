@@ -134,15 +134,15 @@
             background: #9aaab8;
         }
 
-        /* Fix menu burger mobile stable */
-        #navbarCollapse.collapse:not(.show) {
-            display: none !important;
-        }
-        #navbarCollapse.collapsing {
-            display: block !important;
-        }
-        #navbarCollapse.collapse.show {
-            display: block !important;
+        /* Fix menu burger mobile : ouverture/fermeture propre */
+        @media (max-width: 991.98px) {
+            #navbarCollapse {
+                display: none;
+            }
+            #navbarCollapse.show,
+            #navbarCollapse.collapsing {
+                display: block;
+            }
         }
     </style>
 </head>
@@ -584,7 +584,7 @@
                 }, 250);
             }
 
-            // Stabilisation du menu burger (empêche le double toggle avec main.js / Bootstrap)
+            // Fix menu burger : toggle direct sans conflit avec Bootstrap / main.js
             const navbarToggler = document.querySelector('.navbar-toggler[data-bs-target="#navbarCollapse"]');
             const navbarCollapseEl = document.getElementById('navbarCollapse');
             if (navbarToggler && navbarCollapseEl) {
@@ -592,11 +592,13 @@
                 navbarToggler.addEventListener('click', (e) => {
                     e.preventDefault();
                     e.stopImmediatePropagation();
-                    if (window.bootstrap && window.bootstrap.Collapse) {
-                        const inst = window.bootstrap.Collapse.getOrCreateInstance(navbarCollapseEl, { toggle: false });
-                        inst.toggle();
+                    const isOpen = navbarCollapseEl.classList.contains('show');
+                    if (isOpen) {
+                        navbarCollapseEl.classList.remove('show');
+                        navbarToggler.setAttribute('aria-expanded', 'false');
                     } else {
-                        navbarCollapseEl.classList.toggle('show');
+                        navbarCollapseEl.classList.add('show');
+                        navbarToggler.setAttribute('aria-expanded', 'true');
                     }
                 }, true);
             }
