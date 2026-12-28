@@ -133,6 +133,17 @@
         .comico-modal-backdrop ::-webkit-scrollbar-thumb:hover {
             background: #9aaab8;
         }
+
+        /* Fix menu burger mobile stable */
+        #navbarCollapse.collapse:not(.show) {
+            display: none !important;
+        }
+        #navbarCollapse.collapsing {
+            display: block !important;
+        }
+        #navbarCollapse.collapse.show {
+            display: block !important;
+        }
     </style>
 </head>
 
@@ -182,7 +193,7 @@
                     <img src="img/logo1.png" alt="Logo COMICO-RDC" class="me-2" style="height: 45px; width: auto;">
                     <h1 class="mb-0">COMICO<span class="text-primary">RDC</span></h1>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse">
+                <button class="navbar-toggler" type="button" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="fa fa-bars text-primary"></span>
                 </button>
                 <div class="collapse navbar-collapse bg-white" id="navbarCollapse">
@@ -572,6 +583,24 @@
                     spinner.style.display = 'none';
                 }, 250);
             }
+
+            // Stabilisation du menu burger (empêche le double toggle avec main.js / Bootstrap)
+            const navbarToggler = document.querySelector('.navbar-toggler[data-bs-target="#navbarCollapse"]');
+            const navbarCollapseEl = document.getElementById('navbarCollapse');
+            if (navbarToggler && navbarCollapseEl) {
+                $(navbarToggler).off('click');
+                navbarToggler.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    if (window.bootstrap && window.bootstrap.Collapse) {
+                        const inst = window.bootstrap.Collapse.getOrCreateInstance(navbarCollapseEl, { toggle: false });
+                        inst.toggle();
+                    } else {
+                        navbarCollapseEl.classList.toggle('show');
+                    }
+                }, true);
+            }
+
             loadEvents();
             loadParticipationsLocal();
             renderAll();
