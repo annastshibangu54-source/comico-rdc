@@ -677,6 +677,20 @@
                 return firebase.firestore(app);
             }
 
+            function withAuth(cb) {
+                var cfg = window.COMICO_FIREBASE_CONFIG;
+                if (!window.firebase || !cfg || !cfg.projectId) return cb(null);
+                var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                var database = firebase.firestore(app);
+                if (typeof app.auth === "function") {
+                    var auth = firebase.auth(app);
+                    if (auth.currentUser) return cb(database);
+                    auth.signInAnonymously().then(function () { cb(database); }).catch(function () { cb(database); });
+                } else {
+                    cb(database);
+                }
+            }
+
             function refreshCount(db) {
                 db.collection("newsletter_subscribers").get().then(function (snap) {
                     counter.textContent = "Inscrits enregistrés : " + snap.size;
@@ -917,12 +931,11 @@
             }
 
             function saveMessage(senderRole) {
-                var db = getDb();
                 var selectEl = document.getElementById("newsletter-msg-recipient");
                 var subjectEl = document.getElementById("newsletter-msg-subject");
                 var bodyEl = document.getElementById("newsletter-msg-body");
                 var feedbackEl = document.getElementById("newsletter-msg-feedback");
-                if (!db || !selectEl || !subjectEl || !bodyEl || !feedbackEl) return;
+                if (!selectEl || !subjectEl || !bodyEl || !feedbackEl) return;
 
                 var email = (selectEl.value || "").trim().toLowerCase();
                 var subject = (subjectEl.value || "").trim();
@@ -939,27 +952,30 @@
                     return;
                 }
 
-                db.collection("newsletter_messages").add({
-                    email: email,
-                    sender: senderRole,
-                    subject: subject,
-                    body: body,
-                    status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
-                    createdAt: Date.now()
-                }).then(function () {
-                    feedbackEl.className = "small mb-2 text-success";
-                    feedbackEl.textContent = senderRole === "admin"
-                        ? "Message de l'Admin Central enregistré (en attente de réponse de " + email + ")."
-                        : "Réponse du concerné (" + email + ") ajoutée au fil d'échange.";
-                    bodyEl.value = "";
-                    if (senderRole === "admin") subjectEl.value = "";
-                    renderThread(db, email);
-                    if (subscriberActiveEmail === email) {
-                        renderSubscriberThread(db, email);
-                    }
-                }).catch(function () {
-                    feedbackEl.className = "small mb-2 text-danger";
-                    feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
+                withAuth(function (db) {
+                    if (!db) return;
+                    db.collection("newsletter_messages").add({
+                        email: email,
+                        sender: senderRole,
+                        subject: subject,
+                        body: body,
+                        status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
+                        createdAt: Date.now()
+                    }).then(function () {
+                        feedbackEl.className = "small mb-2 text-success";
+                        feedbackEl.textContent = senderRole === "admin"
+                            ? "Message de l'Admin Central enregistré (en attente de réponse de " + email + ")."
+                            : "Réponse du concerné (" + email + ") ajoutée au fil d'échange.";
+                        bodyEl.value = "";
+                        if (senderRole === "admin") subjectEl.value = "";
+                        renderThread(db, email);
+                        if (subscriberActiveEmail === email) {
+                            renderSubscriberThread(db, email);
+                        }
+                    }).catch(function () {
+                        feedbackEl.className = "small mb-2 text-danger";
+                        feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
+                    });
                 });
             }
 
@@ -976,8 +992,7 @@
                         lookupInput.value = subscriberActiveEmail;
                     }
                     if (lookupInput && lookupInput.value.trim()) {
-                        var db = getDb();
-                        if (db) renderSubscriberThread(db, lookupInput.value.trim());
+                        withAuth(function (db) { if (db) renderSubscriberThread(db, lookupInput.value.trim()); });
                     }
                 });
             }
@@ -991,9 +1006,8 @@
             if (subLoadBtn) {
                 subLoadBtn.addEventListener("click", function () {
                     var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    var db = getDb();
-                    if (db && lookupInput) {
-                        renderSubscriberThread(db, lookupInput.value);
+                    if (lookupInput) {
+                        withAuth(function (db) { if (db) renderSubscriberThread(db, lookupInput.value); });
                     }
                 });
             }
@@ -1003,8 +1017,7 @@
                     var lookupInput = document.getElementById("newsletter-sub-lookup-email");
                     var replyInput = document.getElementById("newsletter-sub-reply-body");
                     var feedbackEl = document.getElementById("newsletter-sub-feedback");
-                    var db = getDb();
-                    if (!db || !lookupInput || !replyInput || !feedbackEl) return;
+                    if (!lookupInput || !replyInput || !feedbackEl) return;
 
                     var email = (lookupInput.value || subscriberActiveEmail || "").trim().toLowerCase();
                     var body = (replyInput.value || "").trim();
@@ -1020,24 +1033,27 @@
                         return;
                     }
 
-                    db.collection("newsletter_messages").add({
-                        email: email,
-                        sender: "subscriber",
-                        subject: "Réponse du concerné",
-                        body: body,
-                        status: "Réponse reçue",
-                        createdAt: Date.now()
-                    }).then(function () {
-                        replyInput.value = "";
-                        feedbackEl.className = "small mb-2 text-success";
-                        feedbackEl.textContent = "Votre réponse a été envoyée à l'Admin Central.";
-                        renderSubscriberThread(db, email);
-                        if (adminUnlocked && selectedEmail === email) {
-                            renderThread(db, email);
-                        }
-                    }).catch(function () {
-                        feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
+                    withAuth(function (db) {
+                        if (!db) return;
+                        db.collection("newsletter_messages").add({
+                            email: email,
+                            sender: "subscriber",
+                            subject: "Réponse du concerné",
+                            body: body,
+                            status: "Réponse reçue",
+                            createdAt: Date.now()
+                        }).then(function () {
+                            replyInput.value = "";
+                            feedbackEl.className = "small mb-2 text-success";
+                            feedbackEl.textContent = "Votre réponse a été envoyée à l'Admin Central.";
+                            renderSubscriberThread(db, email);
+                            if (adminUnlocked && selectedEmail === email) {
+                                renderThread(db, email);
+                            }
+                        }).catch(function () {
+                            feedbackEl.className = "small mb-2 text-danger";
+                            feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
+                        });
                     });
                 });
             }
@@ -1062,8 +1078,7 @@
                         adminUnlocked = true;
                     }
                     adminPanel.classList.remove("d-none");
-                    var db = getDb();
-                    if (db) renderSubscribersList(db);
+                    withAuth(function (db) { if (db) renderSubscribersList(db); });
                 });
             }
 
@@ -1076,8 +1091,7 @@
             if (recipientSelect) {
                 recipientSelect.addEventListener("change", function () {
                     selectedEmail = recipientSelect.value || "";
-                    var db = getDb();
-                    if (db) renderThread(db, selectedEmail);
+                    withAuth(function (db) { if (db) renderThread(db, selectedEmail); });
                 });
             }
 
@@ -1112,8 +1126,7 @@
                 });
             }
 
-            var initDb = getDb();
-            if (initDb) refreshCount(initDb);
+            withAuth(function (db) { if (db) refreshCount(db); });
 
             button.addEventListener("click", function () {
                 var email = (input.value || "").trim().toLowerCase();
@@ -1123,34 +1136,36 @@
                     return;
                 }
 
-                var db = getDb();
-                if (!db) {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Service d'inscription indisponible.";
-                    return;
-                }
-
                 button.disabled = true;
-                db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
-                    email: email,
-                    source: "comico-rdc-footer",
-                    createdAt: Date.now()
-                }, { merge: true }).then(function () {
-                    status.className = "small mt-2 text-success";
-                    status.textContent = "Inscription enregistrée : " + email;
-                    subscriberActiveEmail = email;
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    if (lookupInput) lookupInput.value = email;
-                    input.value = "";
-                    refreshCount(db);
-                    if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
-                        renderSubscribersList(db);
+                withAuth(function (db) {
+                    if (!db) {
+                        status.className = "small mt-2 text-danger";
+                        status.textContent = "Service d'inscription indisponible.";
+                        button.disabled = false;
+                        return;
                     }
-                }).catch(function () {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
-                }).finally(function () {
-                    button.disabled = false;
+
+                    db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+                        email: email,
+                        source: "comico-rdc-footer",
+                        createdAt: Date.now()
+                    }, { merge: true }).then(function () {
+                        status.className = "small mt-2 text-success";
+                        status.textContent = "Inscription enregistrée : " + email;
+                        subscriberActiveEmail = email;
+                        var lookupInput = document.getElementById("newsletter-sub-lookup-email");
+                        if (lookupInput) lookupInput.value = email;
+                        input.value = "";
+                        refreshCount(db);
+                        if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
+                            renderSubscribersList(db);
+                        }
+                    }).catch(function () {
+                        status.className = "small mt-2 text-danger";
+                        status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
+                    }).finally(function () {
+                        button.disabled = false;
+                    });
                 });
             });
         })();
@@ -1188,6 +1203,9 @@
                 collections: {
                     platform: "comico_platform",
                     schools: "comico_schools",
+                    testimonials: "comicordc_testimonials",
+                    newsletterSubscribers: "newsletter_subscribers",
+                    newsletterMessages: "newsletter_messages",
                     platformDocs: [
                         "organs",
                         "mosques",
