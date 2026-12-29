@@ -1121,11 +1121,17 @@
                 '</div>' +
             '</div>' +
             '<div id="newsletter-admin-body" class="d-none">' +
+                '<div class="mb-2">' +
+                    '<select id="newsletter-admin-select" class="form-select form-select-sm bg-black text-light border-secondary">' +
+                        '<option value="">-- Choisir un e-mail enregistré --</option>' +
+                    '</select>' +
+                '</div>' +
                 '<div class="row g-2">' +
                     '<div class="col-md-5">' +
                         '<div id="newsletter-admin-list" class="list-group list-group-flush small" style="max-height:220px;overflow-y:auto;"></div>' +
                     '</div>' +
                     '<div class="col-md-7">' +
+                        '<div id="newsletter-admin-target" class="small text-warning mb-1">Aucun destinataire sélectionné</div>' +
                         '<div id="newsletter-thread-container" class="bg-black border border-secondary rounded p-2 mb-2 small text-light" style="max-height:180px;overflow-y:auto;">Sélectionnez un abonné.</div>' +
                         '<div class="input-group input-group-sm">' +
                             '<input type="text" id="newsletter-admin-reply" class="form-control" placeholder="Écrire une réponse...">' +
@@ -1138,6 +1144,14 @@
 
         function esc(v) {
             return String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        function decodeDocEmail(docId) {
+            try {
+                return decodeURIComponent(String(docId || "")).trim().toLowerCase();
+            } catch (e) {
+                return String(docId || "").trim().toLowerCase();
+            }
         }
 
         var authPromise = null;
@@ -1179,6 +1193,27 @@
             targetEl.scrollTop = targetEl.scrollHeight;
         }
 
+        function selectAdminSubscriber(email) {
+            selectedEmail = String(email || "").trim().toLowerCase();
+            var selectEl = document.getElementById("newsletter-admin-select");
+            var targetEl = document.getElementById("newsletter-admin-target");
+            var listEl = document.getElementById("newsletter-admin-list");
+
+            if (selectEl) selectEl.value = selectedEmail;
+            if (targetEl) {
+                targetEl.textContent = selectedEmail ? ("Répondre à : " + selectedEmail) : "Aucun destinataire sélectionné";
+            }
+            if (listEl) {
+                listEl.querySelectorAll("button[data-email]").forEach(function (btn) {
+                    var isMatch = btn.getAttribute("data-email") === selectedEmail;
+                    btn.classList.toggle("active", isMatch);
+                });
+            }
+
+            var found = subscribersCache.find(function (x) { return x.email === selectedEmail; });
+            renderThread(document.getElementById("newsletter-thread-container"), found ? found.messages : []);
+        }
+
         function loadSubscriberThread(email) {
             var clean = (email || "").trim().toLowerCase();
             var threadEl = document.getElementById("newsletter-sub-thread");
@@ -1207,6 +1242,7 @@
         function loadAdminSubscribers() {
             var db = getDb();
             var listEl = document.getElementById("newsletter-admin-list");
+            var selectEl = document.getElementById("newsletter-admin-select");
             if (!db || !listEl) return;
             var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
             ensureCompatAuth(app).then(function () {
@@ -1215,30 +1251,41 @@
                 subscribersCache = [];
                 snap.forEach(function (d) {
                     var item = d.data() || {};
-                    item.email = item.email || decodeURIComponent(d.id);
+                    var emailVal = String(item.email || decodeDocEmail(d.id)).trim().toLowerCase();
+                    if (!emailVal) return;
+                    item.email = emailVal;
                     subscribersCache.push(item);
                 });
                 subscribersCache.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+
+                if (selectEl) {
+                    selectEl.innerHTML = '<option value="">-- Choisir un e-mail enregistré --</option>' +
+                        subscribersCache.map(function (s) {
+                            return '<option value="' + esc(s.email) + '">' + esc(s.email) + '</option>';
+                        }).join("");
+                }
+
                 if (!subscribersCache.length) {
                     listEl.innerHTML = '<div class="text-secondary p-2">Aucun inscrit.</div>';
+                    selectAdminSubscriber("");
                     return;
                 }
+
                 listEl.innerHTML = subscribersCache.map(function (s) {
                     var active = s.email === selectedEmail ? " active" : "";
                     return '<button type="button" class="list-group-item list-group-item-action bg-dark text-light border-secondary' + active + '" data-email="' + esc(s.email) + '">' + esc(s.email) + '</button>';
                 }).join("");
+
                 listEl.querySelectorAll("button[data-email]").forEach(function (btn) {
                     btn.addEventListener("click", function () {
-                        selectedEmail = btn.getAttribute("data-email");
-                        loadAdminSubscribers();
-                        var found = subscribersCache.find(function (x) { return x.email === selectedEmail; });
-                        renderThread(document.getElementById("newsletter-thread-container"), found ? found.messages : []);
+                        selectAdminSubscriber(btn.getAttribute("data-email"));
                     });
                 });
-                if (!selectedEmail) {
-                    selectedEmail = subscribersCache[0].email;
-                    renderThread(document.getElementById("newsletter-thread-container"), subscribersCache[0].messages || []);
-                }
+
+                var exists = selectedEmail && subscribersCache.some(function (x) { return x.email === selectedEmail; });
+                selectAdminSubscriber(exists ? selectedEmail : subscribersCache[0].email);
+            }).catch(function () {
+                listEl.innerHTML = '<div class="text-danger p-2">Erreur de chargement des abonnés.</div>';
             });
         }
 
@@ -1277,6 +1324,7 @@
                 document.getElementById("newsletter-sub-email").value = email;
                 input.value = "";
                 refreshCount(db);
+                if (adminUnlocked) loadAdminSubscribers();
             }).catch(function () {
                 status.className = "small mt-2 text-danger";
                 status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
@@ -1318,12 +1366,13 @@
                         var cur = snap.exists ? (snap.data() || {}) : { email: email, createdAt: Date.now() };
                         var msgs = Array.isArray(cur.messages) ? cur.messages : [];
                         msgs.push({ sender: "subscriber", text: text, createdAt: Date.now() });
-                        tx.set(ref, Object.assign({}, cur, { messages: msgs }), { merge: true });
+                        tx.set(ref, Object.assign({}, cur, { email: email, messages: msgs }), { merge: true });
                     });
                 });
             }).then(function () {
                 msgInput.value = "";
                 loadSubscriberThread(email);
+                if (adminUnlocked) loadAdminSubscribers();
             });
         });
 
@@ -1347,30 +1396,38 @@
                 return;
             }
             adminUnlocked = true;
+            status.textContent = "";
             document.getElementById("newsletter-admin-auth").classList.add("d-none");
             document.getElementById("newsletter-admin-body").classList.remove("d-none");
             loadAdminSubscribers();
         });
 
+        document.getElementById("newsletter-admin-select").addEventListener("change", function (e) {
+            selectAdminSubscriber(e.target.value);
+        });
+
         document.getElementById("newsletter-admin-send").addEventListener("click", function () {
-            if (!adminUnlocked || !selectedEmail) return;
+            var selectEl = document.getElementById("newsletter-admin-select");
+            var targetEmail = (selectEl && selectEl.value ? selectEl.value : selectedEmail || "").trim().toLowerCase();
+            if (!adminUnlocked || !targetEmail) return;
             var replyInput = document.getElementById("newsletter-admin-reply");
             var text = (replyInput.value || "").trim();
             if (!text) return;
             var db = getDb();
             if (!db) return;
-            var ref = db.collection("newsletter_subscribers").doc(docIdForEmail(selectedEmail));
+            var ref = db.collection("newsletter_subscribers").doc(docIdForEmail(targetEmail));
             var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
             ensureCompatAuth(app).then(function () {
                 return db.runTransaction(function (tx) {
                     return tx.get(ref).then(function (snap) {
-                        var cur = snap.exists ? (snap.data() || {}) : { email: selectedEmail, createdAt: Date.now() };
+                        var cur = snap.exists ? (snap.data() || {}) : { email: targetEmail, createdAt: Date.now() };
                         var msgs = Array.isArray(cur.messages) ? cur.messages : [];
                         msgs.push({ sender: "admin", text: text, createdAt: Date.now() });
-                        tx.set(ref, Object.assign({}, cur, { messages: msgs }), { merge: true });
+                        tx.set(ref, Object.assign({}, cur, { email: targetEmail, messages: msgs }), { merge: true });
                     });
                 });
             }).then(function () {
+                selectedEmail = targetEmail;
                 replyInput.value = "";
                 loadAdminSubscribers();
             });
