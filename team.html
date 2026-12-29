@@ -952,6 +952,317 @@
             });
         })();
         </script>
+        <script>
+        (function () {
+    var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
+    var TEAM_COL = "comicordc_team_authorities";
+    var TEAM_STORAGE = "comicordc_team_authorities_v1";
+    var admCentralUnlocked = false;
+    var teamListenersStarted = false;
+    var db = null;
+
+    var DEFAULT_TEAM = [
+        {
+            slot: 0,
+            name: "Annas TSHIBANGU",
+            role: "Président",
+            bio: "Dirigeant et coordonnateur des activités administratives et religieuses pour l'épanouissement de la communauté.",
+            image: "img/annas.jpg"
+        },
+        {
+            slot: 1,
+            name: "Mustafa Kamal",
+            role: "Imam",
+            bio: "",
+            image: "img/team-2.jpg"
+        },
+        {
+            slot: 2,
+            name: "Nahiyan Momen",
+            role: "Enseignant",
+            bio: "",
+            image: "img/team-3.jpg"
+        },
+        {
+            slot: 3,
+            name: "Asfaque Ali",
+            role: "Bénévole",
+            bio: "",
+            image: "img/team-4.jpg"
+        }
+    ];
+
+    var teamAuthorities = DEFAULT_TEAM.slice();
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function requireAdmCentral() {
+        if (admCentralUnlocked) return true;
+        var code = window.prompt("Code secret Adm Central requis :");
+        if (code === null) return false;
+        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
+            window.alert("Code secret Adm Central incorrect.");
+            return false;
+        }
+        admCentralUnlocked = true;
+        return true;
+    }
+
+    function getDb() {
+        if (db) return db;
+        var cfg = window.COMICO_FIREBASE_CONFIG;
+        if (!window.firebase || !cfg || !cfg.projectId) return null;
+        try {
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+            db = firebase.firestore(app);
+            return db;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function fileToDataUrl(file, cb) {
+        if (!file) return cb("");
+        var reader = new FileReader();
+        reader.onload = function (ev) { cb(ev.target && ev.target.result ? ev.target.result : ""); };
+        reader.onerror = function () { cb(""); };
+        reader.readAsDataURL(file);
+    }
+
+    function loadLocalTeam() {
+        try {
+            var raw = localStorage.getItem(TEAM_STORAGE);
+            var parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length === 4) {
+                teamAuthorities = parsed;
+            }
+        } catch (_) {}
+    }
+
+    function saveLocalTeam() {
+        try { localStorage.setItem(TEAM_STORAGE, JSON.stringify(teamAuthorities)); } catch (_) {}
+    }
+
+    function renderTeam() {
+        var teamSec = document.getElementById("team");
+        if (!teamSec) return;
+        var container = teamSec.querySelector(".container");
+        if (!container) return;
+
+        var lead = teamAuthorities[0] || DEFAULT_TEAM[0];
+        var subMembers = [
+            teamAuthorities[1] || DEFAULT_TEAM[1],
+            teamAuthorities[2] || DEFAULT_TEAM[2],
+            teamAuthorities[3] || DEFAULT_TEAM[3]
+        ];
+
+        var row = container.querySelector(".row.g-5");
+        if (row) {
+            row.innerHTML =
+                '<div class="col-lg-4 col-xl-5">' +
+                    '<div class="team-img">' +
+                        '<img src="' + escapeHtml(lead.image || "img/annas.jpg") + '" onerror="this.onerror=null;this.src=\'img/annas.jpg\';" class="img-fluid w-100" alt="' + escapeHtml(lead.name) + '">' +
+                    '</div>' +
+                '</div>' +
+                '<div class="col-lg-8 col-xl-7">' +
+                    '<div class="team-item">' +
+                        '<h1>' + escapeHtml(lead.name) + '</h1>' +
+                        '<h5 class="fw-normal fst-italic text-primary mb-4">' + escapeHtml(lead.role) + '</h5>' +
+                        '<p class="mb-4">' + escapeHtml(lead.bio || "Dirigeant et coordonnateur des activités administratives et religieuses pour l'épanouissement de la communauté.") + '</p>' +
+                        '<div class="team-icon d-flex pb-4 mb-4 border-bottom border-primary">' +
+                            '<a class="btn btn-primary btn-lg-square me-2" href="#"><i class="fab fa-facebook-f"></i></a>' +
+                            '<a class="btn btn-primary btn-lg-square me-2" href="#"><i class="fab fa-twitter"></i></a>' +
+                            '<a href="#" class="btn btn-primary btn-lg-square me-2"><i class="fab fa-instagram"></i></a>' +
+                            '<a href="#" class="btn btn-primary btn-lg-square"><i class="fab fa-linkedin-in"></i></a>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="row g-4">' +
+                        subMembers.map(function (m) {
+                            return (
+                                '<div class="col-md-4">' +
+                                    '<div class="team-item">' +
+                                        '<img src="' + escapeHtml(m.image || "img/team-2.jpg") + '" onerror="this.onerror=null;this.src=\'img/team-2.jpg\';" class="img-fluid w-100" alt="' + escapeHtml(m.name) + '">' +
+                                        '<div class="team-content text-dark text-center py-3">' +
+                                            '<div class="team-content-inner">' +
+                                                '<h5 class="mb-0">' + escapeHtml(m.name) + '</h5>' +
+                                                '<p class="text-dark">' + escapeHtml(m.role) + '</p>' +
+                                            '</div>' +
+                                        '</div>' +
+                                    '</div>' +
+                                '</div>'
+                            );
+                        }).join("") +
+                    '</div>' +
+                '</div>';
+        }
+
+        var adminBox = document.getElementById("comicoTeamAdminBox");
+        if (!adminBox) {
+            adminBox = document.createElement("div");
+            adminBox.id = "comicoTeamAdminBox";
+            adminBox.className = "mt-4 text-center";
+            adminBox.innerHTML =
+                '<button type="button" id="comicoTeamAdminToggle" class="btn btn-outline-dark btn-sm"><i class="fa fa-user-shield me-1"></i>Admin : Modifier / Remplacer les 4 autorités</button>' +
+                '<div id="comicoTeamAdminPanel" class="mt-3 p-4 rounded bg-light border text-start d-none">' +
+                    '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
+                        '<strong>Gestion des 4 autorités de l\'équipe</strong>' +
+                        '<button type="button" id="comicoTeamAdminClose" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
+                    '</div>' +
+                    '<div id="comicoTeamAdminForms" class="row g-3"></div>' +
+                    '<div class="mt-3 d-flex align-items-center gap-2">' +
+                        '<button type="button" id="comicoTeamSaveAll" class="btn btn-primary btn-sm">Enregistrer & Publier</button>' +
+                        '<span id="comicoTeamAdminFeedback" class="small"></span>' +
+                    '</div>' +
+                '</div>';
+            container.appendChild(adminBox);
+
+            document.getElementById("comicoTeamAdminToggle").addEventListener("click", function () {
+                if (!requireAdmCentral()) return;
+                var panel = document.getElementById("comicoTeamAdminPanel");
+                panel.classList.toggle("d-none");
+                if (!panel.classList.contains("d-none")) buildTeamAdminForms();
+            });
+
+            document.getElementById("comicoTeamAdminClose").addEventListener("click", function () {
+                document.getElementById("comicoTeamAdminPanel").classList.add("d-none");
+            });
+
+            document.getElementById("comicoTeamSaveAll").addEventListener("click", function () {
+                if (!requireAdmCentral()) return;
+                saveTeamFromForms();
+            });
+        }
+    }
+
+    function buildTeamAdminForms() {
+        var wrap = document.getElementById("comicoTeamAdminForms");
+        if (!wrap) return;
+        wrap.innerHTML = [0, 1, 2, 3].map(function (i) {
+            var m = teamAuthorities[i] || DEFAULT_TEAM[i];
+            return (
+                '<div class="col-md-6">' +
+                    '<div class="p-3 bg-white border rounded h-100">' +
+                        '<div class="fw-bold text-primary mb-2">Autorité #' + (i + 1) + (i === 0 ? " (Responsable principal)" : "") + '</div>' +
+                        '<div class="mb-2"><input type="text" class="form-control form-control-sm team-name-inp" data-slot="' + i + '" value="' + escapeHtml(m.name) + '" placeholder="Nom complet"></div>' +
+                        '<div class="mb-2"><input type="text" class="form-control form-control-sm team-role-inp" data-slot="' + i + '" value="' + escapeHtml(m.role) + '" placeholder="Fonction / Titre"></div>' +
+                        (i === 0
+                            ? '<div class="mb-2"><textarea class="form-control form-control-sm team-bio-inp" rows="2" placeholder="Biographie courte">' + escapeHtml(m.bio || "") + '</textarea></div>'
+                            : '') +
+                        '<div class="mb-2"><input type="text" class="form-control form-control-sm team-img-url" data-slot="' + i + '" value="' + escapeHtml(m.image && m.image.indexOf("data:") !== 0 ? m.image : "") + '" placeholder="URL photo (optionnel)"></div>' +
+                        '<div><input type="file" accept="image/*" class="form-control form-control-sm team-img-file" data-slot="' + i + '"></div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }).join("");
+    }
+
+    function saveTeamFromForms() {
+        var fb = document.getElementById("comicoTeamAdminFeedback");
+        var next = [];
+        var pending = 4;
+
+        function finalize() {
+            teamAuthorities = next;
+            saveLocalTeam();
+            renderTeam();
+            var database = getDb();
+            if (database) {
+                var batch = database.batch();
+                next.forEach(function (item, idx) {
+                    var ref = database.collection(TEAM_COL).doc("authority-" + idx);
+                    batch.set(ref, Object.assign({}, item, { slot: idx, updatedAt: Date.now() }), { merge: true });
+                });
+                batch.commit().catch(function () {});
+            }
+            if (fb) {
+                fb.className = "small text-success";
+                fb.textContent = "Les 4 autorités ont été mises à jour et publiées.";
+            }
+        }
+
+        [0, 1, 2, 3].forEach(function (i) {
+            var nameEl = document.querySelector('.team-name-inp[data-slot="' + i + '"]');
+            var roleEl = document.querySelector('.team-role-inp[data-slot="' + i + '"]');
+            var urlEl = document.querySelector('.team-img-url[data-slot="' + i + '"]');
+            var fileEl = document.querySelector('.team-img-file[data-slot="' + i + '"]');
+            var bioEl = i === 0 ? document.querySelector(".team-bio-inp") : null;
+            var prev = teamAuthorities[i] || DEFAULT_TEAM[i];
+
+            var entry = {
+                slot: i,
+                name: nameEl ? nameEl.value.trim() || prev.name : prev.name,
+                role: roleEl ? roleEl.value.trim() || prev.role : prev.role,
+                bio: bioEl ? bioEl.value.trim() : (prev.bio || ""),
+                image: (urlEl && urlEl.value.trim()) ? urlEl.value.trim() : prev.image
+            };
+
+            var file = fileEl && fileEl.files && fileEl.files[0];
+            if (file) {
+                fileToDataUrl(file, function (dataUrl) {
+                    if (dataUrl) entry.image = dataUrl;
+                    next[i] = entry;
+                    pending--;
+                    if (pending === 0) finalize();
+                });
+            } else {
+                next[i] = entry;
+                pending--;
+                if (pending === 0) finalize();
+            }
+        });
+    }
+
+    function startTeamSync() {
+        var database = getDb();
+        if (!database || teamListenersStarted) return;
+
+        var bind = function () {
+            if (teamListenersStarted) return;
+            teamListenersStarted = true;
+            database.collection(TEAM_COL).onSnapshot(function (snap) {
+                if (snap.empty) return;
+                var map = {};
+                snap.forEach(function (doc) {
+                    var d = doc.data() || {};
+                    var slot = typeof d.slot === "number" ? d.slot : Number(doc.id.replace("authority-", ""));
+                    if (slot >= 0 && slot <= 3) map[slot] = d;
+                });
+                teamAuthorities = [0, 1, 2, 3].map(function (i) {
+                    return Object.assign({}, DEFAULT_TEAM[i], map[i] || {});
+                });
+                saveLocalTeam();
+                renderTeam();
+            }, function () {});
+        };
+
+        try {
+            var app = firebase.app();
+            if (typeof app.auth === "function") {
+                var auth = firebase.auth(app);
+                auth.onAuthStateChanged(function (u) { if (u) bind(); });
+                auth.signInAnonymously().catch(bind);
+            } else {
+                bind();
+            }
+        } catch (_) {
+            bind();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        loadLocalTeam();
+        renderTeam();
+        startTeamSync();
+    });
+})();
+    </script>
     </body>
 
 </html>
