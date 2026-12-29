@@ -1057,7 +1057,7 @@
         }
     </script>
 
-    <!-- Newsletter Footer (Compat + Auth anonyme) -->
+    <!-- Newsletter Footer (Compat + Espace Admin + Lire réponse) -->
     <script>
     (function () {
         var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
@@ -1080,6 +1080,66 @@
         counter.className = "small mt-1 text-muted";
         input.parentNode.appendChild(counter);
 
+        var actionsRow = document.createElement("div");
+        actionsRow.className = "d-flex flex-wrap gap-2 mt-3";
+        actionsRow.innerHTML =
+            '<button type="button" id="newsletter-read-reply-btn" class="btn btn-outline-light btn-sm">Lire réponse</button>' +
+            '<button type="button" id="newsletter-admin-btn" class="btn btn-outline-warning btn-sm">Espace Admin</button>';
+        input.parentNode.appendChild(actionsRow);
+
+        var subscriberPanel = document.createElement("div");
+        subscriberPanel.id = "newsletter-subscriber-panel";
+        subscriberPanel.className = "bg-dark border border-secondary p-3 mt-3 d-none";
+        subscriberPanel.innerHTML =
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                '<strong class="text-light small">Lire réponse (Abonné)</strong>' +
+                '<button type="button" id="newsletter-sub-close" class="btn btn-sm btn-outline-secondary py-0 px-2">Fermer</button>' +
+            '</div>' +
+            '<div class="input-group input-group-sm mb-2">' +
+                '<input type="email" id="newsletter-sub-email" class="form-control" placeholder="Votre e-mail inscrit">' +
+                '<button type="button" id="newsletter-sub-load" class="btn btn-success">Charger</button>' +
+            '</div>' +
+            '<div id="newsletter-sub-thread" class="bg-black border border-secondary rounded p-2 mb-2 small text-light" style="max-height:220px;overflow-y:auto;">Saisissez votre e-mail pour lire les réponses.</div>' +
+            '<div class="input-group input-group-sm">' +
+                '<input type="text" id="newsletter-sub-msg" class="form-control" placeholder="Répondre à l\'administration...">' +
+                '<button type="button" id="newsletter-sub-send" class="btn btn-primary">Envoyer</button>' +
+            '</div>';
+        input.parentNode.appendChild(subscriberPanel);
+
+        var adminPanel = document.createElement("div");
+        adminPanel.id = "newsletter-admin-panel";
+        adminPanel.className = "bg-dark border border-warning p-3 mt-3 d-none";
+        adminPanel.innerHTML =
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                '<strong class="text-warning small">Espace Admin — Newsletter</strong>' +
+                '<button type="button" id="newsletter-admin-close" class="btn btn-sm btn-outline-secondary py-0 px-2">Fermer</button>' +
+            '</div>' +
+            '<div id="newsletter-admin-auth">' +
+                '<div class="input-group input-group-sm">' +
+                    '<input type="password" id="newsletter-admin-code" class="form-control" placeholder="Code secret Admin">' +
+                    '<button type="button" id="newsletter-admin-unlock" class="btn btn-warning text-dark fw-semibold">Déverrouiller</button>' +
+                '</div>' +
+            '</div>' +
+            '<div id="newsletter-admin-body" class="d-none">' +
+                '<div class="row g-2">' +
+                    '<div class="col-md-5">' +
+                        '<div id="newsletter-admin-list" class="list-group list-group-flush small" style="max-height:220px;overflow-y:auto;"></div>' +
+                    '</div>' +
+                    '<div class="col-md-7">' +
+                        '<div id="newsletter-thread-container" class="bg-black border border-secondary rounded p-2 mb-2 small text-light" style="max-height:180px;overflow-y:auto;">Sélectionnez un abonné.</div>' +
+                        '<div class="input-group input-group-sm">' +
+                            '<input type="text" id="newsletter-admin-reply" class="form-control" placeholder="Écrire une réponse...">' +
+                            '<button type="button" id="newsletter-admin-send" class="btn btn-success">Répondre</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        input.parentNode.appendChild(adminPanel);
+
+        function esc(v) {
+            return String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
         var authPromise = null;
         function ensureCompatAuth(app) {
             if (!app || !firebase.auth) return Promise.resolve();
@@ -1097,6 +1157,89 @@
             var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
             ensureCompatAuth(app);
             return firebase.firestore(app);
+        }
+
+        function docIdForEmail(email) {
+            return encodeURIComponent(String(email || "").trim().toLowerCase());
+        }
+
+        function renderThread(targetEl, messages) {
+            if (!targetEl) return;
+            if (!Array.isArray(messages) || !messages.length) {
+                targetEl.innerHTML = '<div class="text-secondary">Aucun message pour le moment.</div>';
+                return;
+            }
+            targetEl.innerHTML = messages.map(function (m) {
+                var isAdmin = m.sender === "admin";
+                return '<div class="mb-2 p-2 rounded ' + (isAdmin ? 'bg-success bg-opacity-25 border border-success' : 'bg-secondary bg-opacity-25 border border-secondary') + '">' +
+                    '<div class="fw-semibold">' + (isAdmin ? 'Admin COMICO' : 'Abonné') + '</div>' +
+                    '<div>' + esc(m.text) + '</div>' +
+                '</div>';
+            }).join("");
+            targetEl.scrollTop = targetEl.scrollHeight;
+        }
+
+        function loadSubscriberThread(email) {
+            var clean = (email || "").trim().toLowerCase();
+            var threadEl = document.getElementById("newsletter-sub-thread");
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+                threadEl.innerHTML = '<div class="text-warning">Saisissez une adresse e-mail valide.</div>';
+                return;
+            }
+            var db = getDb();
+            if (!db) return;
+            subscriberActiveEmail = clean;
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
+            ensureCompatAuth(app).then(function () {
+                return db.collection("newsletter_subscribers").doc(docIdForEmail(clean)).get();
+            }).then(function (docSnap) {
+                if (!docSnap.exists) {
+                    threadEl.innerHTML = '<div class="text-warning">Aucune inscription trouvée pour ' + esc(clean) + '.</div>';
+                    return;
+                }
+                var data = docSnap.data() || {};
+                renderThread(threadEl, data.messages || []);
+            }).catch(function () {
+                threadEl.innerHTML = '<div class="text-danger">Impossible de charger les réponses.</div>';
+            });
+        }
+
+        function loadAdminSubscribers() {
+            var db = getDb();
+            var listEl = document.getElementById("newsletter-admin-list");
+            if (!db || !listEl) return;
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
+            ensureCompatAuth(app).then(function () {
+                return db.collection("newsletter_subscribers").get();
+            }).then(function (snap) {
+                subscribersCache = [];
+                snap.forEach(function (d) {
+                    var item = d.data() || {};
+                    item.email = item.email || decodeURIComponent(d.id);
+                    subscribersCache.push(item);
+                });
+                subscribersCache.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+                if (!subscribersCache.length) {
+                    listEl.innerHTML = '<div class="text-secondary p-2">Aucun inscrit.</div>';
+                    return;
+                }
+                listEl.innerHTML = subscribersCache.map(function (s) {
+                    var active = s.email === selectedEmail ? " active" : "";
+                    return '<button type="button" class="list-group-item list-group-item-action bg-dark text-light border-secondary' + active + '" data-email="' + esc(s.email) + '">' + esc(s.email) + '</button>';
+                }).join("");
+                listEl.querySelectorAll("button[data-email]").forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        selectedEmail = btn.getAttribute("data-email");
+                        loadAdminSubscribers();
+                        var found = subscribersCache.find(function (x) { return x.email === selectedEmail; });
+                        renderThread(document.getElementById("newsletter-thread-container"), found ? found.messages : []);
+                    });
+                });
+                if (!selectedEmail) {
+                    selectedEmail = subscribersCache[0].email;
+                    renderThread(document.getElementById("newsletter-thread-container"), subscribersCache[0].messages || []);
+                }
+            });
         }
 
         function refreshCount(db) {
@@ -1123,7 +1266,7 @@
             button.disabled = true;
             var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
             ensureCompatAuth(app).then(function () {
-                return db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+                return db.collection("newsletter_subscribers").doc(docIdForEmail(email)).set({
                     email: email,
                     source: "comico-rdc-footer",
                     createdAt: Date.now()
@@ -1131,6 +1274,7 @@
             }).then(function () {
                 status.className = "small mt-2 text-success";
                 status.textContent = "Inscription enregistrée : " + email;
+                document.getElementById("newsletter-sub-email").value = email;
                 input.value = "";
                 refreshCount(db);
             }).catch(function () {
@@ -1138,6 +1282,97 @@
                 status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
             }).finally(function () {
                 button.disabled = false;
+            });
+        });
+
+        document.getElementById("newsletter-read-reply-btn").addEventListener("click", function () {
+            subscriberPanel.classList.toggle("d-none");
+            adminPanel.classList.add("d-none");
+            var existing = (input.value || "").trim().toLowerCase();
+            if (existing) document.getElementById("newsletter-sub-email").value = existing;
+            if (!subscriberPanel.classList.contains("d-none") && document.getElementById("newsletter-sub-email").value) {
+                loadSubscriberThread(document.getElementById("newsletter-sub-email").value);
+            }
+        });
+
+        document.getElementById("newsletter-sub-close").addEventListener("click", function () {
+            subscriberPanel.classList.add("d-none");
+        });
+
+        document.getElementById("newsletter-sub-load").addEventListener("click", function () {
+            loadSubscriberThread(document.getElementById("newsletter-sub-email").value);
+        });
+
+        document.getElementById("newsletter-sub-send").addEventListener("click", function () {
+            var msgInput = document.getElementById("newsletter-sub-msg");
+            var text = (msgInput.value || "").trim();
+            var email = (document.getElementById("newsletter-sub-email").value || subscriberActiveEmail || "").trim().toLowerCase();
+            if (!text || !email) return;
+            var db = getDb();
+            if (!db) return;
+            var ref = db.collection("newsletter_subscribers").doc(docIdForEmail(email));
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
+            ensureCompatAuth(app).then(function () {
+                return db.runTransaction(function (tx) {
+                    return tx.get(ref).then(function (snap) {
+                        var cur = snap.exists ? (snap.data() || {}) : { email: email, createdAt: Date.now() };
+                        var msgs = Array.isArray(cur.messages) ? cur.messages : [];
+                        msgs.push({ sender: "subscriber", text: text, createdAt: Date.now() });
+                        tx.set(ref, Object.assign({}, cur, { messages: msgs }), { merge: true });
+                    });
+                });
+            }).then(function () {
+                msgInput.value = "";
+                loadSubscriberThread(email);
+            });
+        });
+
+        document.getElementById("newsletter-admin-btn").addEventListener("click", function () {
+            adminPanel.classList.toggle("d-none");
+            subscriberPanel.classList.add("d-none");
+            if (!adminPanel.classList.contains("d-none") && adminUnlocked) {
+                loadAdminSubscribers();
+            }
+        });
+
+        document.getElementById("newsletter-admin-close").addEventListener("click", function () {
+            adminPanel.classList.add("d-none");
+        });
+
+        document.getElementById("newsletter-admin-unlock").addEventListener("click", function () {
+            var code = (document.getElementById("newsletter-admin-code").value || "").trim();
+            if (code !== ADMIN_CENTRAL_SECRET_CODE) {
+                status.className = "small mt-2 text-danger";
+                status.textContent = "Code secret Admin incorrect.";
+                return;
+            }
+            adminUnlocked = true;
+            document.getElementById("newsletter-admin-auth").classList.add("d-none");
+            document.getElementById("newsletter-admin-body").classList.remove("d-none");
+            loadAdminSubscribers();
+        });
+
+        document.getElementById("newsletter-admin-send").addEventListener("click", function () {
+            if (!adminUnlocked || !selectedEmail) return;
+            var replyInput = document.getElementById("newsletter-admin-reply");
+            var text = (replyInput.value || "").trim();
+            if (!text) return;
+            var db = getDb();
+            if (!db) return;
+            var ref = db.collection("newsletter_subscribers").doc(docIdForEmail(selectedEmail));
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
+            ensureCompatAuth(app).then(function () {
+                return db.runTransaction(function (tx) {
+                    return tx.get(ref).then(function (snap) {
+                        var cur = snap.exists ? (snap.data() || {}) : { email: selectedEmail, createdAt: Date.now() };
+                        var msgs = Array.isArray(cur.messages) ? cur.messages : [];
+                        msgs.push({ sender: "admin", text: text, createdAt: Date.now() });
+                        tx.set(ref, Object.assign({}, cur, { messages: msgs }), { merge: true });
+                    });
+                });
+            }).then(function () {
+                replyInput.value = "";
+                loadAdminSubscribers();
             });
         });
     })();
