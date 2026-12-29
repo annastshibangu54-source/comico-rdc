@@ -1057,7 +1057,7 @@
         }
     </script>
 
-    <!-- Newsletter Footer (Compat + Espace Admin + Lire réponse) -->
+    <!-- Newsletter Footer (Compat + Espace Admin + Lire réponse + Temps réel) -->
     <script>
     (function () {
         var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
@@ -1065,6 +1065,8 @@
         var selectedEmail = "";
         var subscriberActiveEmail = "";
         var subscribersCache = [];
+        var adminUnsubscribe = null;
+        var subscriberUnsubscribe = null;
 
         var footer = document.getElementById("contact");
         if (!footer) return;
@@ -1154,13 +1156,30 @@
             }
         }
 
+        function normalizeMessages(rawMsgs) {
+            if (!Array.isArray(rawMsgs)) return [];
+            return rawMsgs.map(function (m) {
+                if (typeof m === "string") {
+                    return { sender: "subscriber", text: m, createdAt: 0 };
+                }
+                var item = m || {};
+                return {
+                    sender: item.sender === "admin" ? "admin" : "subscriber",
+                    text: item.text || item.message || item.body || item.content || "",
+                    createdAt: item.createdAt || 0
+                };
+            }).filter(function (m) { return String(m.text || "").trim() !== ""; });
+        }
+
         var authPromise = null;
         function ensureCompatAuth(app) {
             if (!app || !firebase.auth) return Promise.resolve();
             var auth = firebase.auth(app);
             if (auth.currentUser) return Promise.resolve();
             if (!authPromise) {
-                authPromise = auth.signInAnonymously().catch(function () {});
+                authPromise = auth.signInAnonymously().catch(function (err) {
+                    console.warn("Auth anonyme newsletter:", err);
+                });
             }
             return authPromise;
         }
@@ -1179,14 +1198,15 @@
 
         function renderThread(targetEl, messages) {
             if (!targetEl) return;
-            if (!Array.isArray(messages) || !messages.length) {
+            var list = normalizeMessages(messages);
+            if (!list.length) {
                 targetEl.innerHTML = '<div class="text-secondary">Aucun message pour le moment.</div>';
                 return;
             }
-            targetEl.innerHTML = messages.map(function (m) {
+            targetEl.innerHTML = list.map(function (m) {
                 var isAdmin = m.sender === "admin";
                 return '<div class="mb-2 p-2 rounded ' + (isAdmin ? 'bg-success bg-opacity-25 border border-success' : 'bg-secondary bg-opacity-25 border border-secondary') + '">' +
-                    '<div class="fw-semibold">' + (isAdmin ? 'Admin COMICO' : 'Abonné') + '</div>' +
+                    '<div class="fw-semibold">' + (isAdmin ? 'Admin COMICO (vous)' : 'Abonné') + '</div>' +
                     '<div>' + esc(m.text) + '</div>' +
                 '</div>';
             }).join("");
@@ -1226,16 +1246,21 @@
             subscriberActiveEmail = clean;
             var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
             ensureCompatAuth(app).then(function () {
-                return db.collection("newsletter_subscribers").doc(docIdForEmail(clean)).get();
-            }).then(function (docSnap) {
-                if (!docSnap.exists) {
-                    threadEl.innerHTML = '<div class="text-warning">Aucune inscription trouvée pour ' + esc(clean) + '.</div>';
-                    return;
+                if (subscriberUnsubscribe) {
+                    subscriberUnsubscribe();
+                    subscriberUnsubscribe = null;
                 }
-                var data = docSnap.data() || {};
-                renderThread(threadEl, data.messages || []);
-            }).catch(function () {
-                threadEl.innerHTML = '<div class="text-danger">Impossible de charger les réponses.</div>';
+                subscriberUnsubscribe = db.collection("newsletter_subscribers").doc(docIdForEmail(clean)).onSnapshot(function (docSnap) {
+                    if (!docSnap.exists) {
+                        threadEl.innerHTML = '<div class="text-warning">Aucune inscription trouvée pour ' + esc(clean) + '.</div>';
+                        return;
+                    }
+                    var data = docSnap.data() || {};
+                    renderThread(threadEl, data.messages || []);
+                }, function (err) {
+                    console.error("Lecture fil abonné:", err);
+                    threadEl.innerHTML = '<div class="text-danger">Impossible de charger les réponses (' + esc(err.code || 'erreur') + ').</div>';
+                });
             });
         }
 
@@ -1246,46 +1271,54 @@
             if (!db || !listEl) return;
             var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
             ensureCompatAuth(app).then(function () {
-                return db.collection("newsletter_subscribers").get();
-            }).then(function (snap) {
-                subscribersCache = [];
-                snap.forEach(function (d) {
-                    var item = d.data() || {};
-                    var emailVal = String(item.email || decodeDocEmail(d.id)).trim().toLowerCase();
-                    if (!emailVal) return;
-                    item.email = emailVal;
-                    subscribersCache.push(item);
-                });
-                subscribersCache.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-
-                if (selectEl) {
-                    selectEl.innerHTML = '<option value="">-- Choisir un e-mail enregistré --</option>' +
-                        subscribersCache.map(function (s) {
-                            return '<option value="' + esc(s.email) + '">' + esc(s.email) + '</option>';
-                        }).join("");
+                if (adminUnsubscribe) {
+                    adminUnsubscribe();
+                    adminUnsubscribe = null;
                 }
-
-                if (!subscribersCache.length) {
-                    listEl.innerHTML = '<div class="text-secondary p-2">Aucun inscrit.</div>';
-                    selectAdminSubscriber("");
-                    return;
-                }
-
-                listEl.innerHTML = subscribersCache.map(function (s) {
-                    var active = s.email === selectedEmail ? " active" : "";
-                    return '<button type="button" class="list-group-item list-group-item-action bg-dark text-light border-secondary' + active + '" data-email="' + esc(s.email) + '">' + esc(s.email) + '</button>';
-                }).join("");
-
-                listEl.querySelectorAll("button[data-email]").forEach(function (btn) {
-                    btn.addEventListener("click", function () {
-                        selectAdminSubscriber(btn.getAttribute("data-email"));
+                adminUnsubscribe = db.collection("newsletter_subscribers").onSnapshot(function (snap) {
+                    subscribersCache = [];
+                    snap.forEach(function (d) {
+                        var item = d.data() || {};
+                        var emailVal = String(item.email || decodeDocEmail(d.id)).trim().toLowerCase();
+                        if (!emailVal) return;
+                        item.email = emailVal;
+                        item.messages = normalizeMessages(item.messages);
+                        subscribersCache.push(item);
                     });
-                });
+                    subscribersCache.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
 
-                var exists = selectedEmail && subscribersCache.some(function (x) { return x.email === selectedEmail; });
-                selectAdminSubscriber(exists ? selectedEmail : subscribersCache[0].email);
-            }).catch(function () {
-                listEl.innerHTML = '<div class="text-danger p-2">Erreur de chargement des abonnés.</div>';
+                    if (selectEl) {
+                        selectEl.innerHTML = '<option value="">-- Choisir un e-mail enregistré --</option>' +
+                            subscribersCache.map(function (s) {
+                                return '<option value="' + esc(s.email) + '">' + esc(s.email) + ' (' + s.messages.length + ')</option>';
+                            }).join("");
+                    }
+
+                    if (!subscribersCache.length) {
+                        listEl.innerHTML = '<div class="text-secondary p-2">Aucun inscrit.</div>';
+                        selectAdminSubscriber("");
+                        return;
+                    }
+
+                    listEl.innerHTML = subscribersCache.map(function (s) {
+                        var active = s.email === selectedEmail ? " active" : "";
+                        return '<button type="button" class="list-group-item list-group-item-action bg-dark text-light border-secondary' + active + '" data-email="' + esc(s.email) + '">' +
+                            esc(s.email) + ' <span class="badge bg-secondary float-end">' + s.messages.length + '</span>' +
+                        '</button>';
+                    }).join("");
+
+                    listEl.querySelectorAll("button[data-email]").forEach(function (btn) {
+                        btn.addEventListener("click", function () {
+                            selectAdminSubscriber(btn.getAttribute("data-email"));
+                        });
+                    });
+
+                    var exists = selectedEmail && subscribersCache.some(function (x) { return x.email === selectedEmail; });
+                    selectAdminSubscriber(exists ? selectedEmail : subscribersCache[0].email);
+                }, function (err) {
+                    console.error("Lecture abonnés admin:", err);
+                    listEl.innerHTML = '<div class="text-danger p-2">Lecture Firestore refusée (' + esc(err.code || 'permission-denied') + ').</div>';
+                });
             });
         }
 
@@ -1324,10 +1357,10 @@
                 document.getElementById("newsletter-sub-email").value = email;
                 input.value = "";
                 refreshCount(db);
-                if (adminUnlocked) loadAdminSubscribers();
-            }).catch(function () {
+            }).catch(function (err) {
+                console.error("Inscription newsletter:", err);
                 status.className = "small mt-2 text-danger";
-                status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
+                status.textContent = "Erreur lors de l'enregistrement (" + (err.code || "réessayez") + ").";
             }).finally(function () {
                 button.disabled = false;
             });
@@ -1372,7 +1405,9 @@
             }).then(function () {
                 msgInput.value = "";
                 loadSubscriberThread(email);
-                if (adminUnlocked) loadAdminSubscribers();
+            }).catch(function (err) {
+                console.error("Envoi message abonné:", err);
+                showToast("Échec envoi message abonné (" + (err.code || "permission-denied") + ").", "error");
             });
         });
 
@@ -1429,7 +1464,9 @@
             }).then(function () {
                 selectedEmail = targetEmail;
                 replyInput.value = "";
-                loadAdminSubscribers();
+            }).catch(function (err) {
+                console.error("Envoi réponse admin:", err);
+                showToast("Échec envoi réponse admin (" + (err.code || "permission-denied") + ").", "error");
             });
         });
     })();
