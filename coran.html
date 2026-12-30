@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cercles Iqra</title>
-   <!-- Google Web Fonts -->
+
+<!-- Google Web Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Open+Sans:wght@300;400;500;600;700&family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <!-- Icon Font Stylesheet -->
 <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css"/>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
 
-<!-- Libraries Stylesheet -->
+<!-- Libraries Stylesheet (optionnelles si absentes) -->
 <link href="lib/animate/animate.min.css" rel="stylesheet">
 <link href="lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
 
@@ -23,12 +24,11 @@
 <!-- Template Stylesheet -->
 <link href="css/style.css" rel="stylesheet">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<!-- Firebase Compat SDK (requis par le script newsletter du footer) -->
+<script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+
 <style>
-/* Mise en page : une page de lecture continue, avec un espace d'étude (lecteur + répétition) au centre.
-   Palette : vert-bleu profond, papier à reflet vert, or discret réservé aux ornements de verset. */
 :root{
   --paper:#f3f6f2;
   --surface:#ffffff;
@@ -43,7 +43,7 @@
   --focus:#0d6657;
   --warn:#8a4b0f;
   --font-ar:'Amiri','Scheherazade New','Noto Naskh Arabic',serif;
-  --font-ui:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-ui:'Plus Jakarta Sans','Open Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -57,23 +57,32 @@
   --emerald-soft:#173a32;--gold:#d6b45e;--gold-soft:#3a3118;--line:#27403a;--focus:#4fbfa6;--warn:#e3a867;
   color-scheme:dark;
 }
-*{box-sizing:border-box}
+
+*,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--font-ui);margin:0;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--paper)}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  background:var(--paper)!important;
+  color:var(--ink)!important;
+  font:400 16px/1.6 var(--font-ui);
+  margin:0;
+  overflow-x:hidden;
+  opacity:1!important;
+  visibility:visible!important;
+}
+.wow,.animated,.fadeIn{opacity:1!important;visibility:visible!important}
+
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-section{padding-block:3.5rem;scroll-margin-top:4.5rem}
-h1,h2,h3{font-family:var(--font-ui);text-wrap:balance;margin:0}
-h2{font-size:clamp(1.6rem,3.6vw,2.2rem);font-weight:800;letter-spacing:-.015em;line-height:1.15}
+.wrap{max-width:1100px;margin:0 auto;padding-inline:16px}
+main section{padding-block:3rem;scroll-margin-top:4.5rem}
+h1,h2,h3{font-family:var(--font-ui);margin:0;color:var(--ink)}
+h2{font-size:clamp(1.5rem,3.4vw,2.15rem);font-weight:800;letter-spacing:-.015em;line-height:1.15}
 h3{font-size:1.1rem;font-weight:700}
 p{margin:0}
-.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem}
-.lead{color:var(--muted);max-width:62ch;margin-top:.8rem}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.5rem}
+.lead{color:var(--muted);max-width:62ch;margin-top:.7rem}
 .ar{font-family:var(--font-ar)}
 
-/* Fondements : Lire le Coran, parler l'arabe et articulation (ajouté au-dessus de tout) */
+/* Fondements */
 .fondements-top{background:var(--paper);border-bottom:2px solid var(--gold);padding-block:1.6rem}
 .fondements-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem;margin-top:1rem}
 .fondements-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.2rem}
@@ -82,12 +91,12 @@ p{margin:0}
 .fondements-card ul ul{margin-top:.25rem;gap:.2rem;font-size:.88rem}
 .fondements-card strong{color:var(--ink)}
 
-/* Remplacement Qayda : iframe alimenté par Blob URL */
+/* Qayda iframe */
 .qayda-madani-top{background:var(--surface);border-bottom:2px solid var(--emerald);padding-block:0}
-.qayda-madani-frame{display:block;width:100%;height:780px;border:0;background:#fbf9f4}
+.qayda-madani-frame{display:block;width:100%;height:720px;border:0;background:#fbf9f4}
 
 /* En-tête */
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;gap:1rem;padding-block:.55rem}
 .brand{display:flex;align-items:baseline;gap:.5rem;text-decoration:none;color:var(--ink);font-weight:800;white-space:nowrap}
 .brand .ar{font-size:1.5rem;color:var(--emerald);line-height:1}
@@ -96,46 +105,45 @@ p{margin:0}
 .links a{white-space:nowrap;padding:.45rem .75rem;border-radius:999px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.9rem}
 .links a:hover{background:var(--emerald-soft);color:var(--ink)}
 
-/* Boutons et champs */
-.btn{font:600 .95rem var(--font-ui);padding:.7rem 1.15rem;border-radius:8px;border:1px solid var(--emerald);cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none}
+/* Boutons & champs */
+.btn{font:600 .95rem var(--font-ui);padding:.65rem 1.1rem;border-radius:8px;border:1px solid var(--emerald);cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none}
 .btn.primary{background:var(--emerald);color:var(--emerald-ink)}
 .btn.ghost{background:transparent;color:var(--emerald)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-select,input[type=text]{font:inherit;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;max-width:100%}
+select,input[type=text],input[type=email]{font:inherit;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;max-width:100%}
 label.field{display:flex;flex-direction:column;gap:.35rem;font-size:.85rem;font-weight:600;color:var(--muted);min-width:0}
 label.field select,label.field input{color:var(--ink);font-weight:500;font-size:1rem;width:100%}
 
 /* Accueil */
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:2.5rem;align-items:center;padding-top:2.5rem}
-.hero h1{font-size:clamp(2.1rem,5.6vw,3.5rem);font-weight:800;line-height:1.06;letter-spacing:-.025em}
-.hero .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.6rem}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:2rem;align-items:center;padding-top:1.5rem}
+.hero h1{font-size:clamp(2rem,5vw,3.3rem);font-weight:800;line-height:1.08;letter-spacing:-.025em}
+.hero .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.4rem}
 .mushaf{background:var(--surface);border:1px solid var(--gold);border-radius:6px;padding:7px}
-.mushaf-in{border:1px solid var(--gold-soft);border-radius:3px;padding:1.4rem 1rem 1.1rem}
-.mushaf .cap{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:.9rem}
-.mushaf .verse{font-family:var(--font-ar);direction:rtl;text-align:center;font-size:clamp(2rem,6vw,2.9rem);line-height:2}
+.mushaf-in{border:1px solid var(--gold-soft);border-radius:3px;padding:1.3rem 1rem 1rem}
+.mushaf .cap{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:.8rem}
+.mushaf .verse{font-family:var(--font-ar);direction:rtl;text-align:center;font-size:clamp(2rem,5.5vw,2.8rem);line-height:2;color:var(--ink)}
 .end{font-size:.85em;color:var(--gold);padding-inline:.2em}
 .dots{display:flex;gap:6px;margin-top:.7rem;justify-content:center}
-.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--emerald)}
+.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--emerald);display:inline-block}
 .dots i.on{background:var(--emerald)}
 
-/* Publics */
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.25rem;margin-top:2rem}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.4rem;min-width:0}
+/* Grilles & panneaux */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.25rem;margin-top:1.5rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.3rem;min-width:0}
 .panel h3{margin-bottom:.5rem}
 .panel p,.panel li{color:var(--muted)}
-.panel ul{margin:.8rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.3rem}
-.tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald);background:var(--emerald-soft);padding:.2rem .55rem;border-radius:4px;margin-bottom:.7rem}
+.panel ul{margin:.7rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.3rem}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--emerald);background:var(--emerald-soft);padding:.2rem .55rem;border-radius:4px;margin-bottom:.65rem}
 
-/* Parcours */
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:2rem}
-.step{background:var(--paper);padding:1.4rem;min-width:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:1.5rem}
+.step{background:var(--paper);padding:1.3rem;min-width:0}
 .step .k{font-family:var(--font-ar);font-size:2rem;color:var(--emerald);line-height:1.3;direction:rtl}
 .step .n{font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
-.step h3{margin:.25rem 0 .4rem}
+.step h3{margin:.25rem 0 .35rem}
 .step p{color:var(--muted);font-size:.95rem}
 
 /* Cercles */
-.seance{margin-top:2rem}
+.seance{margin-top:1.5rem}
 .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:1rem 0 1.2rem;background:var(--line)}
 .bar i{display:block;border-right:2px solid var(--paper)}
 .bar i:nth-child(1){background:var(--gold)}
@@ -143,42 +151,42 @@ label.field select,label.field input{color:var(--ink);font-weight:500;font-size:
 .bar i:nth-child(3){background:var(--muted)}
 .bar i:nth-child(4){background:var(--emerald-soft)}
 .seance ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem}
-.seance li strong{display:block}
+.seance li strong{display:block;color:var(--ink)}
 .seance li span{color:var(--muted);font-size:.92rem}
 .seance li em{font-style:normal;font-weight:700;color:var(--emerald);font-size:.85rem}
 .slots{width:100%;border-collapse:collapse;margin-top:.8rem;font-size:.95rem}
 .slots th,.slots td{text-align:left;padding:.55rem .6rem;border-top:1px solid var(--line);vertical-align:top}
 .slots th{font-weight:600;color:var(--muted);white-space:nowrap}
 .scroll-x{overflow-x:auto}
-.note{font-size:.85rem;color:var(--muted);margin-top:.8rem}
+.note{font-size:.85rem;color:var(--muted);margin-top:.75rem}
 
-/* Espace d'étude */
-.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:1.5rem;margin-top:2rem;align-items:start}
+/* Studio */
+.studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:1.5rem;margin-top:1.5rem;align-items:start}
 .pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:.8rem;margin-bottom:1rem}
-.reader .mushaf-in{padding:1.6rem 1rem}
-.reader .ar-block{font-family:var(--font-ar);direction:rtl;text-align:center;line-height:2.15;font-size:var(--ar-size,2.4rem)}
+.reader .mushaf-in{padding:1.5rem 1rem}
+.reader .ar-block{font-family:var(--font-ar);direction:rtl;text-align:center;line-height:2.15;font-size:var(--ar-size,2.4rem);color:var(--ink)}
 .reader .meta{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-top:1rem;border-top:1px solid var(--gold-soft);padding-top:.8rem}
 .opts{display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:center;margin-top:1rem;font-size:.9rem}
 .opts label{display:inline-flex;align-items:center;gap:.45rem;min-height:32px}
 .opts input[type=range]{width:140px;max-width:100%}
-.lines{list-style:none;margin:1.2rem 0 0;padding:0;display:flex;flex-direction:column;gap:.9rem}
+.lines{list-style:none;margin:1.1rem 0 0;padding:0;display:flex;flex-direction:column;gap:.85rem}
 .lines li{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.6rem}
 .lines .n{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
 .lines .tr{font-style:italic;color:var(--emerald)}
 .lines .fr{color:var(--ink)}
 .hide-tr .tr{display:none}
 .hide-fr .fr{display:none}
-.side{display:flex;flex-direction:column;gap:1.25rem;position:sticky;top:calc(env(safe-area-inset-top,0px) + 4.5rem)}
+.side{display:flex;flex-direction:column;gap:1.2rem;position:sticky;top:4.5rem}
 .count{display:flex;align-items:baseline;gap:.4rem;font-variant-numeric:tabular-nums}
-.count b{font-size:2.6rem;line-height:1;font-weight:800;color:var(--emerald)}
+.count b{font-size:2.5rem;line-height:1;font-weight:800;color:var(--emerald)}
 .count span{color:var(--muted)}
-.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:.7rem 0 1rem}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:.65rem 0 .9rem}
 .meter i{display:block;height:100%;width:0;background:var(--emerald);transition:width .2s}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
 .chip{font:600 .9rem var(--font-ui);padding:.4rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:40px;min-width:44px}
 .chip[aria-pressed=true]{background:var(--emerald);border-color:var(--emerald);color:var(--emerald-ink)}
 .btnrow{display:flex;flex-wrap:wrap;gap:.5rem}
-.status{min-height:1.5em;font-size:.9rem;color:var(--emerald);font-weight:600;margin-top:.7rem}
+.status{min-height:1.5em;font-size:.9rem;color:var(--emerald);font-weight:600;margin-top:.65rem}
 .audio-box audio{width:100%;margin-top:.7rem}
 .audio-box input[type=file]{font:inherit;font-size:.85rem;max-width:100%;margin-top:.5rem}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;margin:.7rem 0}
@@ -187,52 +195,48 @@ label.field select,label.field input{color:var(--ink);font-weight:500;font-size:
 .day.today{box-shadow:0 0 0 2px var(--gold)}
 
 /* Carnet */
-.carnet{margin-top:2rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.4rem 1.4rem}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem;align-items:center;padding:1rem 0;border-top:1px solid var(--line)}
+.carnet{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.4rem 1.3rem}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem 1rem;align-items:center;padding:.95rem 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
 .row .nm{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap}
 .row .nm .ar{font-size:1.6rem;color:var(--emerald);line-height:1.4}
 .row .nm strong{font-weight:700}
 .row small{display:block;color:var(--muted);font-size:.85rem}
-.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:.15rem .5rem;border-radius:4px;background:var(--gold-soft);color:var(--warn);margin-left:.4rem}
 
 /* Encadrement */
-.principes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1.25rem;margin-top:2rem}
+.principes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1.2rem;margin-top:1.5rem}
 
 /* Inscription */
-.form{display:grid;gap:1rem;margin-top:2rem;max-width:720px}
+.form{display:grid;gap:1rem;margin-top:1.5rem;max-width:720px}
 .form .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem 1rem;margin:0;min-width:0;background:var(--surface)}
 legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 .choices{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem}
 .choices label{display:inline-flex;align-items:center;gap:.5rem;min-height:36px}
 .err{color:var(--warn);font-weight:600;font-size:.9rem;min-height:1.3em}
-.reco{margin-top:1.5rem;max-width:720px;border:1px solid var(--emerald);border-radius:10px;padding:1.4rem;background:var(--surface)}
-.reco h3{margin-bottom:.6rem}
+.reco{margin-top:1.4rem;max-width:720px;border:1px solid var(--emerald);border-radius:10px;padding:1.3rem;background:var(--surface)}
 .reco dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1rem;margin:0 0 1rem}
 .reco dt{color:var(--muted);font-weight:600}
 .reco dd{margin:0}
-.reco textarea{width:100%;min-height:150px;font:400 .9rem/1.5 var(--font-ui);padding:.7rem;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
+.reco textarea{width:100%;min-height:130px;font:400 .9rem/1.5 var(--font-ui);padding:.7rem;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);resize:vertical}
 
-/* Blocs analytiques & inscrits synchronisés sur Firebase */
-.sync-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1.5rem}
-.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.1rem}
+.sync-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:1rem;margin-top:1.4rem}
+.stat-box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.05rem}
 .stat-box .num{font-size:1.75rem;font-weight:800;color:var(--emerald);font-variant-numeric:tabular-nums;line-height:1.2}
 .stat-box .lbl{font-size:.85rem;color:var(--muted);margin-top:.25rem}
-.reg-list{margin-top:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem}
+.reg-list{margin-top:1.4rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem}
 .reg-item{padding:.75rem 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.2rem}
 .reg-item:first-child{border-top:0}
-.reg-item strong{font-size:.98rem}
-.reg-item small{color:var(--muted);font-size:.85rem}
 
-footer{border-top:1px solid var(--line);padding-block:2rem 3rem;color:var(--muted);font-size:.88rem}
-footer .wrap{display:flex;flex-direction:column;gap:.5rem}
+/* Footer */
+.footer{background:#0b241f!important;color:#d6e3de!important;border-top:2px solid var(--gold)}
+.footer .text-light{color:#ffffff!important}
+.footer .text-secondary,.footer .text-muted,.footer .text-body{color:#b6c9c2!important}
 
 @media (max-width:860px){
-  .hero{grid-template-columns:minmax(0,1fr);gap:2rem}
+  .hero{grid-template-columns:minmax(0,1fr);gap:1.6rem}
   .studio{grid-template-columns:minmax(0,1fr)}
   .side{position:static}
-  section{padding-block:2.5rem}
 }
 @media (max-width:520px){
   .brand span.t{display:none}
@@ -251,48 +255,22 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
       <article class="fondements-card">
         <h3>1. Lire le Coran : règles et principes</h3>
         <ul>
-          <li><strong>Alphabet et forme des lettres :</strong> L’arabe s’écrit de droite à gauche ; la majorité des lettres changent de forme selon leur position (initiale, médiane, finale, isolée) et certaines ne se lient pas à la suivante.</li>
-          <li><strong>Voyelles et signes diacritiques :</strong> Les voyelles courtes (fatḥa, kasra, ḍamma), l’absence de voyelle (sukūn), le redoublement (shadda), la nasalisation (tanwīn) et les voyelles longues (alif, wāw, yāʾ).</li>
-          <li><strong>Règles de base de la Qa‘ida :</strong> Syllabation, liaisons, lettres solaires et lunaires, pauses en fin de verset.</li>
-          <li><strong>Principes du Tajwīd (récitation correcte) :</strong>
-            <ul>
-              <li><em>Makhārij al-Ḥurūf :</em> points d’articulation exacts de chaque lettre (gorge, langue, lèvres…).</li>
-              <li><em>Ṣifāt :</em> caractéristiques des lettres (emphase, chuchotement, sifflement, etc.).</li>
-              <li><em>Madd :</em> allongements réglementés.</li>
-              <li><em>Aḥkām al-Nūn al-Sākina wa-l-Tanwīn / Mīm :</em> règles de nasalisation (ghunna), assimilation, dissimulation ou prononciation claire selon la lettre suivante.</li>
-              <li><em>Waqf wa-l-Ibtidāʾ :</em> règles d’arrêt et de reprise sans altérer le sens.</li>
-            </ul>
-          </li>
-          <li><strong>Principe directeur :</strong> La précision phonétique prime sur la vitesse ; l’écoute et la répétition avec un enseignant (mwalimu) corrigent les écarts invisibles à l’écrit.</li>
+          <li><strong>Alphabet et forme des lettres :</strong> L’arabe s’écrit de droite à gauche ; la majorité des lettres changent de forme selon leur position.</li>
+          <li><strong>Voyelles et signes diacritiques :</strong> Fatḥa, kasra, ḍamma, sukūn, shadda, tanwīn et voyelles longues.</li>
+          <li><strong>Principes du Tajwīd :</strong> Makhārij, Ṣifāt, Madd, Aḥkām al-Nūn/Mīm, Waqf wa-l-Ibtidāʾ.</li>
         </ul>
       </article>
-
       <article class="fondements-card">
         <h3>2. Parler la langue arabe : règles et principes</h3>
         <ul>
-          <li><strong>Système racine-schème (judhūr wa-awzān) :</strong> La plupart des mots reposent sur une racine (souvent 3 consonnes) déclinée selon des schèmes pour former verbes, noms, lieux ou instruments.</li>
-          <li><strong>Grammaire fonctionnelle (Naḥw et Ṣarf) :</strong>
-            <ul>
-              <li>Conjugaison selon le temps/aspect, la personne, le genre et le nombre.</li>
-              <li>Déclinaisons/terminaisons (i‘rāb) qui marquent la fonction grammaticale dans la phrase (sujet, complément…).</li>
-              <li>Ordre des mots souple (phrases verbales et nominales) et accords (singulier, duel, pluriel, féminin/masculin).</li>
-            </ul>
-          </li>
-          <li><strong>Registres de langue :</strong>
-            <ul>
-              <li>Arabe standard moderne / classique (Fuṣḥā) : langue du Coran, des livres, des médias et de l’écrit formel.</li>
-              <li>Dialectes : parlés au quotidien (égyptien, levantin, maghrébin, etc.).</li>
-            </ul>
-          </li>
-          <li><strong>Principe directeur :</strong> Comprendre et produire des blocs utiles (salutations, verbes fréquents, structures de base) avant de mémoriser des listes isolées, en acceptant l’oralité progressive.</li>
+          <li><strong>Système racine-schème :</strong> Racines consonantiques déclinées selon des schèmes.</li>
+          <li><strong>Grammaire fonctionnelle :</strong> Conjugaison, accords et registres (Fuṣḥā / dialectes).</li>
         </ul>
       </article>
-
       <article class="fondements-card">
         <h3>3. Le principe d’articulation entre les deux</h3>
         <ul>
-          <li><strong>Lire le Coran ≠ parler couramment l’arabe :</strong> On peut maîtriser le Tajwīd sans connaître le sens des mots, tout comme on peut parler un dialecte sans maîtriser la récitation coranique.</li>
-          <li><strong>Le pont naturel :</strong> Le vocabulaire coranique fréquent et la morphologie arabe aident à reconnaître des racines, mais l’expression orale exige un entraînement séparé (écoute active, reformulation, dialogue).</li>
+          <li><strong>Lecture ≠ oral :</strong> Le vocabulaire coranique aide, mais l’expression orale demande un entraînement dédié.</li>
         </ul>
       </article>
     </div>
@@ -300,7 +278,7 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
 </section>
 
 <section id="mwalimu-qayda" class="qayda-madani-top" aria-label="Al-Qā'idah Al-Madaniyyah">
-  <iframe id="qayda-madani-frame" class="qayda-madani-frame" title="Al-Qā'idah Al-Madaniyyah — Transcription &amp; Adaptation (FR / AR)"></iframe>
+  <iframe id="qayda-madani-frame" class="qayda-madani-frame" title="Al-Qā'idah Al-Madaniyyah"></iframe>
 </section>
 
 <header class="top">
@@ -320,18 +298,18 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
 </header>
 
 <main>
-<section id="accueil" style="padding-top:2.5rem">
+<section id="accueil">
   <div class="wrap hero">
     <div>
       <p class="eyebrow">Cercles d’études coraniques · jeunes et adultes</p>
       <h1>Apprendre et méditer le Coran à son rythme, ensemble</h1>
-      <p class="lead">Des petits groupes encadrés, des parcours adaptés à chaque niveau et un espace d’étude pour s’exercer entre deux séances : lire, réciter juste, mémoriser, comprendre.</p>
+      <p class="lead">Des petits groupes encadrés, des parcours adaptés à chaque niveau et un espace d’étude pour s’exercer entre deux séances.</p>
       <div class="actions">
         <a class="btn primary" href="#inscription">Rejoindre un cercle</a>
         <a class="btn ghost" href="#outils">Tester l’espace d’étude</a>
       </div>
     </div>
-    <div class="mushaf" aria-label="Exemple : verset 1 de la sourate Al-Ikhlâs, répété trois fois sur cinq">
+    <div class="mushaf">
       <div class="mushaf-in">
         <div class="verse" lang="ar" dir="rtl">قُلْ هُوَ ٱللَّهُ أَحَدٌ <span class="end">۝١</span></div>
         <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
@@ -349,14 +327,12 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
       <article class="panel">
         <span class="tag">Jeunes</span>
         <h3>Des séances vivantes, une progression pas à pas</h3>
-        <p>Formats dynamiques et pédagogie ludique : de courtes activités, des objectifs clairs et des encouragements à chaque étape.</p>
-        <ul><li>Séances courtes et variées</li><li>Suivi partagé avec les parents</li><li>Révision régulière des sourates apprises</li></ul>
+        <ul><li>Séances courtes et variées</li><li>Suivi partagé avec les parents</li><li>Révision régulière</li></ul>
       </article>
       <article class="panel">
         <span class="tag">Adultes</span>
         <h3>Un rythme bienveillant, sans jugement</h3>
-        <p>Horaires souples en soirée et le week-end. Chacun avance depuis son niveau réel, y compris en partant de zéro.</p>
-        <ul><li>Créneaux compatibles avec le travail</li><li>Groupes de niveau homogène</li><li>Corrections douces, entre pairs</li></ul>
+        <ul><li>Créneaux compatibles avec le travail</li><li>Groupes de niveau homogène</li><li>Corrections douces</li></ul>
       </article>
     </div>
   </div>
@@ -366,12 +342,11 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
   <div class="wrap">
     <p class="eyebrow">Parcours et niveaux</p>
     <h2>Quatre étapes, du premier alphabet à la compréhension</h2>
-    <p class="lead">On entre dans le parcours au niveau où l’on se trouve. Chaque étape prépare la suivante.</p>
     <div class="steps">
-      <div class="step"><div class="k" lang="ar">قِرَاءَة</div><div class="n">Étape 1</div><h3>Lire</h3><p>Alphabet arabe, voyelles, lecture fluide des mots et des versets.</p></div>
-      <div class="step"><div class="k" lang="ar">تَجْوِيد</div><div class="n">Étape 2</div><h3>Réciter juste</h3><p>Tajwid : prononciation des lettres, pauses, règles d’application.</p></div>
-      <div class="step"><div class="k" lang="ar">حِفْظ</div><div class="n">Étape 3</div><h3>Mémoriser</h3><p>Hifz : sourates courtes, blocs progressifs, révision pour consolider.</p></div>
-      <div class="step"><div class="k" lang="ar">فَهْم</div><div class="n">Étape 4</div><h3>Comprendre</h3><p>Vocabulaire, thèmes, explication accessible des versets et mise en pratique.</p></div>
+      <div class="step"><div class="k" lang="ar">قِرَاءَة</div><div class="n">Étape 1</div><h3>Lire</h3><p>Alphabet arabe et voyelles.</p></div>
+      <div class="step"><div class="k" lang="ar">تَجْوِيد</div><div class="n">Étape 2</div><h3>Réciter juste</h3><p>Tajwid et pauses.</p></div>
+      <div class="step"><div class="k" lang="ar">حِفْظ</div><div class="n">Étape 3</div><h3>Mémoriser</h3><p>Hifz et révision.</p></div>
+      <div class="step"><div class="k" lang="ar">فَهْم</div><div class="n">Étape 4</div><h3>Comprendre</h3><p>Sens et mise en pratique.</p></div>
     </div>
   </div>
 </section>
@@ -383,8 +358,7 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
     <div class="two">
       <article class="panel">
         <h3>Modalités</h3>
-        <p>Chaque cercle se tient en présentiel, dans une mosquée ou un centre, ou à distance en visioconférence. Les deux formules suivent le même programme.</p>
-        <ul><li>Présentiel : mosquée ou centre</li><li>À distance : visioconférence</li><li>Groupes de taille réduite pour que chacun récite à son tour</li></ul>
+        <ul><li>Présentiel : mosquée ou centre</li><li>À distance : visioconférence</li></ul>
       </article>
       <article class="panel">
         <h3>Créneaux types</h3>
@@ -392,21 +366,20 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
           <table class="slots">
             <tr><th></th><th>Jeunes</th><th>Adultes</th></tr>
             <tr><th>Journée</th><td>Mercredi après-midi</td><td>Pause de midi</td></tr>
-            <tr><th>Soir</th><td>Séance courte en début de soirée</td><td>Après le travail</td></tr>
+            <tr><th>Soir</th><td>Début de soirée</td><td>Après le travail</td></tr>
             <tr><th>Week-end</th><td>Samedi matin</td><td>Dimanche matin</td></tr>
           </table>
         </div>
-        <p class="note">Exemples à confirmer avec le responsable de votre cercle.</p>
       </article>
     </div>
     <article class="panel seance">
       <h3>Fiche de séance type · environ 40 minutes</h3>
-      <div class="bar" role="img" aria-label="Répartition : rappel 5 minutes, récitation individuelle 20, correction 10, objectif 5"><i style="width:12.5%"></i><i style="width:50%"></i><i style="width:25%"></i><i style="width:12.5%"></i></div>
+      <div class="bar"><i style="width:12.5%"></i><i style="width:50%"></i><i style="width:25%"></i><i style="width:12.5%"></i></div>
       <ol>
-        <li><em>5 min</em><strong>Rappel court</strong><span>Ce qui a été vu la semaine précédente.</span></li>
-        <li><em>20 min</em><strong>Écoute et récitation</strong><span>Chacun récite à son tour, les autres écoutent.</span></li>
-        <li><em>10 min</em><strong>Correction bienveillante</strong><span>Reprise des points de prononciation, sans jugement.</span></li>
-        <li><em>5 min</em><strong>Objectif de la semaine</strong><span>Versets à répéter et à réviser avant la prochaine séance.</span></li>
+        <li><em>5 min</em><strong>Rappel court</strong><span>Semaine précédente.</span></li>
+        <li><em>20 min</em><strong>Écoute et récitation</strong><span>Tour de parole.</span></li>
+        <li><em>10 min</em><strong>Correction</strong><span>Prononciation.</span></li>
+        <li><em>5 min</em><strong>Objectif</strong><span>Révision hebdomadaire.</span></li>
       </ol>
     </article>
   </div>
@@ -416,8 +389,6 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
   <div class="wrap">
     <p class="eyebrow">Espace d’étude</p>
     <h2>Lire, répéter, retenir</h2>
-    <p class="lead">Choisissez une sourate et un ou plusieurs versets, puis répétez en comptant vos récitations. Vous pouvez aussi charger l’enregistrement de votre enseignant pour l’écouter en boucle.</p>
-
     <div class="studio">
       <div class="reader">
         <div class="pick">
@@ -434,18 +405,17 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
         <div class="opts">
           <label><input type="checkbox" id="opt-tr" checked> Translittération</label>
           <label><input type="checkbox" id="opt-fr" checked> Traduction</label>
-          <label>Taille <input type="range" id="opt-size" min="1.6" max="3.6" step="0.1" value="2.4" aria-label="Taille du texte arabe"></label>
+          <label>Taille <input type="range" id="opt-size" min="1.6" max="3.6" step="0.1" value="2.4"></label>
         </div>
         <ol class="lines" id="lines"></ol>
-        <p class="note">La traduction française donne le sens des versets, de façon indicative. Pour la récitation, suivez les corrections de votre enseignant.</p>
       </div>
 
       <aside class="side">
         <div class="panel">
           <h3>Répétition</h3>
-          <div class="count" aria-live="polite"><b id="cnt">0</b><span>sur <span id="tgt">5</span></span></div>
-          <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><i id="meter-i"></i></div>
-          <div class="chips" role="group" aria-label="Nombre de répétitions">
+          <div class="count"><b id="cnt">0</b><span>sur <span id="tgt">5</span></span></div>
+          <div class="meter" id="meter"><i id="meter-i"></i></div>
+          <div class="chips">
             <button class="chip" data-t="3" aria-pressed="false">3×</button>
             <button class="chip" data-t="5" aria-pressed="true">5×</button>
             <button class="chip" data-t="10" aria-pressed="false">10×</button>
@@ -455,14 +425,13 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
             <button class="btn primary" id="btn-rep" type="button">J’ai récité</button>
             <button class="btn ghost" id="btn-next" type="button">Suite</button>
           </div>
-          <div class="status" id="status" role="status"></div>
+          <div class="status" id="status"></div>
           <p class="note" id="today-reps"></p>
         </div>
 
         <div class="panel audio-box">
           <h3>Écoute en boucle</h3>
-          <p class="note" style="margin-top:0">Chargez un enregistrement depuis votre téléphone. Il se rejouera jusqu’au nombre de répétitions choisi.</p>
-          <input type="file" id="audio-file" accept="audio/*" aria-label="Choisir un enregistrement audio">
+          <input type="file" id="audio-file" accept="audio/*">
           <label class="field" style="margin-top:.7rem">Vitesse
             <select id="audio-rate"><option value="0.75">Lente (0,75×)</option><option value="1" selected>Normale</option><option value="1.25">Rapide (1,25×)</option></select>
           </label>
@@ -486,9 +455,7 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
   <div class="wrap">
     <p class="eyebrow">Carnet de suivi</p>
     <h2>Ce que vous apprenez, ce que vous révisez</h2>
-    <p class="lead">Indiquez où vous en êtes pour chaque sourate. Une sourate acquise qui n’a pas été révisée depuis une semaine passe en « À réviser ».</p>
     <div class="carnet" id="carnet-list"></div>
-    <p class="note">Synchronisé en temps réel avec Firebase Firestore sur tous les appareils connectés.</p>
   </div>
 </section>
 
@@ -497,14 +464,10 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
     <p class="eyebrow">Équipe et encadrement</p>
     <h2>Une charte pédagogique simple</h2>
     <div class="principes">
-      <article class="panel"><h3>Bienveillance</h3><p>On corrige avec douceur. Personne n’est jugé sur son niveau de départ.</p></article>
-      <article class="panel"><h3>Petits groupes</h3><p>Assez peu de personnes pour que chacun puisse réciter à chaque séance.</p></article>
-      <article class="panel"><h3>Progression par niveau</h3><p>Chaque apprenant rejoint le groupe qui correspond à ce qu’il sait déjà faire.</p></article>
-      <article class="panel"><h3>Transparence</h3><p>Pour les jeunes, les parents voient l’objectif de la semaine et les sourates en cours.</p></article>
-    </div>
-    <div class="two">
-      <article class="panel"><h3>Enseignants et récitateurs</h3><p>Ils transmettent la lecture, le tajwid et la récitation, et corrigent à l’écoute.</p></article>
-      <article class="panel"><h3>Encadrants de cercle</h3><p>Ils animent chaque groupe, fixent l’objectif de la semaine et font le lien avec les familles.</p></article>
+      <article class="panel"><h3>Bienveillance</h3><p>Correction douce.</p></article>
+      <article class="panel"><h3>Petits groupes</h3><p>Chacun récite à son tour.</p></article>
+      <article class="panel"><h3>Progression</h3><p>Par niveau réel.</p></article>
+      <article class="panel"><h3>Transparence</h3><p>Suivi partagé.</p></article>
     </div>
   </div>
 </section>
@@ -513,11 +476,9 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
   <div class="wrap">
     <p class="eyebrow">Inscription et orientation</p>
     <h2>Trouvez le cercle qui vous convient</h2>
-    <p class="lead">Répondez à quelques questions : votre inscription est enregistrée dans Firebase et affichée en temps réel sur tous les téléphones, avec votre orientation conseillée.</p>
-
     <form class="form" id="form" novalidate>
       <div class="grid2">
-        <label class="field">Prénom<input type="text" id="f-prenom" autocomplete="given-name"></label>
+        <label class="field">Prénom<input type="text" id="f-prenom"></label>
         <fieldset>
           <legend>Public</legend>
           <div class="choices">
@@ -526,798 +487,72 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
           </div>
         </fieldset>
       </div>
-      <div class="grid2">
-        <label class="field">Niveau actuel
-          <select id="f-niveau">
-            <option value="debutant">Je ne lis pas encore l’arabe</option>
-            <option value="lent">Je lis, mais lentement</option>
-            <option value="courant">Je lis couramment</option>
-            <option value="hifz">Je mémorise déjà des sourates</option>
-          </select>
-        </label>
-        <label class="field">Objectif principal
-          <select id="f-objectif">
-            <option value="lire">Apprendre à lire</option>
-            <option value="tajwid">Réciter juste (tajwid)</option>
-            <option value="memoriser">Mémoriser</option>
-            <option value="comprendre">Comprendre le sens</option>
-          </select>
-        </label>
-      </div>
       <fieldset>
         <legend>Disponibilités</legend>
         <div class="choices">
-          <label><input type="checkbox" name="dispo" value="jour"> En semaine, en journée</label>
-          <label><input type="checkbox" name="dispo" value="soir"> En semaine, le soir</label>
-          <label><input type="checkbox" name="dispo" value="weekend"> Le week-end</label>
+          <label><input type="checkbox" name="dispo" value="jour"> Journée</label>
+          <label><input type="checkbox" name="dispo" value="soir"> Soir</label>
+          <label><input type="checkbox" name="dispo" value="weekend"> Week-end</label>
         </div>
       </fieldset>
       <label class="field">Modalité
         <select id="f-modalite"><option>Présentiel ou à distance</option><option>Présentiel</option><option>À distance</option></select>
       </label>
-      <div class="err" id="form-err" role="alert"></div>
+      <div class="err" id="form-err"></div>
       <div><button class="btn primary" type="submit">Voir mon orientation</button></div>
     </form>
 
     <div class="reco" id="reco" hidden>
       <h3>Orientation conseillée</h3>
       <dl id="reco-dl"></dl>
-      <p class="note" id="reco-note" style="margin:0 0 .8rem"></p>
-      <label class="field">Résumé à envoyer à votre responsable de cercle
-        <textarea id="reco-text" readonly></textarea>
-      </label>
+      <textarea id="reco-text" readonly></textarea>
       <div class="btnrow" style="margin-top:.8rem"><button class="btn ghost" type="button" id="btn-copy">Copier le résumé</button></div>
-      <div class="status" id="copy-status" role="status"></div>
+      <div class="status" id="copy-status"></div>
     </div>
 
-    <div class="sync-grid" id="analytics-grid" aria-label="Analytique réelle synchronisée avec Firebase">
-      <div class="stat-box"><div class="num" id="stat-inscrits">0</div><div class="lbl">Inscriptions enregistrées (Firebase)</div></div>
-      <div class="stat-box"><div class="num" id="stat-reps">0</div><div class="lbl">Récitations cumulées enregistrées</div></div>
-      <div class="stat-box"><div class="num" id="stat-jours">0</div><div class="lbl">Jours de séance enregistrés</div></div>
-      <div class="stat-box"><div class="num" id="stat-sourates">0</div><div class="lbl">Sourates suivies dans le carnet</div></div>
+    <div class="sync-grid" id="analytics-grid">
+      <div class="stat-box"><div class="num" id="stat-inscrits">0</div><div class="lbl">Inscriptions</div></div>
+      <div class="stat-box"><div class="num" id="stat-reps">0</div><div class="lbl">Récitations</div></div>
+      <div class="stat-box"><div class="num" id="stat-jours">0</div><div class="lbl">Jours de séance</div></div>
+      <div class="stat-box"><div class="num" id="stat-sourates">0</div><div class="lbl">Sourates suivies</div></div>
     </div>
 
     <div class="reg-list">
       <h3>Inscrits enregistrés en temps réel (Firebase)</h3>
-      <div id="inscrits-list"><p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p></div>
+      <div id="inscrits-list"><p class="note">Aucune inscription enregistrée.</p></div>
     </div>
   </div>
 </section>
 </main>
 
-  <!-- Footer Start -->
-        <div class="container-fluid footer pt-5 wow fadeIn" id="contact" data-wow-delay="0.1s">
-            <div class="container py-5">
-                <div class="row py-5">
-                    <div class="col-lg-7">
-                        <h1 class="text-light mb-0">Abonnez-vous à notre newsletter</h1>
-                        <p class="text-secondary">Recevez les dernières actualités et notes circulaires</p>
-                    </div>
-                    <div class="col-lg-5">
-                        <div class="position-relative mx-auto">
-                            <input class="form-control border-0 w-100 py-3 ps-4 pe-5" type="text" placeholder="Votre e-mail">
-                            <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2">S'abonner</button>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <div class="border-top border-secondary"></div>
-                    </div>
-                </div>
-                <div class="row g-4 footer-inner">
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">COMICO<span class="text-primary">RDC</span></h4>
-                            <p class="mb-4 text-secondary"> COMICO — Communauté Islamique en République Démocratique du Congo.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Siège National & Administratif : Kinshasa, RD Congo • Reconnue par l'Ordonnance n°72/194 du 28 Mars 1972</h4>
-                            <div class="d-flex flex-column">
-                                <h6 class="text-secondary mb-0">Adresse E-mail : comico@-rdc.@gmail.com </h6>
-                                <h6 class="text-secondary mb-0">• Site Web : www.comico-rdc.onrender.com</h6>
-                                <h6 class="text-secondary mb-0">Document authentifié — Direction de la Chancellerie et Garde des Sceaux (Office Notarial)</h6>
-                                <div class="d-flex align-items-center border-bottom py-4">
-                                    <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-map-marker-alt text-dark"></i></span>
-                                    <a href="#" class="text-body">C/Lingwala, Kinshasa, RDC</a>
-                                </div>
-                                <h6 class="text-secondary mt-4 mb-0">Téléphone</h6>
-                                <div class="d-flex align-items-center py-4">
-                                    <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-phone-alt text-dark"></i></span>
-                                    <a href="tel:+243906819993" class="text-body">+243 90 681 99 93</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Liens Utiles</h4>
-                            <div class="d-flex flex-column align-items-start">
-                                <a class="text-body mb-2" href="index.html"><i class="fa fa-check text-primary me-2"></i>Accueil</a>
-                                <a class="text-body mb-2" href="about.html"><i class="fa fa-check text-primary me-2"></i>À propos de nous</a>
-                                <a class="text-body mb-2" href="activity.html"><i class="fa fa-check text-primary me-2"></i>Nos Activités</a>
-                                <a class="text-body mb-2" href="blog.html"><i class="fa fa-check text-primary me-2"></i>Notre Blog</a>
-                                <a class="text-body mb-2" href="event.html"><i class="fa fa-check text-primary me-2"></i>Événements</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Contact Direct</h4>
-                            <div class="d-flex border-bottom border-secondary py-4">
-                                <div class="ps-3">
-                                    <p class="mb-0 text-muted">Email officiel</p>
-                                    <a href="mailto:annastshibangu54@gmail.com" class="text-body">annastshibangu54@gmail.com</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="container py-4">
-                <div class="border-top border-secondary pb-4"></div>
-                <div class="row">
-                    <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
-                        &copy; <a class="border-bottom text-primary" href="#">COMICO-RDC</a>, Tous droits réservés.
-                    </div>
-                    <div class="col-md-6 text-center text-md-end">
-                        Conçu par <a class="border-bottom" href="https://jsd-app.onrender.com">Ir Annas TSHIBANGU</a> pour COMICO-RDC
-                    </div>
-                </div>
-            </div>
+<div class="container-fluid footer pt-5" id="contact">
+  <div class="container py-4">
+    <div class="row py-3 align-items-center">
+      <div class="col-lg-7">
+        <h2 class="text-light mb-1">Abonnez-vous à notre newsletter</h2>
+        <p class="text-secondary mb-0">Actualités et notes circulaires COMICO-RDC</p>
+      </div>
+      <div class="col-lg-5">
+        <div class="position-relative">
+          <input class="form-control border-0 w-100 py-3 ps-4 pe-5" type="text" placeholder="Votre e-mail">
+          <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2">S'abonner</button>
         </div>
-        <!-- Footer End -->
+      </div>
+    </div>
+    <div class="row pt-3 border-top border-secondary">
+      <div class="col-md-6">&copy; COMICO-RDC</div>
+      <div class="col-md-6 text-md-end">Conçu par <a href="https://jsd-app.onrender.com">Ir Annas TSHIBANGU</a></div>
+    </div>
+  </div>
+</div>
 
-        <!-- Back to Top -->
-        <a href="#" class="btn btn-primary border-3 border-light back-to-top"><i class="fa fa-arrow-up"></i></a>   
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="lib/wow/wow.min.js" onerror="void(0)"></script>
+<script src="js/main.js" onerror="void(0)"></script>
 
-        <!-- JavaScript Libraries -->
-        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
-        <script src="lib/wow/wow.min.js"></script>
-        <script src="lib/easing/easing.min.js"></script>
-        <script src="lib/waypoints/waypoints.min.js"></script>
-        <script src="lib/owlcarousel/owl.carousel.min.js"></script>
-
-        <!-- Template Javascript -->
-        <script src="js/main.js"></script>
-
-        <script>
-        window.COMICO_FIREBASE_CONFIG = {
-          apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
-          authDomain: "comico-rdc-cce29.firebaseapp.com",
-          projectId: "comico-rdc-cce29",
-          storageBucket: "comico-rdc-cce29.firebasestorage.app",
-          messagingSenderId: "59405008311",
-          appId: "1:59405008311:web:0eda5469402a2586e6fc32"
-        };
-        </script>
-
-        <script>
-        (function () {
-            var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
-            var adminUnlocked = false;
-            var selectedEmail = "";
-            var subscriberActiveEmail = "";
-            var subscribersCache = [];
-
-            var footer = document.getElementById("contact");
-            if (!footer) return;
-            var input = footer.querySelector('input[placeholder="Votre e-mail"]');
-            var button = footer.querySelector('button[type="button"]');
-            if (!input || !button) return;
-
-            var status = document.createElement("div");
-            status.className = "small mt-2 text-secondary";
-            input.parentNode.appendChild(status);
-
-            var counter = document.createElement("div");
-            counter.className = "small mt-1 text-muted";
-            input.parentNode.appendChild(counter);
-
-            var adminBtnWrap = document.createElement("div");
-            adminBtnWrap.className = "mt-3 d-flex flex-wrap gap-2";
-            adminBtnWrap.innerHTML =
-                '<button type="button" id="newsletter-admin-open-btn" class="btn btn-outline-light btn-sm px-3 py-2">' +
-                    '<i class="fa fa-lock me-2"></i>Espace Admin Central (Liste & Messagerie)' +
-                '</button>' +
-                '<button type="button" id="newsletter-subscriber-open-btn" class="btn btn-outline-info btn-sm px-3 py-2">' +
-                    '<i class="fa fa-envelope-open me-2"></i>Lire & Répondre (Concerné)' +
-                '</button>';
-            input.parentNode.appendChild(adminBtnWrap);
-
-            var subscriberPanel = document.createElement("div");
-            subscriberPanel.id = "newsletter-subscriber-panel";
-            subscriberPanel.className = "mt-3 p-3 p-md-4 rounded bg-white text-dark border shadow d-none text-start";
-            subscriberPanel.innerHTML =
-                '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
-                    '<div>' +
-                        '<h6 class="mb-0 fw-bold text-dark">Espace Concerné — Lecture & Réponse</h6>' +
-                        '<small class="text-muted">Consultez les messages de l\'Admin Central et envoyez votre réponse</small>' +
-                    '</div>' +
-                    '<button type="button" id="newsletter-subscriber-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
-                '</div>' +
-                '<div class="input-group input-group-sm mb-2">' +
-                    '<input type="email" id="newsletter-sub-lookup-email" class="form-control" placeholder="Votre adresse e-mail inscrite">' +
-                    '<button type="button" id="newsletter-sub-load-btn" class="btn btn-primary">Charger mes messages</button>' +
-                '</div>' +
-                '<div id="newsletter-sub-feedback" class="small mb-2"></div>' +
-                '<div id="newsletter-sub-thread" class="bg-light rounded p-2 border small mb-3" style="max-height: 200px; overflow-y: auto;">' +
-                    '<div class="text-muted fst-italic">Saisissez votre e-mail inscrit pour lire les messages.</div>' +
-                '</div>' +
-                '<div class="mb-2">' +
-                    '<textarea id="newsletter-sub-reply-body" rows="2" class="form-control form-control-sm" placeholder="Écrire votre réponse à l\'Admin Central..."></textarea>' +
-                '</div>' +
-                '<button type="button" id="newsletter-sub-send-reply-btn" class="btn btn-success btn-sm">' +
-                    '<i class="fa fa-reply me-1"></i>Envoyer ma réponse' +
-                '</button>';
-            input.parentNode.appendChild(subscriberPanel);
-
-            var adminPanel = document.createElement("div");
-            adminPanel.id = "newsletter-admin-panel";
-            adminPanel.className = "mt-3 p-3 p-md-4 rounded bg-white text-dark border shadow d-none text-start";
-            adminPanel.innerHTML =
-                '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
-                    '<div>' +
-                        '<h6 class="mb-0 fw-bold text-dark">Espace Admin Central — Abonnés Newsletter</h6>' +
-                        '<small class="text-muted">Consultation des e-mails & correspondance professionnelle</small>' +
-                    '</div>' +
-                    '<button type="button" id="newsletter-admin-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
-                '</div>' +
-                '<div class="mb-3">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
-                        '<span class="small fw-bold text-uppercase text-primary">Liste des e-mails enregistrés</span>' +
-                        '<span id="newsletter-admin-count-badge" class="badge bg-primary text-white">0</span>' +
-                    '</div>' +
-                    '<div id="newsletter-admin-list" class="list-group" style="max-height: 220px; overflow-y: auto;">' +
-                        '<div class="small text-muted fst-italic py-2">Chargement...</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="border-top pt-3 mt-3">' +
-                    '<h6 class="fw-bold text-dark mb-2">Correspondance professionnelle</h6>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Destinataire</label>' +
-                        '<select id="newsletter-msg-recipient" class="form-select form-select-sm">' +
-                            '<option value="">-- Sélectionner un e-mail enregistré --</option>' +
-                        '</select>' +
-                    '</div>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Objet</label>' +
-                        '<input type="text" id="newsletter-msg-subject" class="form-control form-control-sm" placeholder="Ex: Confirmation / Note circulaire COMICO-RDC">' +
-                    '</div>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Message / Réponse</label>' +
-                        '<textarea id="newsletter-msg-body" rows="3" class="form-control form-control-sm" placeholder="Rédigez votre message professionnel..."></textarea>' +
-                    '</div>' +
-                    '<div class="d-flex flex-wrap gap-2 mb-3">' +
-                        '<button type="button" id="newsletter-send-admin-btn" class="btn btn-primary btn-sm">' +
-                            '<i class="fa fa-paper-plane me-1"></i>Envoyer (Admin Central)' +
-                        '</button>' +
-                        '<button type="button" id="newsletter-save-reply-btn" class="btn btn-outline-success btn-sm">' +
-                            '<i class="fa fa-reply me-1"></i>Enregistrer réponse reçue' +
-                        '</button>' +
-                        '<button type="button" id="newsletter-mailto-btn" class="btn btn-outline-dark btn-sm">' +
-                            '<i class="fa fa-envelope me-1"></i>Ouvrir dans Messagerie (E-mail)' +
-                        '</button>' +
-                    '</div>' +
-                    '<div id="newsletter-msg-feedback" class="small mb-2"></div>' +
-                    '<div class="bg-light rounded p-2 border">' +
-                        '<div class="small fw-bold text-secondary mb-2">Fil d\'échange avec le concerné</div>' +
-                        '<div id="newsletter-thread-container" class="small" style="max-height: 200px; overflow-y: auto;">' +
-                            '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>';
-            input.parentNode.appendChild(adminPanel);
-
-            function isValidEmail(val) {
-                return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
-            }
-
-            function escapeHtml(str) {
-                return String(str || "")
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;")
-                    .replace(/'/g, "&#39;");
-            }
-
-            function getDb() {
-                var cfg = window.COMICO_FIREBASE_CONFIG;
-                if (!window.firebase || !cfg || !cfg.projectId) return null;
-                var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
-                return firebase.firestore(app);
-            }
-
-            function refreshCount(db) {
-                db.collection("newsletter_subscribers").get().then(function (snap) {
-                    counter.textContent = "Inscrits enregistrés : " + snap.size;
-                }).catch(function () {});
-            }
-
-            function deleteSubscriber(db, docId, email) {
-                if (!adminUnlocked) {
-                    var code = window.prompt("Code secret Admin Central requis pour supprimer :");
-                    if (code === null) return;
-                    if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
-                        var fb = document.getElementById("newsletter-msg-feedback");
-                        if (fb) {
-                            fb.className = "small mb-2 text-danger";
-                            fb.textContent = "Code secret Admin Central incorrect.";
-                        }
-                        return;
-                    }
-                    adminUnlocked = true;
-                }
-                if (!window.confirm("Supprimer l'e-mail " + email + " de la liste ?")) return;
-
-                var targetDocId = docId || encodeURIComponent(email);
-                db.collection("newsletter_subscribers").doc(targetDocId).delete().then(function () {
-                    return db.collection("newsletter_messages").where("email", "==", email).get().then(function (snap) {
-                        var batch = db.batch();
-                        snap.forEach(function (mDoc) {
-                            batch.delete(mDoc.ref);
-                        });
-                        return batch.commit();
-                    }).catch(function () {});
-                }).then(function () {
-                    if (selectedEmail === email) {
-                        selectedEmail = "";
-                        var threadEl = document.getElementById("newsletter-thread-container");
-                        if (threadEl) {
-                            threadEl.innerHTML = '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>';
-                        }
-                    }
-                    var fb = document.getElementById("newsletter-msg-feedback");
-                    if (fb) {
-                        fb.className = "small mb-2 text-success";
-                        fb.textContent = "E-mail supprimé : " + email;
-                    }
-                    renderSubscribersList(db);
-                }).catch(function () {
-                    var fb = document.getElementById("newsletter-msg-feedback");
-                    if (fb) {
-                        fb.className = "small mb-2 text-danger";
-                        fb.textContent = "Erreur lors de la suppression de " + email + ".";
-                    }
-                });
-            }
-
-            function renderSubscribersList(db) {
-                var listEl = document.getElementById("newsletter-admin-list");
-                var badgeEl = document.getElementById("newsletter-admin-count-badge");
-                var selectEl = document.getElementById("newsletter-msg-recipient");
-                if (!listEl || !badgeEl || !selectEl) return;
-
-                db.collection("newsletter_subscribers").orderBy("createdAt", "desc").get().then(function (snap) {
-                    subscribersCache = [];
-                    snap.forEach(function (doc) {
-                        var d = doc.data() || {};
-                        if (d.email) {
-                            d._docId = doc.id;
-                            subscribersCache.push(d);
-                        }
-                    });
-
-                    badgeEl.textContent = subscribersCache.length;
-                    counter.textContent = "Inscrits enregistrés : " + subscribersCache.length;
-
-                    if (!subscribersCache.length) {
-                        listEl.innerHTML = '<div class="small text-muted fst-italic py-2">Aucun e-mail enregistré pour le moment.</div>';
-                        selectEl.innerHTML = '<option value="">-- Aucun e-mail enregistré --</option>';
-                        return;
-                    }
-
-                    var previous = selectedEmail || selectEl.value;
-                    selectEl.innerHTML = '<option value="">-- Sélectionner un e-mail enregistré --</option>' +
-                        subscribersCache.map(function (s) {
-                            return '<option value="' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</option>';
-                        }).join("");
-
-                    listEl.innerHTML = subscribersCache.map(function (s) {
-                        var dateLabel = s.createdAt
-                            ? new Date(s.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })
-                            : "—";
-                        var activeClass = s.email === previous ? " active" : "";
-                        return (
-                            '<div data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small newsletter-sub-item' + activeClass + '" style="cursor: pointer;">' +
-                                '<span class="text-truncate me-2">' + escapeHtml(s.email) + '</span>' +
-                                '<div class="d-flex align-items-center gap-2 flex-shrink-0">' +
-                                    '<span class="badge bg-secondary">' + escapeHtml(dateLabel) + '</span>' +
-                                    '<button type="button" class="btn btn-danger btn-sm py-0 px-2 newsletter-delete-btn" data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '">Supprimer</button>' +
-                                '</div>' +
-                            '</div>'
-                        );
-                    }).join("");
-
-                    if (previous && subscribersCache.some(function (s) { return s.email === previous; })) {
-                        selectEl.value = previous;
-                        selectedEmail = previous;
-                        renderThread(db, selectedEmail);
-                    }
-
-                    listEl.querySelectorAll(".newsletter-sub-item").forEach(function (itemRow) {
-                        itemRow.addEventListener("click", function () {
-                            selectedEmail = itemRow.getAttribute("data-email") || "";
-                            selectEl.value = selectedEmail;
-                            listEl.querySelectorAll(".newsletter-sub-item").forEach(function (b) {
-                                b.classList.remove("active");
-                            });
-                            itemRow.classList.add("active");
-                            renderThread(db, selectedEmail);
-                        });
-                    });
-
-                    listEl.querySelectorAll(".newsletter-delete-btn").forEach(function (delBtn) {
-                        delBtn.addEventListener("click", function (ev) {
-                            ev.stopPropagation();
-                            var targetEmail = delBtn.getAttribute("data-email") || "";
-                            var targetDocId = delBtn.getAttribute("data-doc-id") || "";
-                            deleteSubscriber(db, targetDocId, targetEmail);
-                        });
-                    });
-                }).catch(function () {
-                    listEl.innerHTML = '<div class="small text-danger py-2">Impossible de charger la liste des e-mails.</div>';
-                });
-            }
-
-            function buildThreadHtml(msgs, email) {
-                if (!msgs.length) {
-                    return '<div class="text-muted fst-italic">Aucun message échangé avec ' + escapeHtml(email) + ' pour le moment.</div>';
-                }
-                return msgs.map(function (m) {
-                    var isAdmin = m.sender === "admin";
-                    var dateTxt = m.createdAt
-                        ? new Date(m.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-                        : "";
-                    return (
-                        '<div class="p-2 mb-2 rounded border ' + (isAdmin ? "bg-white ms-3 border-primary" : "bg-success bg-opacity-10 me-3 border-success") + '">' +
-                            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                                '<strong class="' + (isAdmin ? "text-primary" : "text-success") + '">' + (isAdmin ? "Admin Central" : "Concerné (" + escapeHtml(email) + ")") + '</strong>' +
-                                '<span class="text-muted" style="font-size: 11px;">' + escapeHtml(dateTxt) + '</span>' +
-                            '</div>' +
-                            (m.subject ? '<div class="fw-semibold text-dark mb-1">Objet : ' + escapeHtml(m.subject) + '</div>' : '') +
-                            '<div class="text-dark" style="white-space: pre-wrap;">' + escapeHtml(m.body) + '</div>' +
-                        '</div>'
-                    );
-                }).join("");
-            }
-
-            function renderThread(db, email) {
-                var threadEl = document.getElementById("newsletter-thread-container");
-                if (!threadEl) return;
-                if (!email) {
-                    threadEl.innerHTML = '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>';
-                    return;
-                }
-
-                threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des échanges...</div>';
-                db.collection("newsletter_messages")
-                    .where("email", "==", email)
-                    .get()
-                    .then(function (snap) {
-                        var msgs = [];
-                        snap.forEach(function (doc) {
-                            msgs.push(doc.data() || {});
-                        });
-                        msgs.sort(function (a, b) {
-                            return (a.createdAt || 0) - (b.createdAt || 0);
-                        });
-                        threadEl.innerHTML = buildThreadHtml(msgs, email);
-                        threadEl.scrollTop = threadEl.scrollHeight;
-                    })
-                    .catch(function () {
-                        threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des échanges.</div>';
-                    });
-            }
-
-            function renderSubscriberThread(db, email) {
-                var threadEl = document.getElementById("newsletter-sub-thread");
-                var feedbackEl = document.getElementById("newsletter-sub-feedback");
-                if (!threadEl) return;
-
-                var cleanEmail = (email || "").trim().toLowerCase();
-                if (!isValidEmail(cleanEmail)) {
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Saisissez une adresse e-mail valide.";
-                    }
-                    return;
-                }
-
-                db.collection("newsletter_subscribers").doc(encodeURIComponent(cleanEmail)).get().then(function (docSnap) {
-                    if (!docSnap.exists) {
-                        subscriberActiveEmail = "";
-                        if (feedbackEl) {
-                            feedbackEl.className = "small mb-2 text-warning";
-                            feedbackEl.textContent = "Cette adresse n'est pas inscrite à la newsletter.";
-                        }
-                        threadEl.innerHTML = '<div class="text-muted fst-italic">Aucune inscription trouvée pour ' + escapeHtml(cleanEmail) + '.</div>';
-                        return;
-                    }
-
-                    subscriberActiveEmail = cleanEmail;
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-success";
-                        feedbackEl.textContent = "Boîte chargée pour " + cleanEmail + ".";
-                    }
-
-                    threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des messages...</div>';
-                    db.collection("newsletter_messages")
-                        .where("email", "==", cleanEmail)
-                        .get()
-                        .then(function (snap) {
-                            var msgs = [];
-                            snap.forEach(function (doc) {
-                                msgs.push(doc.data() || {});
-                            });
-                            msgs.sort(function (a, b) {
-                                return (a.createdAt || 0) - (b.createdAt || 0);
-                            });
-                            threadEl.innerHTML = buildThreadHtml(msgs, cleanEmail);
-                            threadEl.scrollTop = threadEl.scrollHeight;
-                        })
-                        .catch(function () {
-                            threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des messages.</div>';
-                        });
-                }).catch(function () {
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur de vérification de l'inscription.";
-                    }
-                });
-            }
-
-            function saveMessage(senderRole) {
-                var db = getDb();
-                var selectEl = document.getElementById("newsletter-msg-recipient");
-                var subjectEl = document.getElementById("newsletter-msg-subject");
-                var bodyEl = document.getElementById("newsletter-msg-body");
-                var feedbackEl = document.getElementById("newsletter-msg-feedback");
-                if (!db || !selectEl || !subjectEl || !bodyEl || !feedbackEl) return;
-
-                var email = (selectEl.value || "").trim().toLowerCase();
-                var subject = (subjectEl.value || "").trim();
-                var body = (bodyEl.value || "").trim();
-
-                if (!email) {
-                    feedbackEl.className = "small mb-2 text-warning";
-                    feedbackEl.textContent = "Veuillez d'abord sélectionner une adresse e-mail.";
-                    return;
-                }
-                if (!body) {
-                    feedbackEl.className = "small mb-2 text-warning";
-                    feedbackEl.textContent = "Veuillez rédiger un message avant d'enregistrer.";
-                    return;
-                }
-
-                db.collection("newsletter_messages").add({
-                    email: email,
-                    sender: senderRole,
-                    subject: subject,
-                    body: body,
-                    status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
-                    createdAt: Date.now()
-                }).then(function () {
-                    feedbackEl.className = "small mb-2 text-success";
-                    feedbackEl.textContent = senderRole === "admin"
-                        ? "Message de l'Admin Central enregistré (en attente de réponse de " + email + ")."
-                        : "Réponse du concerné (" + email + ") ajoutée au fil d'échange.";
-                    bodyEl.value = "";
-                    if (senderRole === "admin") subjectEl.value = "";
-                    renderThread(db, email);
-                    if (subscriberActiveEmail === email) {
-                        renderSubscriberThread(db, email);
-                    }
-                }).catch(function () {
-                    feedbackEl.className = "small mb-2 text-danger";
-                    feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
-                });
-            }
-
-            var subOpenBtn = document.getElementById("newsletter-subscriber-open-btn");
-            var subCloseBtn = document.getElementById("newsletter-subscriber-close-btn");
-            var subLoadBtn = document.getElementById("newsletter-sub-load-btn");
-            var subSendReplyBtn = document.getElementById("newsletter-sub-send-reply-btn");
-
-            if (subOpenBtn) {
-                subOpenBtn.addEventListener("click", function () {
-                    subscriberPanel.classList.remove("d-none");
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    if (lookupInput && !lookupInput.value && subscriberActiveEmail) {
-                        lookupInput.value = subscriberActiveEmail;
-                    }
-                    if (lookupInput && lookupInput.value.trim()) {
-                        var db = getDb();
-                        if (db) renderSubscriberThread(db, lookupInput.value.trim());
-                    }
-                });
-            }
-
-            if (subCloseBtn) {
-                subCloseBtn.addEventListener("click", function () {
-                    subscriberPanel.classList.add("d-none");
-                });
-            }
-
-            if (subLoadBtn) {
-                subLoadBtn.addEventListener("click", function () {
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    var db = getDb();
-                    if (db && lookupInput) {
-                        renderSubscriberThread(db, lookupInput.value);
-                    }
-                });
-            }
-
-            if (subSendReplyBtn) {
-                subSendReplyBtn.addEventListener("click", function () {
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    var replyInput = document.getElementById("newsletter-sub-reply-body");
-                    var feedbackEl = document.getElementById("newsletter-sub-feedback");
-                    var db = getDb();
-                    if (!db || !lookupInput || !replyInput || !feedbackEl) return;
-
-                    var email = (lookupInput.value || subscriberActiveEmail || "").trim().toLowerCase();
-                    var body = (replyInput.value || "").trim();
-
-                    if (!isValidEmail(email)) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Veuillez saisir votre adresse e-mail inscrite.";
-                        return;
-                    }
-                    if (!body) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Veuillez écrire votre réponse avant d'envoyer.";
-                        return;
-                    }
-
-                    db.collection("newsletter_messages").add({
-                        email: email,
-                        sender: "subscriber",
-                        subject: "Réponse du concerné",
-                        body: body,
-                        status: "Réponse reçue",
-                        createdAt: Date.now()
-                    }).then(function () {
-                        replyInput.value = "";
-                        feedbackEl.className = "small mb-2 text-success";
-                        feedbackEl.textContent = "Votre réponse a été envoyée à l'Admin Central.";
-                        renderSubscriberThread(db, email);
-                        if (adminUnlocked && selectedEmail === email) {
-                            renderThread(db, email);
-                        }
-                    }).catch(function () {
-                        feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
-                    });
-                });
-            }
-
-            var openBtn = document.getElementById("newsletter-admin-open-btn");
-            var closeBtn = document.getElementById("newsletter-admin-close-btn");
-            var recipientSelect = document.getElementById("newsletter-msg-recipient");
-            var sendAdminBtn = document.getElementById("newsletter-send-admin-btn");
-            var saveReplyBtn = document.getElementById("newsletter-save-reply-btn");
-            var mailtoBtn = document.getElementById("newsletter-mailto-btn");
-
-            if (openBtn) {
-                openBtn.addEventListener("click", function () {
-                    if (!adminUnlocked) {
-                        var code = window.prompt("Code secret Admin Central requis :");
-                        if (code === null) return;
-                        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
-                            status.className = "small mt-2 text-danger";
-                            status.textContent = "Code secret Admin Central incorrect.";
-                            return;
-                        }
-                        adminUnlocked = true;
-                    }
-                    adminPanel.classList.remove("d-none");
-                    var db = getDb();
-                    if (db) renderSubscribersList(db);
-                });
-            }
-
-            if (closeBtn) {
-                closeBtn.addEventListener("click", function () {
-                    adminPanel.classList.add("d-none");
-                });
-            }
-
-            if (recipientSelect) {
-                recipientSelect.addEventListener("change", function () {
-                    selectedEmail = recipientSelect.value || "";
-                    var db = getDb();
-                    if (db) renderThread(db, selectedEmail);
-                });
-            }
-
-            if (sendAdminBtn) {
-                sendAdminBtn.addEventListener("click", function () {
-                    saveMessage("admin");
-                });
-            }
-
-            if (saveReplyBtn) {
-                saveReplyBtn.addEventListener("click", function () {
-                    saveMessage("subscriber");
-                });
-            }
-
-            if (mailtoBtn) {
-                mailtoBtn.addEventListener("click", function () {
-                    var email = (recipientSelect.value || "").trim();
-                    var subject = (document.getElementById("newsletter-msg-subject").value || "").trim();
-                    var body = (document.getElementById("newsletter-msg-body").value || "").trim();
-                    if (!email) {
-                        var feedbackEl = document.getElementById("newsletter-msg-feedback");
-                        if (feedbackEl) {
-                            feedbackEl.className = "small mb-2 text-warning";
-                            feedbackEl.textContent = "Veuillez sélectionner un destinataire.";
-                        }
-                        return;
-                    }
-                    window.location.href = "mailto:" + encodeURIComponent(email) +
-                        "?subject=" + encodeURIComponent(subject) +
-                        "&body=" + encodeURIComponent(body);
-                });
-            }
-
-            var initDb = getDb();
-            if (initDb) refreshCount(initDb);
-
-            button.addEventListener("click", function () {
-                var email = (input.value || "").trim().toLowerCase();
-                if (!isValidEmail(email)) {
-                    status.className = "small mt-2 text-warning";
-                    status.textContent = "Veuillez saisir une adresse e-mail valide.";
-                    return;
-                }
-
-                var db = getDb();
-                if (!db) {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Service d'inscription indisponible.";
-                    return;
-                }
-
-                button.disabled = true;
-                db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
-                    email: email,
-                    source: "comico-rdc-footer",
-                    createdAt: Date.now()
-                }, { merge: true }).then(function () {
-                    status.className = "small mt-2 text-success";
-                    status.textContent = "Inscription enregistrée : " + email;
-                    subscriberActiveEmail = email;
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    if (lookupInput) lookupInput.value = email;
-                    input.value = "";
-                    refreshCount(db);
-                    if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
-                        renderSubscribersList(db);
-                    }
-                }).catch(function () {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
-                }).finally(function () {
-                    button.disabled = false;
-                });
-            });
-        })();
-        </script>
-
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-(function(){
-'use strict';
-
-const firebaseConfig = window.COMICO_FIREBASE_CONFIG || {
+<script>
+window.COMICO_FIREBASE_CONFIG = {
   apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
   authDomain: "comico-rdc-cce29.firebaseapp.com",
   projectId: "comico-rdc-cce29",
@@ -1326,274 +561,221 @@ const firebaseConfig = window.COMICO_FIREBASE_CONFIG || {
   appId: "1:59405008311:web:0eda5469402a2586e6fc32"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const stateDocRef = doc(db,'iqra_state','shared_circle');
+(function(){
+  const footer = document.getElementById("contact");
+  if (!footer) return;
+  const input = footer.querySelector('input[placeholder="Votre e-mail"]');
+  const button = footer.querySelector('button[type="button"]');
+  if (!input || !button) return;
 
-function $(id){return document.getElementById(id);}
+  const status = document.createElement("div");
+  status.className = "small mt-2 text-secondary";
+  const counter = document.createElement("div");
+  counter.className = "small mt-1 text-muted";
+  input.parentNode.after(status, counter);
 
-/* Qā'idah Al-Madaniyyah complète injectée via Blob URL */
-const QAYDA_SECTIONS = [
-  { id:'meta', badge:'Métadonnées', titleFr:'Métadonnées, édition et diffusion', titleAr:'بيانات الكتاب والنشر', pages:'PDF pp. 1–6, 102–104', items:[
-    ['Titre / العنوان','Al-Qā\'idah Al-Madaniyyah — القاعدة المدنية'],
-    ['Auteur / المؤلف','Dr. Abdul Muhsin ibn Muhammad Al-Qasim — د. عبد المحسن بن محمد القاسم'],
-    ['Édition / الطبعة','Riyad, 1447 H / 2025 — ISBN 978-603-05-9940-0']
-  ]},
-  { id:'intro', badge:'Introduction', titleFr:'Introduction de l’auteur', titleAr:'المقدمة', pages:'PDF p. 7', words:['اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'] },
-  { id:'toc', badge:'Sommaire', titleFr:'Table des matières (13 chapitres)', titleAr:'فهرس المحتويات', words:['الحروف الهجائية','الحركات والسكون','التنوين','الشدة والحركات','الشدة والتنوين','همزتا القطع والوصل','المد الطبيعي','الألف بعد واو الجماعة','التاء المربوطة','اللام القمرية والشمسية','قراءة الكلمات','مصطلحات الرسم القرآني','الأعداد'] },
-  { id:'preface', badge:'Préface', titleFr:'Les 28 lettres de l’alphabet arabe', titleAr:'حروف الهجاء', pages:'PDF p. 13', words:['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','هـ','و','ي'] },
-  { id:'ch1', badge:'Chapitre 1', titleFr:'Formes, Hamzah, Mamdūdah, Maqṣūrah', titleAr:'الفصل الأول', pages:'PDF pp. 15–22', words:['ء','أ','إ','ؤ','ئ','آ','ى','آذَانٌ'] },
-  { id:'ch2', badge:'Chapitre 2', titleFr:'Ḥarakāt et Sukūn', titleAr:'الفصل الثاني', pages:'PDF pp. 23–36', words:['أَخَذَ','بَسَطَ','سَجَدَ','رَحِمَ','عَلِمَ','كَبُرَ','هُدِيَ','قَلْبِ','يَوْمَ'] },
-  { id:'ch3', badge:'Chapitre 3', titleFr:'Tanwīn', titleAr:'الفصل الثالث', pages:'PDF pp. 37–44', words:['أَحَداً','خَيْراً','عَبْدٍ','آيَةٍ','كُتُبٌ','رِزْقٌ'] },
-  { id:'ch4', badge:'Chapitre 4', titleFr:'Shaddah + Ḥarakāt', titleAr:'الفصل الرابع', pages:'PDF pp. 45–52', words:['حَتَّى','سَلَّمَ','سَبِّحِ','يَمَسُّ'] },
-  { id:'ch5', badge:'Chapitre 5', titleFr:'Shaddah + Tanwīn + Double Shaddah', titleAr:'الفصل الخامس', pages:'PDF pp. 53–61', words:['رَبٌّ','كُلّاً','مَرَدٍّ','مُدَّثِّرُ','يَشَقَّقُ'] },
-  { id:'ch6', badge:'Chapitre 6', titleFr:'Hamzat Al-Qaṭʿ et Al-Waṣl', titleAr:'الفصل السادس', pages:'PDF pp. 63–66', words:['أَسْلَمَ','أَعْلَمُ','ابْنُ','فَاصْبِرْ'] },
-  { id:'ch7', badge:'Chapitre 7', titleFr:'Al-Madd Aṭ-Ṭabīʿī', titleAr:'الفصل السابع', pages:'PDF pp. 67–69', words:['تَابَ','رَسُولُ','خَبِيرٌ'] },
-  { id:'ch8', badge:'Chapitre 8', titleFr:'Alif après Wāw Al-Jamāʿah', titleAr:'الفصل الثامن', pages:'PDF pp. 71–73', words:['أُمِرُوا','تَوَاصَوْا','كُلُوا'] },
-  { id:'ch9', badge:'Chapitre 9', titleFr:'At-Tāʾ Al-Marbūṭah', titleAr:'الفصل التاسع', pages:'PDF pp. 75–77', words:['عَالِيَةٌ','لَيْلَةِ','نِعْمَةٍ'] },
-  { id:'ch10', badge:'Chapitre 10', titleFr:'Lām Qamariyyah & Shamsiyyah', titleAr:'الفصل العاشر', pages:'PDF pp. 79–82', words:['الْقَلَمِ','الْعَصْرِ','الرُّوحُ','النُّورِ'] },
-  { id:'ch11', badge:'Chapitre 11', titleFr:'Lecture de mots, phrases et passages', titleAr:'الفصل الحادي عشر', pages:'PDF pp. 83–89', words:['اللَّهُ رَبِّي','الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ','خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ'] },
-  { id:'ch12', badge:'Chapitre 12', titleFr:'Termes du script coranique', titleAr:'الفصل الثاني عشر', pages:'PDF pp. 91–97', words:['الْقُرْءَانُ','الصَّلَوَةَ','أُوْلَئِكَ'] },
-  { id:'ch13', badge:'Chapitre 13', titleFr:'Les nombres de 0 à 23', titleAr:'الفصل الثالث عشر', pages:'PDF pp. 99–101', words:['صِفْر','وَاحِد','اثْنَان','ثَلَاثَة','عَشَرَة','عِشْرُون'] }
-];
-
-function buildQaydaHtml(){
-  const closeScript = '</' + 'script>';
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600;700&display=swap">
-<style>
-body{margin:0;font-family:Inter,system-ui,sans-serif;background:#fbf9f4;color:#13221c}
-header{background:#062e22;color:#fff;padding:.9rem 1.2rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;border-bottom:2px solid #c59b27}
-.ar{font-family:Amiri,serif;direction:rtl}
-.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:680px}
-aside{background:#fff;border-right:1px solid #dce8e2;padding:.8rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;max-height:700px}
-aside button{text-align:left;padding:.58rem .75rem;border:0;border-radius:8px;background:transparent;cursor:pointer;font:600 .88rem Inter,sans-serif;color:#13221c}
-aside button.active{background:#0b4634;color:#fff}
-main{padding:1.4rem;overflow-y:auto;max-height:700px}
-.card{background:#fff;border:1px solid #dce8e2;border-radius:12px;padding:1.3rem}
-.words{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1rem}
-.pill{font-family:Amiri,serif;font-size:1.55rem;padding:.42rem .88rem;border-radius:10px;background:#f2f8f5;border:1px solid #cfe3d9;color:#062e22;cursor:pointer}
-.pill:hover{background:#fdf6e3;border-color:#c59b27}
-.meta-list{margin-top:1rem;display:grid;gap:.5rem}
-.meta-row{padding:.7rem .9rem;border-radius:8px;background:#fbf9f4;border:1px solid #dce8e2;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-@media(max-width:720px){.layout{grid-template-columns:1fr}aside{flex-direction:row;overflow-x:auto;max-height:none;border-right:0;border-bottom:1px solid #dce8e2}}
-</style></head><body>
-<header><div><strong>Al-Qā'idah Al-Madaniyyah</strong> · <span class="ar">القاعدة المدنية</span></div><input id="q" type="search" placeholder="Rechercher..." style="padding:.45rem .7rem;border-radius:8px;border:0"></header>
-<div class="layout"><aside id="nav"></aside><main id="view"></main></div>
-<script>
-const DATA=${JSON.stringify(QAYDA_SECTIONS)};
-let cur=DATA[0].id,filter='';
-function speak(t){try{if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=.85;speechSynthesis.speak(u);}}catch(e){}}
-function render(){
-  const nav=document.getElementById('nav');
-  const list=DATA.filter(s=>!filter||s.titleFr.toLowerCase().includes(filter)||s.badge.toLowerCase().includes(filter)||(s.words&&s.words.some(w=>w.includes(filter))));
-  nav.innerHTML=list.map(s=>'<button data-id="'+s.id+'" class="'+(s.id===cur?'active':'')+'">'+s.badge+'</button>').join('');
-  nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=b.dataset.id;render();});
-  const sec=DATA.find(s=>s.id===cur)||DATA[0];
-  let body='';
-  if(sec.items){
-    body='<div class="meta-list">'+sec.items.map(([k,v])=>'<div class="meta-row"><strong>'+k+'</strong><span>'+v+'</span></div>').join('')+'</div>';
+  function getDb(){
+    try{
+      if (!window.firebase || !window.COMICO_FIREBASE_CONFIG) return null;
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(window.COMICO_FIREBASE_CONFIG);
+      return firebase.firestore(app);
+    }catch(_){ return null; }
   }
-  if(sec.words){
-    body+='<div class="words">'+sec.words.map(w=>'<button class="pill" data-w="'+w+'">'+w+'</button>').join('')+'</div>';
-  }
-  document.getElementById('view').innerHTML='<div class="card"><div style="color:#8a6a1c;font-weight:700;font-size:.8rem">'+sec.badge+(sec.pages?' · '+sec.pages:'')+'</div><h2 style="margin:.2rem 0">'+sec.titleFr+'</h2><div class="ar" style="font-size:1.5rem;color:#0b4634">'+sec.titleAr+'</div>'+body+'</div>';
-  document.querySelectorAll('.pill').forEach(p=>p.onclick=()=>speak(p.dataset.w));
-}
-document.getElementById('q').oninput=e=>{filter=e.target.value.trim().toLowerCase();render();};
-render();
-${closeScript}</body></html>`;
-}
 
-(function mountQayda(){
-  const frame=$('qayda-madani-frame');
-  if(!frame)return;
-  const html=buildQaydaHtml();
-  try{
-    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-    frame.src=URL.createObjectURL(blob);
-  }catch(e){
-    frame.srcdoc=html;
+  const db = getDb();
+  if (db){
+    db.collection("newsletter_subscribers").get().then(s => {
+      counter.textContent = "Inscrits enregistrés : " + s.size;
+    }).catch(() => {});
   }
+
+  button.addEventListener("click", () => {
+    const email = (input.value || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+      status.textContent = "Adresse e-mail invalide.";
+      return;
+    }
+    if (!db){
+      status.textContent = "Firebase indisponible.";
+      return;
+    }
+    button.disabled = true;
+    db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+      email, source:"comico-rdc-footer", createdAt:Date.now()
+    }, {merge:true}).then(() => {
+      status.textContent = "Inscription enregistrée : " + email;
+      input.value = "";
+    }).catch(() => {
+      status.textContent = "Erreur d'enregistrement.";
+    }).finally(() => { button.disabled = false; });
+  });
 })();
+</script>
 
-/* Données Coran */
-var SURAHS=[
- {id:'fatiha',nom:'Al-Fâtiha',ar:'ٱلْفَاتِحَة',sens:'L’Ouverture',v:[
-  ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ','Bismi llāhi r-raḥmāni r-raḥīm','Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.'],
-  ['ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ','Al-ḥamdu lillāhi rabbi l-ʿālamīn','Louange à Allah, Seigneur des mondes.'],
-  ['ٱلرَّحْمَٰنِ ٱلرَّحِيمِ','Ar-raḥmāni r-raḥīm','Le Tout Miséricordieux, le Très Miséricordieux.'],
-  ['مَـٰلِكِ يَوْمِ ٱلدِّينِ','Māliki yawmi d-dīn','Maître du Jour de la rétribution.'],
-  ['إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ','Iyyāka naʿbudu wa iyyāka nastaʿīn','C’est Toi seul que nous adorons, et c’est Toi seul dont nous implorons le secours.'],
-  ['ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ','Ihdinā ṣ-ṣirāṭa l-mustaqīm','Guide-nous dans le droit chemin,'],
-  ['صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ','Ṣirāṭa lladhīna anʿamta ʿalayhim ghayri l-maghḍūbi ʿalayhim wa lā ḍ-ḍāllīn','le chemin de ceux que Tu as comblés de bienfaits, non de ceux qui encourent Ta colère, ni des égarés.']
- ]},
- {id:'ikhlas',nom:'Al-Ikhlâs',ar:'ٱلْإِخْلَاص',sens:'Le Monothéisme pur',v:[
-  ['قُلْ هُوَ ٱللَّهُ أَحَدٌ','Qul huwa llāhu aḥad','Dis : « Il est Allah, Unique.'],
-  ['ٱللَّهُ ٱلصَّمَدُ','Allāhu ṣ-ṣamad','Allah, le Soutien de tous.'],
-  ['لَمْ يَلِدْ وَلَمْ يُولَدْ','Lam yalid wa lam yūlad','Il n’a pas engendré, et n’a pas été engendré.'],
-  ['وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ','Wa lam yakun lahu kufuwan aḥad','Et nul n’est égal à Lui. »']
- ]}
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+
+/* Qayda iframe via srcdoc (plus fiable que Blob sur certains webviews/fichiers) */
+const QAYDA_SECTIONS = [
+  {badge:'Préface',titleFr:'Les 28 lettres',titleAr:'حروف الهجاء',words:['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','هـ','و','ي']},
+  {badge:'Chapitre 2',titleFr:'Ḥarakāt et Sukūn',titleAr:'الفصل الثاني',words:['أَخَذَ','بَسَطَ','سَجَدَ','رَحِمَ','عَلِمَ']}
+];
+const frame = $('qayda-madani-frame');
+if (frame){
+  const closeTag = '</' + 'script>';
+  frame.srcdoc = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+    body{margin:0;font-family:system-ui,sans-serif;background:#fbf9f4;color:#13221c;padding:1rem}
+    .pill{font-family:serif;font-size:1.5rem;padding:.35rem .8rem;margin:.25rem;border-radius:8px;border:1px solid #cfe3d9;background:#fff;cursor:pointer}
+  </style></head><body><div id="app"></div><script>
+    const DATA = ${JSON.stringify(QAYDA_SECTIONS)};
+    document.getElementById('app').innerHTML = DATA.map(s => '<h3>'+s.badge+' — '+s.titleFr+'</h3>'+s.words.map(w=>'<button class="pill">'+w+'</button>').join('')).join('');
+  ${closeTag}</body></html>`;
+}
+
+let SURAHS = [
+  {id:'fatiha',nom:'Al-Fâtiha',ar:'ٱلْفَاتِحَة',v:[
+    ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ','Bismi llāhi r-raḥmāni r-raḥīm','Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.'],
+    ['ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ','Al-ḥamdu lillāhi rabbi l-ʿālamīn','Louange à Allah, Seigneur des mondes.']
+  ]},
+  {id:'ikhlas',nom:'Al-Ikhlâs',ar:'ٱلْإِخْلَاص',v:[
+    ['قُلْ هُوَ ٱللَّهُ أَحَدٌ','Qul huwa llāhu aḥad','Dis : « Il est Allah, Unique.'],
+    ['ٱللَّهُ ٱلصَّمَدُ','Allāhu ṣ-ṣamad','Allah, le Soutien de tous.']
+  ]}
 ];
 
-var AR_DIGITS='٠١٢٣٤٥٦٧٨٩';
-function toAr(n){return String(n).replace(/\d/g,function(d){return AR_DIGITS.charAt(+d);});}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function pad(n){return n<10?'0'+n:''+n;}
-function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-function todayKey(){return ymd(new Date());}
+const store = {days:{},goal:4,carnet:{},reps:{},target:5};
+try{Object.assign(store, JSON.parse(localStorage.getItem('iqra.v1')||'{}'));}catch(_){}
+const saveLocal = () => { try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(_){} };
 
-var store={days:{},goal:4,carnet:{},reps:{},target:5};
-var registeredUsers=[];
-var currentAuthUser=null;
-function loadLocalFallback(){try{var r=localStorage.getItem('iqra.v1');if(r){var o=JSON.parse(r);for(var k in o)store[k]=o[k];}}catch(e){}}
-function saveLocalFallback(){try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(e){}}
-loadLocalFallback();
+const R = {s:1,from:1,to:1,target:store.target||5,count:0};
+const elSurah=$('sel-surah'), elFrom=$('sel-from'), elTo=$('sel-to');
+const ymd = d => d.toISOString().slice(0,10);
+const todayKey = () => ymd(new Date());
 
-async function syncStoreToFirebase(){
-  saveLocalFallback();
-  if(!currentAuthUser)return;
-  try{await setDoc(stateDocRef,{days:store.days||{},goal:Number(store.goal)||4,carnet:store.carnet||{},reps:store.reps||{},target:Number(store.target)||5,updatedBy:currentAuthUser.uid,updatedAt:Date.now()},{merge:true});}catch(e){}
-}
-
-function renderHonestAnalytics(){
-  var totalReps=Object.values(store.reps||{}).reduce(function(a,b){return a+(Number(b)||0);},0);
-  var totalDays=Object.values(store.days||{}).filter(Boolean).length;
-  var trackedSurahs=Object.values(store.carnet||{}).filter(function(x){return x&&x.st;}).length;
-  $('stat-inscrits').textContent=String(registeredUsers.length);
-  $('stat-reps').textContent=String(totalReps);
-  $('stat-jours').textContent=String(totalDays);
-  $('stat-sourates').textContent=String(trackedSurahs);
-}
-
-function renderRegisteredUsers(){
-  var box=$('inscrits-list');
-  if(!registeredUsers.length){box.innerHTML='<p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p>';return;}
-  box.innerHTML=registeredUsers.map(function(u){
-    var dateTxt=u.createdAt?new Date(u.createdAt).toLocaleString('fr-FR'):'';
-    return '<div class="reg-item"><strong>'+esc(u.prenom||'Apprenant sans prénom renseigné')+' · '+esc(u.cercle||'')+'</strong><small>'+esc(u.parcoursLabel||'')+' · '+esc(u.modalite||'')+(dateTxt?' · '+esc(dateTxt):'')+'</small></div>';
-  }).join('');
-}
-
-var R={s:1,from:1,to:1,target:store.target||5,count:0};
-var elSurah=$('sel-surah'),elFrom=$('sel-from'),elTo=$('sel-to');
 function fillSurahs(){
-  elSurah.innerHTML='';
-  SURAHS.forEach(function(s,i){var o=document.createElement('option');o.value=i;o.textContent=s.nom+' — '+s.sens;elSurah.appendChild(o);});
+  elSurah.innerHTML = SURAHS.map((s,i)=>`<option value="${i}">${s.nom}</option>`).join('');
 }
 function fillRange(){
-  var n=SURAHS[R.s].v.length,h='';
-  for(var i=1;i<=n;i++)h+='<option value="'+i+'">'+i+'</option>';
-  elFrom.innerHTML=h;elTo.innerHTML=h;elFrom.value=R.from;elTo.value=R.to;
-}
-function renderCount(){
-  $('cnt').textContent=R.count;$('tgt').textContent=R.target;
-  var pct=Math.round(R.count/R.target*100);
-  $('meter-i').style.width=pct+'%';$('meter').setAttribute('aria-valuenow',pct);
-  $('btn-rep').textContent=R.count>=R.target?'Nouvelle série':'J’ai récité';
-  document.querySelectorAll('.chip').forEach(function(c){c.setAttribute('aria-pressed',String(+c.getAttribute('data-t')===R.target));});
-  var n=(store.reps&&store.reps[todayKey()])||0;
-  $('today-reps').textContent=n?'Aujourd’hui : '+n+' récitation'+(n>1?'s':'')+' comptée'+(n>1?'s':'')+'.':'';
-  renderHonestAnalytics();
+  const n = SURAHS[R.s].v.length;
+  const opts = Array.from({length:n},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+  elFrom.innerHTML = opts; elTo.innerHTML = opts;
+  elFrom.value = R.from; elTo.value = R.to;
 }
 function renderReader(){
-  var s=SURAHS[R.s],ar=[],lines='';
-  for(var i=R.from;i<=R.to;i++){
-    var v=s.v[i-1];
-    ar.push(v[0]+' <span class="end">۝'+toAr(i)+'</span>');
-    lines+='<li><span class="n">'+i+'</span><div><div class="tr">'+esc(v[1])+'</div><div class="fr">'+esc(v[2])+'</div></div></li>';
+  const s = SURAHS[R.s];
+  const ar=[], lines=[];
+  for(let i=R.from;i<=R.to;i++){
+    const v = s.v[i-1];
+    ar.push(`${v[0]} <span class="end">۝${i}</span>`);
+    lines.push(`<li><span class="n">${i}</span><div><div class="tr">${v[1]}</div><div class="fr">${v[2]}</div></div></li>`);
   }
-  $('ar').innerHTML=ar.join(' ');$('lines').innerHTML=lines;
-  $('meta-name').textContent='Sourate '+s.nom+' · '+s.v.length+' versets';
-  $('meta-range').textContent=R.from===R.to?'Verset '+R.from:'Versets '+R.from+' à '+R.to;
+  $('ar').innerHTML = ar.join(' ');
+  $('lines').innerHTML = lines.join('');
+  $('meta-name').textContent = `Sourate ${s.nom}`;
+  $('meta-range').textContent = `Versets ${R.from}–${R.to}`;
   renderCount();
 }
-function addRep(){
-  if(R.count>=R.target)return;
-  R.count++;var k=todayKey();
-  store.reps[k]=(store.reps[k]||0)+1;
-  if(R.count>=R.target){store.days[k]=true;$('status').textContent='Série terminée. Passez à la suite quand vous êtes prêt.';renderWeek();}
-  syncStoreToFirebase();renderCount();
+function renderCount(){
+  $('cnt').textContent = R.count;
+  $('tgt').textContent = R.target;
+  const pct = Math.min(100, Math.round(R.count/R.target*100));
+  $('meter-i').style.width = pct+'%';
+  $('stat-reps').textContent = Object.values(store.reps||{}).reduce((a,b)=>a+(+b||0),0);
+  $('stat-jours').textContent = Object.values(store.days||{}).filter(Boolean).length;
+  $('stat-sourates').textContent = Object.values(store.carnet||{}).filter(x=>x&&x.st).length;
 }
-function resetSeries(){R.count=0;$('status').textContent='';renderCount();}
-
-elSurah.addEventListener('change',function(){R.s=+elSurah.value;R.from=1;R.to=1;fillRange();resetSeries();renderReader();});
-elFrom.addEventListener('change',function(){R.from=+elFrom.value;if(R.to<R.from){R.to=R.from;elTo.value=R.to;}resetSeries();renderReader();});
-elTo.addEventListener('change',function(){R.to=+elTo.value;if(R.from>R.to){R.from=R.to;elFrom.value=R.from;}resetSeries();renderReader();});
-$('btn-rep').addEventListener('click',function(){if(R.count>=R.target)resetSeries();else addRep();});
-$('btn-next').addEventListener('click',function(){var n=SURAHS[R.s].v.length,len=R.to-R.from+1,f=R.to+1;if(f>n)f=1;R.from=f;R.to=Math.min(n,f+len-1);elFrom.value=R.from;elTo.value=R.to;resetSeries();renderReader();});
-document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){R.target=+c.getAttribute('data-t');store.target=R.target;syncStoreToFirebase();if(R.count>R.target)R.count=R.target;renderCount();});});
-$('opt-tr').addEventListener('change',function(){$('lines').classList.toggle('hide-tr',!this.checked);});
-$('opt-fr').addEventListener('change',function(){$('lines').classList.toggle('hide-fr',!this.checked);});
-$('opt-size').addEventListener('input',function(){$('ar').style.setProperty('--ar-size',this.value+'rem');});
-
-var audio=$('audio'),audioUrl=null;
-$('audio-file').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(f);audio.src=audioUrl;audio.hidden=false;audio.playbackRate=+$('audio-rate').value;});
-$('audio-rate').addEventListener('change',function(){audio.playbackRate=+this.value;});
-audio.addEventListener('ended',function(){addRep();if(R.count<R.target){audio.currentTime=0;var p=audio.play();if(p&&p.catch)p.catch(function(){});}});
-
-var DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 function renderWeek(){
-  var t=new Date(),off=(t.getDay()+6)%7,h='',done=0;
-  for(var i=0;i<7;i++){
-    var d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-off+i),k=ymd(d),on=!!store.days[k];
-    if(on)done++;
-    h+='<button type="button" class="day'+(k===todayKey()?' today':'')+'" data-k="'+k+'" aria-pressed="'+on+'">'+DAYS[i]+'</button>';
-  }
-  $('week').innerHTML=h;$('goal').value=String(store.goal||4);
-  $('week-sum').textContent=done+' séance'+(done>1?'s':'')+' sur '+(store.goal||4)+' visée'+(store.goal>1?'s':'')+' cette semaine.';
-  renderHonestAnalytics();
-}
-$('week').addEventListener('click',function(e){var b=e.target.closest('.day');if(!b)return;var k=b.getAttribute('data-k');if(store.days[k])delete store.days[k];else store.days[k]=true;syncStoreToFirebase();renderWeek();});
-$('goal').addEventListener('change',function(){store.goal=+this.value;syncStoreToFirebase();renderWeek();});
-
-var STATUS={'':'Pas commencé',cours:'En cours',acquis:'Acquis',revoir:'À réviser'};
-function renderCarnet(){
-  $('carnet-list').innerHTML=SURAHS.map(function(s){
-    var c=store.carnet[s.id]||{st:'',d:''};
-    var opts=Object.entries(STATUS).map(function(kv){return '<option value="'+kv[0]+'"'+(kv[0]===c.st?' selected':'')+'>'+kv[1]+'</option>';}).join('');
-    return '<div class="row"><div><div class="nm"><span class="ar" lang="ar">'+s.ar+'</span><strong>'+s.nom+'</strong></div><small>'+s.v.length+' versets</small></div><select data-id="'+s.id+'">'+opts+'</select></div>';
+  const DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  const t=new Date(), off=(t.getDay()+6)%7;
+  $('week').innerHTML = DAYS.map((lbl,i)=>{
+    const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-off+i), k=ymd(d), on=!!store.days[k];
+    return `<button type="button" class="day${k===todayKey()?' today':''}" data-k="${k}" aria-pressed="${on}">${lbl}</button>`;
   }).join('');
-  renderHonestAnalytics();
+  $('week-sum').textContent = `${Object.values(store.days).filter(Boolean).length} séance(s) / ${store.goal||4}`;
 }
-$('carnet-list').addEventListener('change',function(e){var id=e.target.getAttribute('data-id');if(!id)return;store.carnet[id]={st:e.target.value,d:todayKey()};syncStoreToFirebase();renderCarnet();});
+function renderCarnet(){
+  const STATUS={'':'Pas commencé',cours:'En cours',acquis:'Acquis',revoir:'À réviser'};
+  $('carnet-list').innerHTML = SURAHS.slice(0,10).map(s=>{
+    const st=(store.carnet[s.id]||{}).st||'';
+    return `<div class="row"><div><div class="nm"><span class="ar">${s.ar}</span><strong>${s.nom}</strong></div><small>${s.v.length} versets</small></div><select data-id="${s.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}"${k===st?' selected':''}>${v}</option>`).join('')}</select></div>`;
+  }).join('');
+}
 
-$('form').addEventListener('submit',async function(e){
+$('btn-rep').onclick = () => {
+  if (R.count >= R.target) R.count = 0; else R.count++;
+  const k = todayKey();
+  store.reps[k] = (store.reps[k]||0) + 1;
+  if (R.count >= R.target) store.days[k] = true;
+  saveLocal(); renderCount(); renderWeek();
+};
+$('btn-next').onclick = () => {
+  const n = SURAHS[R.s].v.length;
+  R.from = R.to < n ? R.to + 1 : 1;
+  R.to = R.from;
+  fillRange(); R.count = 0; renderReader();
+};
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+  R.target = +b.dataset.t; store.target = R.target; saveLocal(); renderCount();
+});
+$('week').onclick = e => {
+  const b = e.target.closest('.day'); if(!b) return;
+  const k = b.dataset.k;
+  if(store.days[k]) delete store.days[k]; else store.days[k]=true;
+  saveLocal(); renderWeek(); renderCount();
+};
+$('carnet-list').onchange = e => {
+  const id = e.target.dataset.id; if(!id) return;
+  store.carnet[id] = {st:e.target.value, d:todayKey()};
+  saveLocal(); renderCount();
+};
+elSurah.onchange = () => { R.s=+elSurah.value; R.from=1; R.to=1; fillRange(); renderReader(); };
+elFrom.onchange = () => { R.from=+elFrom.value; if(R.to<R.from)R.to=R.from; renderReader(); };
+elTo.onchange = () => { R.to=+elTo.value; if(R.from>R.to)R.from=R.to; renderReader(); };
+$('opt-tr').onchange = e => $('lines').classList.toggle('hide-tr',!e.target.checked);
+$('opt-fr').onchange = e => $('lines').classList.toggle('hide-fr',!e.target.checked);
+$('opt-size').oninput = e => $('ar').style.setProperty('--ar-size', e.target.value+'rem');
+
+const app = initializeApp(window.COMICO_FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+let uid = null;
+
+$('form').onsubmit = async e => {
   e.preventDefault();
-  var dispos=Array.from(document.querySelectorAll('input[name="dispo"]:checked')).map(function(i){return i.value;});
-  if(!dispos.length){$('form-err').textContent='Cochez au moins une disponibilité.';return;}
+  const dispos = [...document.querySelectorAll('input[name="dispo"]:checked')].map(x=>x.value);
+  if(!dispos.length){ $('form-err').textContent='Cochez au moins une disponibilité.'; return; }
   $('form-err').textContent='';
-  var prenom=$('f-prenom').value.trim(),age=document.querySelector('input[name="age"]:checked').value,mod=$('f-modalite').value;
-  var cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
-  $('reco-dl').innerHTML='<dt>Cercle</dt><dd>'+cercle+'</dd><dt>Modalité</dt><dd>'+esc(mod)+'</dd>';
-  $('reco-text').value='Demande d’orientation — Cercles Iqra\n'+(prenom?'Prénom : '+prenom+'\n':'')+'Cercle : '+cercle+'\nModalité : '+mod;
+  const prenom=$('f-prenom').value.trim(), age=document.querySelector('input[name="age"]:checked').value, mod=$('f-modalite').value;
+  const cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
+  $('reco-dl').innerHTML=`<dt>Cercle</dt><dd>${cercle}</dd><dt>Modalité</dt><dd>${mod}</dd>`;
+  $('reco-text').value=`Demande d’orientation — Cercles Iqra\n${prenom?'Prénom : '+prenom+'\n':''}Cercle : ${cercle}\nModalité : ${mod}`;
   $('reco').hidden=false;
-  if(currentAuthUser){
-    try{await addDoc(collection(db,'iqra_inscriptions'),{uid:currentAuthUser.uid,prenom:prenom,age:age,cercle:cercle,parcoursLabel:'Parcours adapté',modalite:mod,createdAt:Date.now()});$('copy-status').textContent='Inscription enregistrée dans Firebase.';}catch(err){$('copy-status').textContent='Erreur Firebase : '+err.message;}
+  if(uid){
+    try{ await addDoc(collection(db,'iqra_inscriptions'),{uid,prenom,age,cercle,parcoursLabel:'Parcours adapté',modalite:mod,createdAt:Date.now()}); }catch(_){}
+  }
+};
+$('btn-copy').onclick = () => { navigator.clipboard?.writeText($('reco-text').value); $('copy-status').textContent='Résumé copié.'; };
+
+onAuthStateChanged(auth, async u => {
+  if(u){
+    uid = u.uid;
+    onSnapshot(query(collection(db,'iqra_inscriptions'),orderBy('createdAt','desc')), snap => {
+      const users = snap.docs.map(d=>d.data());
+      $('stat-inscrits').textContent = String(users.length);
+      $('inscrits-list').innerHTML = users.length
+        ? users.map(x=>`<div class="reg-item"><strong>${x.prenom||'Apprenant'} · ${x.cercle||''}</strong><small>${x.modalite||''}</small></div>`).join('')
+        : '<p class="note">Aucune inscription enregistrée.</p>';
+    }, ()=>{});
+  } else {
+    try{ await signInAnonymously(auth); }catch(_){}
   }
 });
-$('btn-copy').addEventListener('click',function(){if(navigator.clipboard)navigator.clipboard.writeText($('reco-text').value);$('copy-status').textContent='Résumé copié.';});
 
-fetch('https://api.alquran.cloud/v1/quran/quran-uthmani').then(function(r){return r.json();}).then(function(arData){
-  return fetch('https://api.alquran.cloud/v1/quran/fr.hamidullah').then(function(r){return r.json();}).then(function(frData){
-    return fetch('https://api.alquran.cloud/v1/quran/en.transliteration').then(function(r){return r.json();}).then(function(trData){
-      SURAHS=arData.data.surahs.map(function(s,idx){
-        return {id:'s'+s.number,nom:s.englishName,ar:s.name,sens:s.englishNameTranslation,v:s.ayahs.map(function(a,vIdx){return [a.text,trData.data.surahs[idx].ayahs[vIdx].text,frData.data.surahs[idx].ayahs[vIdx].text];})};
-      });
-      fillSurahs();R.s=0;R.from=1;R.to=1;elSurah.value='0';fillRange();renderReader();renderCarnet();
-    });
-  });
-}).catch(function(){});
-
-function subscribeFirebaseRealtime(){
-  onSnapshot(stateDocRef,function(snap){if(snap.exists()){Object.assign(store,snap.data());saveLocalFallback();renderCount();renderWeek();renderCarnet();}});
-  onSnapshot(query(collection(db,'iqra_inscriptions'),orderBy('createdAt','desc')),function(snap){registeredUsers=snap.docs.map(function(d){return d.data();});renderRegisteredUsers();renderHonestAnalytics();});
-}
-onAuthStateChanged(auth,async function(user){if(user){currentAuthUser=user;subscribeFirebaseRealtime();}else{try{await signInAnonymously(auth);}catch(e){}}});
-
-fillSurahs();elSurah.value=String(R.s);fillRange();renderReader();renderWeek();renderCarnet();renderRegisteredUsers();renderHonestAnalytics();
-})();
+fillSurahs(); fillRange(); renderReader(); renderWeek(); renderCarnet();
 </script>
 </body>
 </html>
