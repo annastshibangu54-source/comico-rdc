@@ -1434,11 +1434,11 @@
                         fb.textContent = "E-mail supprimé : " + email;
                     }
                     renderSubscribersList(db);
-                }).catch(function () {
+                }).catch(function (err) {
                     var fb = document.getElementById("newsletter-msg-feedback");
                     if (fb) {
                         fb.className = "small mb-2 text-danger";
-                        fb.textContent = "Erreur lors de la suppression de " + email + ".";
+                        fb.textContent = "Erreur (" + (err.code || "firestore") + ") : " + (err.message || "suppression refusée");
                     }
                 });
             }
@@ -1669,9 +1669,9 @@
                     if (subscriberActiveEmail === email) {
                         renderSubscriberThread(db, email);
                     }
-                }).catch(function () {
+                }).catch(function (err) {
                     feedbackEl.className = "small mb-2 text-danger";
-                    feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
+                    feedbackEl.textContent = "Erreur (" + (err.code || "firestore") + ") : " + (err.message || "enregistrement refusé");
                 });
             }
 
@@ -1747,9 +1747,9 @@
                         if (adminUnlocked && selectedEmail === email) {
                             renderThread(db, email);
                         }
-                    }).catch(function () {
+                    }).catch(function (err) {
                         feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
+                        feedbackEl.textContent = "Erreur (" + (err.code || "firestore") + ") : " + (err.message || "envoi refusé");
                     });
                 });
             }
@@ -1858,9 +1858,9 @@
                     if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
                         renderSubscribersList(db);
                     }
-                }).catch(function () {
+                }).catch(function (err) {
                     status.className = "small mt-2 text-danger";
-                    status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
+                    status.textContent = "Erreur (" + (err.code || "firestore") + ") : " + (err.message || "enregistrement refusé");
                 }).finally(function () {
                     button.disabled = false;
                 });
@@ -1974,7 +1974,36 @@
                 clearTimeout(toastTimer);
                 toastTimer = setTimeout(() => {
                     toast.classList.add('comico-hidden');
-                }, 3000);
+                }, 4500);
+            }
+
+            function formatFirestoreError(e, fallback) {
+                console.error('Firestore error:', e);
+                const code = (e && e.code) ? e.code : 'firestore';
+                const msg = (e && e.message) ? e.message : fallback;
+                return `Erreur (${code}) : ${msg}`;
+            }
+
+            function compressImageFile(file, maxSize = 480, quality = 0.75) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = ev => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.max(1, Math.round(img.width * scale));
+                            canvas.height = Math.max(1, Math.round(img.height * scale));
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            resolve(canvas.toDataURL('image/jpeg', quality));
+                        };
+                        img.onerror = reject;
+                        img.src = ev.target.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
             }
 
             async function ensureAuth() {
@@ -2014,7 +2043,7 @@
                     input.value = '';
                     showToast('Code secret Admin Central mis à jour sur Firebase.');
                 } catch (e) {
-                    showToast('Erreur Firebase lors de la mise à jour du code.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de la mise à jour du code.'), 'error');
                 }
             }
 
@@ -2025,7 +2054,7 @@
                     adminSecretCode = DEFAULT_ADMIN_CODE;
                     showToast('Code secret réinitialisé sur COMICO-ADMIN-2026.', 'info');
                 } catch (e) {
-                    showToast('Erreur Firebase lors de la réinitialisation.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de la réinitialisation.'), 'error');
                 }
             }
 
@@ -2178,7 +2207,7 @@
                     }
                     showToast('Message supprimé sur Firebase.', 'info');
                 } catch (e) {
-                    showToast('Erreur Firebase lors de la suppression.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de la suppression.'), 'error');
                 }
             }
 
@@ -2266,7 +2295,7 @@
                     await setDoc(doc(MESSAGES_COL, msgId), { replies: nextReplies }, { merge: true });
                     showToast('Réponse enregistrée sur Firebase.');
                 } catch (e) {
-                    showToast('Erreur Firebase lors de l’envoi de la réponse.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de l’envoi de la réponse.'), 'error');
                 }
             }
 
@@ -2384,7 +2413,7 @@
                     switchView('recensement');
                     showToast(`Enregistrement réussi sur Firebase ! Matricule : ${newBeliever.matricule}`);
                 } catch (e) {
-                    showToast('Erreur Firebase lors de l’enregistrement.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de l’enregistrement.'), 'error');
                 }
             }
 
@@ -2479,7 +2508,7 @@
                     setEditMode(false);
                     showToast('Fiche enregistrée sur Firebase.');
                 } catch (e) {
-                    showToast('Erreur Firebase lors de la sauvegarde.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de la sauvegarde.'), 'error');
                 }
             }
 
@@ -2508,7 +2537,7 @@
                     showToast('Fiche supprimée sur Firebase.', 'info');
                     currentId = null;
                 } catch (e) {
-                    showToast('Erreur Firebase lors de la suppression.', 'error');
+                    showToast(formatFirestoreError(e, 'Erreur Firebase lors de la suppression.'), 'error');
                 }
             }
 
@@ -2623,30 +2652,30 @@
                         contactForm.reset();
                         showToast('Message envoyé sur Firebase.');
                     } catch (err) {
-                        showToast('Erreur Firebase lors de l’envoi du message.', 'error');
+                        showToast(formatFirestoreError(err, 'Erreur Firebase lors de l’envoi du message.'), 'error');
                     }
                 });
             }
 
-            document.getElementById('photoInput').addEventListener('change', function (e) {
+            document.getElementById('photoInput').addEventListener('change', async function (e) {
                 const file = e.target.files[0];
                 if (!file) return;
-                const reader = new FileReader();
-                reader.onload = ev => {
-                    currentPhoto = ev.target.result;
+                try {
+                    currentPhoto = await compressImageFile(file, 480, 0.75);
                     updatePhotoPreview();
-                };
-                reader.readAsDataURL(file);
+                } catch (err) {
+                    showToast('Impossible de traiter la photo sélectionnée.', 'error');
+                }
             });
 
-            document.getElementById('c_photoInput').addEventListener('change', function (e) {
+            document.getElementById('c_photoInput').addEventListener('change', async function (e) {
                 const file = e.target.files[0];
                 if (!file) return;
-                const reader = new FileReader();
-                reader.onload = ev => {
-                    censusPhoto = ev.target.result;
-                };
-                reader.readAsDataURL(file);
+                try {
+                    censusPhoto = await compressImageFile(file, 480, 0.75);
+                } catch (err) {
+                    showToast('Impossible de traiter la photo sélectionnée.', 'error');
+                }
             });
 
             document.getElementById('searchInput').addEventListener('input', e => renderList(e.target.value));
@@ -2673,6 +2702,8 @@
                             await setDoc(CONFIG_DOC_REF, { secretCode: DEFAULT_ADMIN_CODE }, { merge: true });
                         } catch (e) {}
                     }
+                }, (err) => {
+                    console.error('Config listener error:', err);
                 });
 
                 unsubCroyants = onSnapshot(CROYANTS_COL, async (snap) => {
@@ -2699,6 +2730,8 @@
                     } else if (records.length > 0) {
                         loadRecord(records[0].id);
                     }
+                }, (err) => {
+                    showToast(formatFirestoreError(err, 'Lecture Firestore croyants bloquée.'), 'error');
                 });
 
                 unsubMessages = onSnapshot(MESSAGES_COL, (snap) => {
@@ -2708,6 +2741,8 @@
                     messages = list;
                     renderAdminMessages();
                     renderContactInbox();
+                }, (err) => {
+                    console.error('Messages listener error:', err);
                 });
             }
 
@@ -2718,8 +2753,8 @@
                 }
             });
 
-            signInAnonymously(auth).catch(() => {
-                showToast('Activez Anonymous Auth dans Firebase Console.', 'error');
+            signInAnonymously(auth).catch((err) => {
+                showToast(formatFirestoreError(err, 'Activez Anonymous Auth dans Firebase Console.'), 'error');
             });
         </script>
     </body>
