@@ -581,6 +581,14 @@
                                     <span id="contactInboxCountBadge" class="badge rounded-pill" style="background:#e8f5ee;color:#0f5132;">0</span>
                                 </div>
 
+                                <div class="comico-toolbar no-print mb-3">
+                                    <button type="button" onclick="comicoGlobalNew()" class="btn btn-sm text-white fw-semibold" style="background:#198754;">+ Nouveau</button>
+                                    <button type="button" onclick="comicoGlobalSave()" class="btn btn-sm text-white fw-semibold" style="background:#0d6efd;">Enregistrer</button>
+                                    <button type="button" onclick="comicoGlobalEdit()" class="btn btn-sm text-white fw-semibold" style="background:#fd7e14;">Modifier</button>
+                                    <button type="button" onclick="comicoGlobalPrint()" class="btn btn-sm text-white fw-semibold" style="background:#495057;">Imprimer</button>
+                                    <button type="button" onclick="comicoGlobalDownload()" class="btn btn-sm text-white fw-semibold" style="background:#6f42c1;">Télécharger</button>
+                                </div>
+
                                 <div id="contactInboxGate" class="row g-2 align-items-end">
                                     <div class="col-sm-6 col-md-5">
                                         <label for="contactAdminCodeInput" class="form-label fw-semibold small mb-1">Code secret Admin Central</label>
@@ -870,6 +878,14 @@
                                             </p>
                                         </div>
 
+                                        <div class="comico-toolbar no-print mb-3">
+                                            <button type="button" onclick="comicoGlobalNew()" class="btn btn-sm text-white fw-semibold" style="background:#198754;">+ Nouveau</button>
+                                            <button type="button" onclick="comicoGlobalSave()" class="btn btn-sm text-white fw-semibold" style="background:#0d6efd;">Enregistrer</button>
+                                            <button type="button" onclick="comicoGlobalEdit()" class="btn btn-sm text-white fw-semibold" style="background:#fd7e14;">Modifier</button>
+                                            <button type="button" onclick="comicoGlobalPrint()" class="btn btn-sm text-white fw-semibold" style="background:#495057;">Imprimer</button>
+                                            <button type="button" onclick="comicoGlobalDownload()" class="btn btn-sm text-white fw-semibold" style="background:#6f42c1;">Télécharger</button>
+                                        </div>
+
                                         <div id="censusForm" class="row g-3">
                                             <div class="col-12">
                                                 <label class="form-label fw-bold small">Noms complets *</label>
@@ -1017,6 +1033,14 @@
                                                 </button>
                                                 <button type="button" onclick="lockAdmin()" class="btn btn-sm btn-outline-dark">Verrouiller</button>
                                             </div>
+                                        </div>
+
+                                        <div class="comico-toolbar no-print mb-4">
+                                            <button type="button" onclick="comicoGlobalNew()" class="btn btn-sm text-white fw-semibold" style="background:#198754;">+ Nouveau</button>
+                                            <button type="button" onclick="comicoGlobalSave()" class="btn btn-sm text-white fw-semibold" style="background:#0d6efd;">Enregistrer</button>
+                                            <button type="button" onclick="comicoGlobalEdit()" class="btn btn-sm text-white fw-semibold" style="background:#fd7e14;">Modifier</button>
+                                            <button type="button" onclick="comicoGlobalPrint()" class="btn btn-sm text-white fw-semibold" style="background:#495057;">Imprimer</button>
+                                            <button type="button" onclick="comicoGlobalDownload()" class="btn btn-sm text-white fw-semibold" style="background:#6f42c1;">Télécharger</button>
                                         </div>
 
                                         <div class="row g-2 align-items-end mb-4 p-3 rounded-3 bg-light border">
@@ -2153,6 +2177,111 @@
                 }
             }
 
+            function getActiveSection() {
+                const viewFiche = document.getElementById('viewFiche');
+                const viewAdmin = document.getElementById('viewAdmin');
+                if (viewFiche && !viewFiche.classList.contains('comico-hidden')) return 'fiche';
+                if (viewAdmin && !viewAdmin.classList.contains('comico-hidden')) return 'admin';
+                return 'recensement';
+            }
+
+            function comicoGlobalNew() {
+                const section = getActiveSection();
+                if (section === 'fiche') {
+                    newRecord();
+                } else {
+                    resetCensusForm();
+                    switchView('recensement');
+                    const nomEl = document.getElementById('c_nom');
+                    if (nomEl) nomEl.focus();
+                    showToast('Nouveau formulaire de recensement prêt.', 'info');
+                }
+            }
+
+            async function comicoGlobalSave() {
+                const section = getActiveSection();
+                if (section === 'fiche') {
+                    await saveRecord();
+                } else {
+                    await submitCensusForm();
+                }
+            }
+
+            function comicoGlobalEdit() {
+                const section = getActiveSection();
+                if (section === 'fiche') {
+                    toggleEditMode();
+                } else if (section === 'admin' && adminUnlocked) {
+                    if (records.length > 0) {
+                        openBelieverFromAdmin(currentId || records[0].id);
+                        setEditMode(true);
+                        showToast('Mode modification activé sur la fiche.', 'info');
+                    } else {
+                        switchView('recensement');
+                        showToast('Aucun croyant à modifier, remplissez le formulaire.', 'info');
+                    }
+                } else {
+                    switchView('recensement');
+                    const nomEl = document.getElementById('c_nom');
+                    if (nomEl) nomEl.focus();
+                    showToast('Formulaire de recensement modifiable.', 'info');
+                }
+            }
+
+            function comicoGlobalPrint() {
+                window.print();
+            }
+
+            function comicoGlobalDownload() {
+                const section = getActiveSection();
+                if (section === 'fiche') {
+                    downloadRecord();
+                    return;
+                }
+                const nomVal = (document.getElementById('c_nom')?.value || 'recensement-comico').trim().replace(/\s+/g, '_');
+                const payload = {
+                    module: 'COMICO-RDC',
+                    date: formatToday(),
+                    recensement: {
+                        nom: document.getElementById('c_nom')?.value || '',
+                        kunya: document.getElementById('c_kunya')?.value || '',
+                        naissance: document.getElementById('c_naissance')?.value || '',
+                        sexe: document.getElementById('c_sexe')?.value || '',
+                        etatCivil: document.getElementById('c_etatCivil')?.value || '',
+                        telephone: document.getElementById('c_telephone')?.value || '',
+                        structure: document.getElementById('c_structure')?.value || '',
+                        adresse: document.getElementById('c_adresse')?.value || '',
+                        mosquee: document.getElementById('c_mosquee')?.value || '',
+                        province: document.getElementById('c_province')?.value || '',
+                        commune: document.getElementById('c_commune')?.value || '',
+                        role: document.getElementById('c_role')?.value || '',
+                        formation: document.getElementById('c_formation')?.value || '',
+                        contactUrgence: document.getElementById('c_contactUrgence')?.value || ''
+                    },
+                    totalInscrits: records.length,
+                    totalMessages: messages.length
+                };
+                const htmlContent = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(nomVal)} — COMICO-RDC</title>
+</head>
+<body style="font-family:Arial,sans-serif;padding:20px;">
+  <h2>COMICO-RDC — Exportation</h2>
+  <pre>${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
+</body>
+</html>`;
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${nomVal}_COMICO_RDC.html`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('Exportation téléchargée au format HTML.');
+            }
+
             function openBelieverFromAdmin(id) {
                 if (!adminUnlocked) return;
                 loadRecord(id);
@@ -2608,6 +2737,11 @@
             window.unlockContactInbox = unlockContactInbox;
             window.lockContactInbox = lockContactInbox;
             window.switchView = switchView;
+            window.comicoGlobalNew = comicoGlobalNew;
+            window.comicoGlobalSave = comicoGlobalSave;
+            window.comicoGlobalEdit = comicoGlobalEdit;
+            window.comicoGlobalPrint = comicoGlobalPrint;
+            window.comicoGlobalDownload = comicoGlobalDownload;
             window.changeAdminSecretCode = changeAdminSecretCode;
             window.resetAdminSecretCode = resetAdminSecretCode;
             window.resetCensusForm = resetCensusForm;
