@@ -473,6 +473,8 @@
                     font-size: 9.5px !important;
                 }
                 #comico-fideles-module .sheet-header {
+                    display: grid !important;
+                    grid-template-columns: 80px 1fr 80px !important;
                     margin-bottom: 6px !important;
                 }
                 #comico-fideles-module .doc-title {
@@ -491,9 +493,23 @@
                 #comico-fideles-module legend {
                     font-size: 10.5px !important;
                 }
+                #comico-fideles-module .identity-grid {
+                    display: grid !important;
+                    grid-template-columns: 1fr 125px !important;
+                    gap: 10px !important;
+                    align-items: start !important;
+                }
                 #comico-fideles-module .fields-grid {
+                    display: grid !important;
+                    grid-template-columns: 1fr 1fr !important;
                     gap: 4px 10px !important;
                     font-size: 11px !important;
+                }
+                #comico-fideles-module .field-full {
+                    grid-column: 1 / -1 !important;
+                }
+                #comico-fideles-module .photo-box {
+                    text-align: center !important;
                 }
                 #comico-fideles-module .field label,
                 #comico-fideles-module .field input,
@@ -787,7 +803,7 @@
                                             <button type="button" onclick="newRecord()" class="btn btn-sm text-white fw-semibold" style="background:#198754;">+ Nouveau</button>
                                             <button type="button" onclick="saveRecord()" class="btn btn-sm text-white fw-semibold" style="background:#0d6efd;">Enregistrer</button>
                                             <button type="button" id="toggleEditBtn" onclick="toggleEditMode()" class="btn btn-sm text-white fw-semibold" style="background:#fd7e14;">Modifier</button>
-                                            <button type="button" onclick="window.print()" class="btn btn-sm text-white fw-semibold" style="background:#495057;">Imprimer</button>
+                                            <button type="button" onclick="comicoGlobalPrint()" class="btn btn-sm text-white fw-semibold" style="background:#495057;">Imprimer</button>
                                             <button type="button" onclick="downloadRecord()" class="btn btn-sm text-white fw-semibold" style="background:#6f42c1;">Télécharger</button>
                                             <button type="button" onclick="requestDeleteRecord()" class="btn btn-sm text-white fw-semibold ms-sm-auto" style="background:#dc3545;">Supprimer</button>
                                         </div>
@@ -882,7 +898,7 @@
                                                             <span>Photo d'identité</span>
                                                         </div>
                                                         <div class="deceased-banner" id="deceasedBanner">
-                                                            Décédé(e) — Qu'Allah lui fasse miséricorde
+                                                            Décédé — Qu'Allah lui fasse miséricorde
                                                         </div>
                                                         <input type="file" id="photoInput" accept="image/*" class="edit-only" style="width:130px;font-size:10px;margin-top:6px;">
                                                     </div>
@@ -946,14 +962,18 @@
                                                         <label for="statut">Situation actuelle :</label>
                                                         <select id="statut" onchange="updateDeceasedBanner()">
                                                             <option value="Actif">Actif</option>
-                                                            <option value="En déplacement">En déplacement</option>
-                                                            <option value="Transféré">Transféré vers une autre mosquée</option>
-                                                            <option value="Décédé(e)">Décédé(e)</option>
+                                                            <option value="Décédé">Décédé</option>
                                                         </select>
                                                     </div>
                                                     <div class="field">
                                                         <label for="dateStatut">Date de la situation :</label>
                                                         <input type="text" id="dateStatut" placeholder="Ex: 30/12/2026">
+                                                    </div>
+                                                    <div class="field field-full comico-hidden no-print" id="deceasedConfirmRow">
+                                                        <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border bg-warning bg-opacity-10 w-100">
+                                                            <span id="deceasedConfirmStatus" class="small fw-semibold text-danger">Décès non confirmé par l'Admin Central — impression bloquée.</span>
+                                                            <button type="button" id="confirmDeceasedBtn" onclick="confirmDeceasedByAdmin()" class="btn btn-sm text-white fw-semibold ms-auto" style="background:#0f5132;">Confirmer le décès (Admin Central)</button>
+                                                        </div>
                                                     </div>
                                                     <div class="field field-full">
                                                         <label for="historique">Historique / Observations :</label>
@@ -2058,6 +2078,7 @@
             let currentPhoto = '';
             let censusPhoto = '';
             let isEditing = false;
+            let deceasedConfirmed = false;
             let toastTimer = null;
             let authReady = false;
             let unsubCroyants = null;
@@ -2090,6 +2111,7 @@
                 imam: 'Imam Principal',
                 refActe: 'N° COMICO/KIN/2026/001',
                 statut: 'Actif',
+                decesConfirme: false,
                 dateStatut: '30/12/2026',
                 historique: 'Adhésion enregistrée en 2020. Participation régulière aux activités communautaires et sociales.',
                 cotisation: 'Décembre 2026',
@@ -2354,7 +2376,45 @@
             }
 
             function comicoGlobalPrint() {
+                const statutEl = document.getElementById('statut');
+                const section = getActiveSection();
+                if (section === 'fiche' && statutEl && (statutEl.value === 'Décédé' || statutEl.value === 'Décédé(e)')) {
+                    const r = records.find(x => x.id === currentId);
+                    const isConfirmed = r ? !!r.decesConfirme : deceasedConfirmed;
+                    if (!isConfirmed) {
+                        showToast("Impression bloquée : le décès doit d'abord être confirmé par l'Admin Central.", 'error');
+                        const row = document.getElementById('deceasedConfirmRow');
+                        if (row) row.classList.remove('comico-hidden');
+                        return;
+                    }
+                }
                 window.print();
+            }
+
+            async function confirmDeceasedByAdmin() {
+                const code = window.prompt("Confirmation Admin Central : entrez le code secret pour confirmer que ce croyant est réellement décédé :");
+                if (code === null) return;
+                if (!isValidAdminCode(code)) {
+                    showToast('Code secret Admin Central incorrect.', 'error');
+                    return;
+                }
+                deceasedConfirmed = true;
+                if (currentId) {
+                    try {
+                        await ensureAuth();
+                        await setDoc(doc(CROYANTS_COL, currentId), {
+                            statut: 'Décédé',
+                            decesConfirme: true,
+                            decesConfirmeLe: formatToday(),
+                            updatedAt: Date.now()
+                        }, { merge: true });
+                    } catch (e) {
+                        showToast(formatFirestoreError(e, 'Erreur lors de la confirmation du décès.'), 'error');
+                        return;
+                    }
+                }
+                updateDeceasedBanner();
+                showToast("Décès confirmé par l'Admin Central. Vous pouvez maintenant imprimer.");
             }
 
             function comicoGlobalDownload() {
@@ -2560,7 +2620,7 @@
 
                 document.getElementById('statTotal').textContent = records.length;
                 document.getElementById('statActifs').textContent = records.filter(r => (r.statut || 'Actif') === 'Actif').length;
-                document.getElementById('statDecedes').textContent = records.filter(r => r.statut === 'Décédé(e)').length;
+                document.getElementById('statDecedes').textContent = records.filter(r => r.statut === 'Décédé' || r.statut === 'Décédé(e)').length;
 
                 const filtered = records.filter(r =>
                     (r.nom || '').toLowerCase().includes(q) ||
@@ -2579,7 +2639,8 @@
                     tr.style.cursor = 'pointer';
                     tr.onclick = () => openBelieverFromAdmin(r.id);
 
-                    const badgeClass = r.statut === 'Décédé(e)'
+                    const isDec = r.statut === 'Décédé' || r.statut === 'Décédé(e)';
+                    const badgeClass = isDec
                         ? 'bg-secondary text-white'
                         : r.statut === 'Actif'
                         ? 'bg-success text-white'
@@ -2650,6 +2711,7 @@
                     imam: '',
                     refActe: `N° COMICO/REC/${new Date().getFullYear()}/${nextNum}`,
                     statut: 'Actif',
+                    decesConfirme: false,
                     dateStatut: today,
                     historique: `Auto-enregistrement effectué via le module de recensement le ${today}.`,
                     cotisation: '',
@@ -2707,10 +2769,17 @@
                 if (!r) return;
                 currentId = r.id;
                 currentPhoto = r.photo || '';
+                deceasedConfirmed = !!r.decesConfirme;
 
                 fields.forEach(f => {
                     const el = document.getElementById(f);
-                    if (el) el.value = r[f] || '';
+                    if (el) {
+                        if (f === 'statut' && r[f] === 'Décédé(e)') {
+                            el.value = 'Décédé';
+                        } else {
+                            el.value = r[f] || (f === 'statut' ? 'Actif' : '');
+                        }
+                    }
                 });
 
                 updatePhotoPreview();
@@ -2723,6 +2792,7 @@
             function newRecord() {
                 currentId = null;
                 currentPhoto = '';
+                deceasedConfirmed = false;
                 fields.forEach(f => {
                     const el = document.getElementById(f);
                     if (!el) return;
@@ -2747,8 +2817,16 @@
                     return;
                 }
 
+                const existing = records.find(x => x.id === currentId);
+                const statutVal = document.getElementById('statut').value;
+                const isDec = statutVal === 'Décédé' || statutVal === 'Décédé(e)';
                 const id = currentId || ('croyant-' + Date.now());
-                const data = { id: id, photo: currentPhoto, updatedAt: Date.now() };
+                const data = {
+                    id: id,
+                    photo: currentPhoto,
+                    decesConfirme: isDec ? (existing ? !!existing.decesConfirme || deceasedConfirmed : deceasedConfirmed) : false,
+                    updatedAt: Date.now()
+                };
                 fields.forEach(f => {
                     data[f] = document.getElementById(f).value.trim();
                 });
@@ -2853,7 +2931,30 @@
             function updateDeceasedBanner() {
                 const statut = document.getElementById('statut').value;
                 const banner = document.getElementById('deceasedBanner');
-                banner.style.display = (statut === 'Décédé(e)') ? 'block' : 'none';
+                const row = document.getElementById('deceasedConfirmRow');
+                const statusText = document.getElementById('deceasedConfirmStatus');
+                const btn = document.getElementById('confirmDeceasedBtn');
+                const isDeceased = (statut === 'Décédé' || statut === 'Décédé(e)');
+                const r = records.find(x => x.id === currentId);
+                const isConfirmed = r ? !!r.decesConfirme : deceasedConfirmed;
+
+                banner.style.display = isDeceased ? 'block' : 'none';
+                if (row) {
+                    if (isDeceased) {
+                        row.classList.remove('comico-hidden');
+                        if (isConfirmed) {
+                            statusText.textContent = "Décès confirmé par l'Admin Central — impression autorisée.";
+                            statusText.className = "small fw-semibold text-success";
+                            if (btn) btn.classList.add('comico-hidden');
+                        } else {
+                            statusText.textContent = "Décès non confirmé par l'Admin Central — impression bloquée.";
+                            statusText.className = "small fw-semibold text-danger";
+                            if (btn) btn.classList.remove('comico-hidden');
+                        }
+                    } else {
+                        row.classList.add('comico-hidden');
+                    }
+                }
             }
 
             window.toggleSecretVisibility = toggleSecretVisibility;
@@ -2866,6 +2967,7 @@
             window.comicoGlobalSave = comicoGlobalSave;
             window.comicoGlobalEdit = comicoGlobalEdit;
             window.comicoGlobalPrint = comicoGlobalPrint;
+            window.confirmDeceasedByAdmin = confirmDeceasedByAdmin;
             window.comicoGlobalDownload = comicoGlobalDownload;
             window.changeAdminSecretCode = changeAdminSecretCode;
             window.resetAdminSecretCode = resetAdminSecretCode;
