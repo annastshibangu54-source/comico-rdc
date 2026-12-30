@@ -863,9 +863,13 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                     '<button type="button" id="newsletter-admin-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
                 '</div>' +
                 '<div class="mb-3">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                    '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
                         '<span class="small fw-bold text-uppercase text-primary">Liste des e-mails enregistrés</span>' +
-                        '<span id="newsletter-admin-count-badge" class="badge bg-primary text-white">0</span>' +
+                        '<div class="d-flex align-items-center gap-2">' +
+                            '<span id="newsletter-admin-count-badge" class="badge bg-primary text-white">0</span>' +
+                            '<button type="button" id="newsletter-download-csv-btn" class="btn btn-success btn-sm py-1 px-2"><i class="fa fa-download me-1"></i>CSV</button>' +
+                            '<button type="button" id="newsletter-download-txt-btn" class="btn btn-outline-primary btn-sm py-1 px-2"><i class="fa fa-file-alt me-1"></i>TXT</button>' +
+                        '</div>' +
                     '</div>' +
                     '<div id="newsletter-admin-list" class="list-group" style="max-height: 220px; overflow-y: auto;">' +
                         '<div class="small text-muted fst-italic py-2">Chargement...</div>' +
@@ -926,6 +930,69 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 if (!window.firebase || !cfg || !cfg.projectId) return null;
                 var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
                 return firebase.firestore(app);
+            }
+
+            function triggerFileDownload(filename, content, mimeType) {
+                var blob = new Blob(["\uFEFF" + content], { type: mimeType });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            }
+
+            function downloadSubscribersList(format) {
+                var db = getDb();
+                var fb = document.getElementById("newsletter-msg-feedback");
+                var exportFn = function (rows) {
+                    if (!rows.length) {
+                        if (fb) {
+                            fb.className = "small mb-2 text-warning";
+                            fb.textContent = "Aucun e-mail à télécharger.";
+                        }
+                        return;
+                    }
+                    var stamp = new Date().toISOString().slice(0, 10);
+                    if (format === "txt") {
+                        var txt = rows.map(function (r) { return r.email; }).join("\n");
+                        triggerFileDownload("comico-newsletter-emails-" + stamp + ".txt", txt, "text/plain;charset=utf-8");
+                    } else {
+                        var csvRows = ["email,source,date_inscription"];
+                        rows.forEach(function (r) {
+                            var d = r.createdAt ? new Date(r.createdAt).toISOString() : "";
+                            csvRows.push('"' + String(r.email || "").replace(/"/g, '""') + '","' + String(r.source || "").replace(/"/g, '""') + '","' + d + '"');
+                        });
+                        triggerFileDownload("comico-newsletter-emails-" + stamp + ".csv", csvRows.join("\n"), "text/csv;charset=utf-8");
+                    }
+                    if (fb) {
+                        fb.className = "small mb-2 text-success";
+                        fb.textContent = "Téléchargement lancé (" + rows.length + " e-mail(s) en " + format.toUpperCase() + ").";
+                    }
+                };
+
+                if (subscribersCache.length) {
+                    exportFn(subscribersCache);
+                    return;
+                }
+                if (!db) return;
+                db.collection("newsletter_subscribers").get().then(function (snap) {
+                    var rows = [];
+                    snap.forEach(function (doc) {
+                        var d = doc.data() || {};
+                        var em = d.email || decodeURIComponent(doc.id || "");
+                        if (em) rows.push({ email: em, source: d.source || "", createdAt: d.createdAt || 0 });
+                    });
+                    subscribersCache = rows;
+                    exportFn(rows);
+                }).catch(function (err) {
+                    if (fb) {
+                        fb.className = "small mb-2 text-danger";
+                        fb.textContent = "Téléchargement impossible : " + (err && err.message ? err.message : "permission refusée");
+                    }
+                });
             }
 
             function refreshCount(db) {
@@ -1300,10 +1367,19 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 
             var openBtn = document.getElementById("newsletter-admin-open-btn");
             var closeBtn = document.getElementById("newsletter-admin-close-btn");
+            var dlCsvBtn = document.getElementById("newsletter-download-csv-btn");
+            var dlTxtBtn = document.getElementById("newsletter-download-txt-btn");
             var recipientSelect = document.getElementById("newsletter-msg-recipient");
             var sendAdminBtn = document.getElementById("newsletter-send-admin-btn");
             var saveReplyBtn = document.getElementById("newsletter-save-reply-btn");
             var mailtoBtn = document.getElementById("newsletter-mailto-btn");
+
+            if (dlCsvBtn) {
+                dlCsvBtn.addEventListener("click", function () { downloadSubscribersList("csv"); });
+            }
+            if (dlTxtBtn) {
+                dlTxtBtn.addEventListener("click", function () { downloadSubscribersList("txt"); });
+            }
 
             if (openBtn) {
                 openBtn.addEventListener("click", function () {
