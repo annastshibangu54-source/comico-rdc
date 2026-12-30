@@ -585,14 +585,14 @@
                                     </div>
 
                                     <nav class="comico-nav">
-                                        <button type="button" id="tabFiche" onclick="switchView('fiche')" class="nav-tab active-tab">Fiche &amp; Historique</button>
-                                        <button type="button" id="tabRecensement" onclick="switchView('recensement')" class="nav-tab">Recensement (S'enregistrer)</button>
+                                        <button type="button" id="tabFiche" onclick="switchView('fiche')" class="nav-tab comico-hidden">Fiche &amp; Historique</button>
+                                        <button type="button" id="tabRecensement" onclick="switchView('recensement')" class="nav-tab active-tab">Recensement (S'enregistrer)</button>
                                         <button type="button" id="tabAdmin" onclick="switchView('admin')" class="nav-tab">Registre Global (Admin Central)</button>
                                     </nav>
                                 </div>
 
-                                <!-- VUE 1 : FICHE & HISTORIQUE -->
-                                <div id="viewFiche" class="comico-grid-main">
+                                <!-- VUE 1 : FICHE & HISTORIQUE (Admin Central uniquement) -->
+                                <div id="viewFiche" class="comico-grid-main comico-hidden">
                                     <aside class="comico-sidebar">
                                         <div class="d-flex align-items-center justify-content-between border-bottom border-2 pb-2 mb-3" style="border-color:#0f5132 !important;">
                                             <h5 class="m-0 fw-bold" style="font-size:15px;color:#0f5132;">Registre des Croyants</h5>
@@ -813,7 +813,7 @@
                                 </div>
 
                                 <!-- VUE 2 : RECENSEMENT DES FIDÈLES -->
-                                <section id="viewRecensement" class="comico-panel comico-hidden">
+                                <section id="viewRecensement" class="comico-panel">
                                     <div class="comico-card" style="max-width:900px;margin:0 auto;">
                                         <div class="border-bottom border-2 pb-3 mb-4" style="border-color:#0f5132 !important;">
                                             <h3 class="fw-bold mb-1" style="color:#0f5132;">Formulaire de Recensement des Fidèles</h3>
@@ -936,7 +936,26 @@
 
                                 <!-- VUE 3 : ADMIN CENTRAL -->
                                 <section id="viewAdmin" class="comico-panel comico-hidden">
-                                    <div class="comico-card">
+                                    <div id="adminAuthGate" class="comico-card mx-auto" style="max-width:520px;">
+                                        <h4 class="fw-bold mb-2" style="color:#0f5132;">Accès Admin Central — Code Secret</h4>
+                                        <p class="small text-muted mb-3">
+                                            Saisissez le code secret généré pour l'Admin Central afin d'accéder au registre global et aux messages.
+                                        </p>
+                                        <div class="mb-3">
+                                            <label for="adminSecretInput" class="form-label fw-bold small">Code secret</label>
+                                            <input type="password" id="adminSecretInput" class="form-control" placeholder="Ex : CMC-...">
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="button" onclick="unlockAdmin()" class="btn text-white fw-semibold" style="background:#0f5132;">Déverrouiller</button>
+                                            <button type="button" onclick="regenerateAdminCode()" class="btn btn-outline-secondary btn-sm">Générer un nouveau code secret</button>
+                                        </div>
+                                        <div id="adminAuthFeedback" class="small text-danger mt-2"></div>
+                                        <div class="mt-3 p-2 rounded bg-light border small text-muted">
+                                            Code secret actif : <strong id="adminCurrentCodeDisplay" class="font-monospace text-dark"></strong>
+                                        </div>
+                                    </div>
+
+                                    <div id="adminUnlockedContent" class="comico-card comico-hidden">
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom border-2 pb-3 mb-4" style="border-color:#0f5132 !important;">
                                             <div>
                                                 <h3 class="fw-bold mb-1" style="color:#0f5132;">Registre Global — Admin Central</h3>
@@ -944,9 +963,12 @@
                                                     Consultez tous les fidèles enregistrés et cliquez sur un nom pour afficher sa fiche complète et son historique.
                                                 </p>
                                             </div>
-                                            <button type="button" onclick="switchView('recensement')" class="btn btn-sm text-white fw-semibold" style="background:#198754;">
-                                                + Enregistrer un fidèle
-                                            </button>
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <button type="button" onclick="switchView('recensement')" class="btn btn-sm text-white fw-semibold" style="background:#198754;">
+                                                    + Enregistrer un fidèle
+                                                </button>
+                                                <button type="button" onclick="lockAdmin()" class="btn btn-sm btn-outline-dark">Verrouiller</button>
+                                            </div>
                                         </div>
 
                                         <div class="row g-3 mb-4">
@@ -972,7 +994,7 @@
 
                                         <input type="text" id="adminSearchInput" class="form-control mb-4" style="max-width:420px;" placeholder="Rechercher par nom, matricule, mosquée ou commune...">
 
-                                        <div class="table-responsive border rounded-3">
+                                        <div class="table-responsive border rounded-3 mb-5">
                                             <table class="table table-hover align-middle mb-0 small">
                                                 <thead style="background:#0f5132;color:#fff;">
                                                     <tr>
@@ -987,6 +1009,24 @@
                                                 </thead>
                                                 <tbody id="adminTableBody"></tbody>
                                             </table>
+                                        </div>
+
+                                        <!-- Section Messages envoyés & Réponse Admin Central -->
+                                        <div id="adminMessagesSection" class="border-top pt-4">
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                                <h4 class="fw-bold m-0" style="color:#0f5132;">Messages reçus (Contactez-nous)</h4>
+                                                <span id="messagesCountBadge" class="badge rounded-pill" style="background:#e8f5ee;color:#0f5132;">0</span>
+                                            </div>
+                                            <div class="row g-3">
+                                                <div class="col-lg-5">
+                                                    <div id="adminMessagesList" class="list-group" style="max-height:360px;overflow-y:auto;"></div>
+                                                </div>
+                                                <div class="col-lg-7">
+                                                    <div id="adminMessageDetail" class="border rounded-3 p-3 bg-light small">
+                                                        <div class="text-muted">Sélectionnez un message dans la liste pour le lire et y répondre.</div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </section>
@@ -1139,6 +1179,33 @@
 
                 form.addEventListener("submit", function (e) {
                     e.preventDefault();
+                    var messages = [];
+                    try {
+                        messages = JSON.parse(localStorage.getItem("comico_rdc_messages_v1") || "[]");
+                        if (!Array.isArray(messages)) messages = [];
+                    } catch (err) {
+                        messages = [];
+                    }
+                    var fileInput = document.getElementById("contactFile");
+                    var fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : "";
+                    messages.unshift({
+                        id: "msg-" + Date.now(),
+                        name: (document.getElementById("contactName").value || "").trim(),
+                        email: (document.getElementById("contactEmail").value || "").trim(),
+                        phone: (document.getElementById("contactPhone").value || "").trim(),
+                        org: (document.getElementById("contactOrg").value || "").trim(),
+                        subject: (document.getElementById("contactSubject").value || "").trim(),
+                        message: (document.getElementById("contactMessage").value || "").trim(),
+                        attachment: fileName,
+                        date: new Date().toLocaleString("fr-FR"),
+                        replies: []
+                    });
+                    try {
+                        localStorage.setItem("comico_rdc_messages_v1", JSON.stringify(messages));
+                    } catch (err) {}
+                    if (typeof renderAdminMessages === "function") {
+                        renderAdminMessages();
+                    }
                     feedback.classList.remove("d-none");
                     form.reset();
                 });
@@ -1146,18 +1213,52 @@
         </script>
         <script>
             const STORAGE_KEY = 'comico_rdc_croyants_v1';
+            const MESSAGES_KEY = 'comico_rdc_messages_v1';
+            const ADMIN_CODE_KEY = 'comico_rdc_admin_secret_v1';
             let records = [];
+            let messages = [];
+            let selectedMessageId = null;
+            let adminUnlocked = false;
             let currentId = null;
             let currentPhoto = '';
             let censusPhoto = '';
             let isEditing = false;
             let toastTimer = null;
 
+            function generateSecretCode() {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let part = '';
+                for (let i = 0; i < 6; i++) {
+                    part += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return 'CMC-' + part;
+            }
+
+            let adminSecretCode = '';
+            try {
+                adminSecretCode = localStorage.getItem(ADMIN_CODE_KEY) || '';
+            } catch (e) {
+                adminSecretCode = '';
+            }
+            if (!adminSecretCode) {
+                adminSecretCode = generateSecretCode();
+                try {
+                    localStorage.setItem(ADMIN_CODE_KEY, adminSecretCode);
+                } catch (e) {}
+            }
+
             try {
                 records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
                 if (!Array.isArray(records)) records = [];
             } catch (e) {
                 records = [];
+            }
+
+            try {
+                messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
+                if (!Array.isArray(messages)) messages = [];
+            } catch (e) {
+                messages = [];
             }
 
             if (records.length === 0) {
@@ -1197,6 +1298,49 @@
                 'refActe','statut','dateStatut','historique','cotisation','statutCotisation','contactUrgence'
             ];
 
+            function syncAdminCodeDisplay() {
+                const el = document.getElementById('adminCurrentCodeDisplay');
+                if (el) el.textContent = adminSecretCode;
+            }
+
+            function regenerateAdminCode() {
+                adminSecretCode = generateSecretCode();
+                try {
+                    localStorage.setItem(ADMIN_CODE_KEY, adminSecretCode);
+                } catch (e) {}
+                syncAdminCodeDisplay();
+                document.getElementById('adminAuthFeedback').textContent = 'Nouveau code secret généré.';
+                showToast('Nouveau code secret Admin Central généré.', 'info');
+            }
+
+            function unlockAdmin() {
+                const input = (document.getElementById('adminSecretInput').value || '').trim();
+                const feedback = document.getElementById('adminAuthFeedback');
+                if (input === adminSecretCode) {
+                    adminUnlocked = true;
+                    feedback.textContent = '';
+                    document.getElementById('adminSecretInput').value = '';
+                    document.getElementById('adminAuthGate').classList.add('comico-hidden');
+                    document.getElementById('adminUnlockedContent').classList.remove('comico-hidden');
+                    document.getElementById('tabFiche').classList.remove('comico-hidden');
+                    renderAdminTable(document.getElementById('adminSearchInput').value);
+                    renderAdminMessages();
+                    showToast('Accès Admin Central déverrouillé.');
+                } else {
+                    feedback.textContent = 'Code secret incorrect.';
+                }
+            }
+
+            function lockAdmin() {
+                adminUnlocked = false;
+                document.getElementById('adminUnlockedContent').classList.add('comico-hidden');
+                document.getElementById('adminAuthGate').classList.remove('comico-hidden');
+                document.getElementById('tabFiche').classList.add('comico-hidden');
+                syncAdminCodeDisplay();
+                switchView('recensement');
+                showToast('Admin Central verrouillé.', 'info');
+            }
+
             function switchView(view) {
                 const viewFiche = document.getElementById('viewFiche');
                 const viewRecensement = document.getElementById('viewRecensement');
@@ -1205,6 +1349,10 @@
                 const tabRecensement = document.getElementById('tabRecensement');
                 const tabAdmin = document.getElementById('tabAdmin');
 
+                if (view === 'fiche' && !adminUnlocked) {
+                    view = 'admin';
+                }
+
                 viewFiche.classList.add('comico-hidden');
                 viewRecensement.classList.add('comico-hidden');
                 viewAdmin.classList.add('comico-hidden');
@@ -1212,22 +1360,134 @@
                 tabRecensement.classList.remove('active-tab');
                 tabAdmin.classList.remove('active-tab');
 
-                if (view === 'recensement') {
-                    viewRecensement.classList.remove('comico-hidden');
-                    tabRecensement.classList.add('active-tab');
-                } else if (view === 'admin') {
+                if (view === 'admin') {
                     viewAdmin.classList.remove('comico-hidden');
                     tabAdmin.classList.add('active-tab');
-                    renderAdminTable(document.getElementById('adminSearchInput').value);
-                } else {
+                    syncAdminCodeDisplay();
+                    if (adminUnlocked) {
+                        document.getElementById('adminAuthGate').classList.add('comico-hidden');
+                        document.getElementById('adminUnlockedContent').classList.remove('comico-hidden');
+                        renderAdminTable(document.getElementById('adminSearchInput').value);
+                        renderAdminMessages();
+                    }
+                } else if (view === 'fiche') {
                     viewFiche.classList.remove('comico-hidden');
                     tabFiche.classList.add('active-tab');
+                } else {
+                    viewRecensement.classList.remove('comico-hidden');
+                    tabRecensement.classList.add('active-tab');
                 }
             }
 
             function openBelieverFromAdmin(id) {
+                if (!adminUnlocked) return;
                 loadRecord(id);
                 switchView('fiche');
+            }
+
+            function persistMessages() {
+                try {
+                    localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
+                } catch (e) {}
+            }
+
+            function renderAdminMessages() {
+                try {
+                    messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
+                    if (!Array.isArray(messages)) messages = [];
+                } catch (e) {
+                    messages = [];
+                }
+
+                const listEl = document.getElementById('adminMessagesList');
+                const badgeEl = document.getElementById('messagesCountBadge');
+                if (!listEl || !badgeEl) return;
+
+                badgeEl.textContent = messages.length;
+                listEl.innerHTML = '';
+
+                if (messages.length === 0) {
+                    listEl.innerHTML = '<div class="list-group-item text-muted small">Aucun message envoyé pour le moment.</div>';
+                    document.getElementById('adminMessageDetail').innerHTML = '<div class="text-muted">Aucun message sélectionné.</div>';
+                    return;
+                }
+
+                if (!selectedMessageId || !messages.some(m => m.id === selectedMessageId)) {
+                    selectedMessageId = messages[0].id;
+                }
+
+                messages.forEach(m => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'list-group-item list-group-item-action text-start ' + (m.id === selectedMessageId ? 'active' : '');
+                    const replyCount = Array.isArray(m.replies) ? m.replies.length : 0;
+                    btn.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong class="small">${escapeHtml(m.name || 'Anonyme')}</strong>
+                            <span class="badge bg-light text-dark">${replyCount} rép.</span>
+                        </div>
+                        <div class="small text-truncate">${escapeHtml(m.subject || 'Sans objet')}</div>
+                        <div class="small opacity-75">${escapeHtml(m.date || '')}</div>
+                    `;
+                    btn.onclick = () => {
+                        selectedMessageId = m.id;
+                        renderAdminMessages();
+                    };
+                    listEl.appendChild(btn);
+                });
+
+                renderSelectedMessageDetail();
+            }
+
+            function renderSelectedMessageDetail() {
+                const detailEl = document.getElementById('adminMessageDetail');
+                const msg = messages.find(m => m.id === selectedMessageId);
+                if (!detailEl || !msg) return;
+
+                const repliesHtml = (Array.isArray(msg.replies) && msg.replies.length > 0)
+                    ? msg.replies.map(r => `
+                        <div class="border rounded bg-white p-2 mb-2">
+                            <div class="fw-bold small text-success">Admin Central • ${escapeHtml(r.date || '')}</div>
+                            <div>${escapeHtml(r.text || '')}</div>
+                        </div>
+                    `).join('')
+                    : '<div class="text-muted small mb-2">Aucune réponse enregistrée pour ce message.</div>';
+
+                detailEl.innerHTML = `
+                    <div class="border-bottom pb-2 mb-2">
+                        <div class="fw-bold" style="color:#0f5132;">${escapeHtml(msg.subject || 'Sans objet')}</div>
+                        <div class="text-muted">De : <strong>${escapeHtml(msg.name || '')}</strong> (${escapeHtml(msg.email || '')}${msg.phone ? ' • ' + escapeHtml(msg.phone) : ''})</div>
+                        ${msg.org ? `<div class="text-muted">Structure / Ville : ${escapeHtml(msg.org)}</div>` : ''}
+                        ${msg.attachment ? `<div class="text-muted">Pièce jointe : ${escapeHtml(msg.attachment)}</div>` : ''}
+                        <div class="text-muted">Reçu le : ${escapeHtml(msg.date || '')}</div>
+                    </div>
+                    <div class="p-2 rounded bg-white border mb-3">${escapeHtml(msg.message || '')}</div>
+                    <div class="fw-bold small mb-1">Historique des réponses :</div>
+                    <div class="mb-3">${repliesHtml}</div>
+                    <label for="adminReplyInput" class="form-label fw-bold small">Répondre à ce message</label>
+                    <textarea id="adminReplyInput" class="form-control mb-2" rows="3" placeholder="Écrivez votre réponse..."></textarea>
+                    <button type="button" onclick="sendAdminReply('${escapeHtml(msg.id)}')" class="btn btn-sm text-white fw-semibold" style="background:#0f5132;">Envoyer la réponse</button>
+                `;
+            }
+
+            function sendAdminReply(msgId) {
+                const input = document.getElementById('adminReplyInput');
+                if (!input) return;
+                const text = input.value.trim();
+                if (!text) {
+                    showToast('Veuillez saisir une réponse.', 'error');
+                    return;
+                }
+                const msg = messages.find(m => m.id === msgId);
+                if (!msg) return;
+                if (!Array.isArray(msg.replies)) msg.replies = [];
+                msg.replies.push({
+                    text: text,
+                    date: new Date().toLocaleString('fr-FR')
+                });
+                persistMessages();
+                renderAdminMessages();
+                showToast('Réponse enregistrée.');
             }
 
             function renderAdminTable(filter = '') {
@@ -1340,7 +1600,7 @@
 
                 loadRecord(newBeliever.id);
                 renderAdminTable(document.getElementById('adminSearchInput').value);
-                switchView('fiche');
+                switchView('recensement');
                 showToast(`Enregistrement réussi ! Matricule : ${newBeliever.matricule}`);
             }
 
@@ -1585,9 +1845,11 @@
             });
 
             document.getElementById('metaDate').textContent = formatToday();
+            syncAdminCodeDisplay();
             if (records.length > 0) loadRecord(records[0].id);
             else newRecord();
             renderAdminTable();
+            renderAdminMessages();
         </script>
     </body>
 
