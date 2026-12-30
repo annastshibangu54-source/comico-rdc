@@ -344,7 +344,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 <section id="fondements-disciplines" class="fondements-top" aria-label="Fondements : lire le Coran, parler la langue arabe et articulation">
   <div class="wrap">
     <p class="eyebrow">Fondements essentiels · Articulation pédagogique</p>
-    <h2>Lire le Coran, parler l’arabe et leurs principes</h2>
+    <h2 style="color:#ffffff">Lire le Coran, parler l’arabe et leurs principes</h2>
     <div class="fondements-grid">
       <article class="fondements-card">
         <h3>1. Lire le Coran : règles et principes</h3>
@@ -781,7 +781,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
         <script src="js/main.js" onerror="void(0)"></script>
 
         <script>
-        const firebaseConfig = {
+        window.COMICO_FIREBASE_CONFIG = {
           apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
           authDomain: "comico-rdc-cce29.firebaseapp.com",
           projectId: "comico-rdc-cce29",
@@ -789,7 +789,6 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
           messagingSenderId: "59405008311",
           appId: "1:59405008311:web:0eda5469402a2586e6fc32"
         };
-        window.COMICO_FIREBASE_CONFIG = firebaseConfig;
         </script>
 
         <script>
@@ -922,51 +921,15 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                     .replace(/'/g, "&#39;");
             }
 
-            function getApp() {
+            function getDb() {
                 var cfg = window.COMICO_FIREBASE_CONFIG;
                 if (!window.firebase || !cfg || !cfg.projectId) return null;
-                return firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
-            }
-
-            function getDb() {
-                var app = getApp();
-                return app ? firebase.firestore(app) : null;
-            }
-
-            function ensureCompatAuth() {
-                var app = getApp();
-                if (!app || !firebase.auth) return Promise.resolve(null);
-                var authCompat = firebase.auth(app);
-                if (authCompat.currentUser) return Promise.resolve(authCompat.currentUser);
-                return new Promise(function (resolve) {
-                    var done = false;
-                    var unsub = authCompat.onAuthStateChanged(function (u) {
-                        if (u && !done) {
-                            done = true;
-                            if (unsub) unsub();
-                            resolve(u);
-                        }
-                    });
-                    authCompat.signInAnonymously().then(function (cred) {
-                        if (!done) {
-                            done = true;
-                            if (unsub) unsub();
-                            resolve(cred && cred.user ? cred.user : null);
-                        }
-                    }).catch(function () {
-                        if (!done) {
-                            done = true;
-                            if (unsub) unsub();
-                            resolve(null);
-                        }
-                    });
-                });
+                var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                return firebase.firestore(app);
             }
 
             function refreshCount(db) {
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_subscribers").get();
-                }).then(function (snap) {
+                db.collection("newsletter_subscribers").get().then(function (snap) {
                     counter.textContent = "Inscrits enregistrés : " + snap.size;
                 }).catch(function () {});
             }
@@ -988,9 +951,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 if (!window.confirm("Supprimer l'e-mail " + email + " de la liste ?")) return;
 
                 var targetDocId = docId || encodeURIComponent(email);
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_subscribers").doc(targetDocId).delete();
-                }).then(function () {
+                db.collection("newsletter_subscribers").doc(targetDocId).delete().then(function () {
                     return db.collection("newsletter_messages").where("email", "==", email).get().then(function (snap) {
                         var batch = db.batch();
                         snap.forEach(function (mDoc) {
@@ -1027,9 +988,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 var selectEl = document.getElementById("newsletter-msg-recipient");
                 if (!listEl || !badgeEl || !selectEl) return;
 
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_subscribers").get();
-                }).then(function (snap) {
+                db.collection("newsletter_subscribers").get().then(function (snap) {
                     subscribersCache = [];
                     snap.forEach(function (doc) {
                         var d = doc.data() || {};
@@ -1137,11 +1096,10 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 }
 
                 threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des échanges...</div>';
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_messages")
-                        .where("email", "==", email)
-                        .get();
-                }).then(function (snap) {
+                db.collection("newsletter_messages")
+                    .where("email", "==", email)
+                    .get()
+                    .then(function (snap) {
                         var msgs = [];
                         snap.forEach(function (doc) {
                             msgs.push(doc.data() || {});
@@ -1171,9 +1129,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                     return;
                 }
 
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_subscribers").doc(encodeURIComponent(cleanEmail)).get();
-                }).then(function (docSnap) {
+                db.collection("newsletter_subscribers").doc(encodeURIComponent(cleanEmail)).get().then(function (docSnap) {
                     if (!docSnap.exists) {
                         subscriberActiveEmail = "";
                         if (feedbackEl) {
@@ -1239,15 +1195,13 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                     return;
                 }
 
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_messages").add({
-                        email: email,
-                        sender: senderRole,
-                        subject: subject,
-                        body: body,
-                        status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
-                        createdAt: Date.now()
-                    });
+                db.collection("newsletter_messages").add({
+                    email: email,
+                    sender: senderRole,
+                    subject: subject,
+                    body: body,
+                    status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
+                    createdAt: Date.now()
                 }).then(function () {
                     feedbackEl.className = "small mb-2 text-success";
                     feedbackEl.textContent = senderRole === "admin"
@@ -1322,15 +1276,13 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                         return;
                     }
 
-                    ensureCompatAuth().then(function () {
-                        return db.collection("newsletter_messages").add({
-                            email: email,
-                            sender: "subscriber",
-                            subject: "Réponse du concerné",
-                            body: body,
-                            status: "Réponse reçue",
-                            createdAt: Date.now()
-                        });
+                    db.collection("newsletter_messages").add({
+                        email: email,
+                        sender: "subscriber",
+                        subject: "Réponse du concerné",
+                        body: body,
+                        status: "Réponse reçue",
+                        createdAt: Date.now()
                     }).then(function () {
                         replyInput.value = "";
                         feedbackEl.className = "small mb-2 text-success";
@@ -1435,13 +1387,11 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 }
 
                 button.disabled = true;
-                ensureCompatAuth().then(function () {
-                    return db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
-                        email: email,
-                        source: "comico-rdc-footer",
-                        createdAt: Date.now()
-                    }, { merge: true });
-                }).then(function () {
+                db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+                    email: email,
+                    source: "comico-rdc-footer",
+                    createdAt: Date.now()
+                }, { merge: true }).then(function () {
                     status.className = "small mt-2 text-success";
                     status.textContent = "Inscription enregistrée : " + email;
                     subscriberActiveEmail = email;
