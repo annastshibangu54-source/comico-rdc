@@ -671,13 +671,9 @@
         </div>
         <!-- Footer End -->
 
-
-
-
         <!-- Back to Top -->
         <a href="#" class="btn btn-primary border-3 border-light back-to-top"><i class="fa fa-arrow-up"></i></a>   
 
-        
         <!-- JavaScript Libraries -->
         <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -685,6 +681,10 @@
         <script src="lib/easing/easing.min.js"></script>
         <script src="lib/waypoints/waypoints.min.js"></script>
         <script src="lib/owlcarousel/owl.carousel.min.js"></script>
+
+        <!-- Firebase Compat SDK (requis par le script newsletter qui utilise window.firebase.firestore) -->
+        <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
 
         <!-- Template Javascript -->
         <script src="js/main.js"></script>
@@ -1335,7 +1335,6 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // Code secret Admin Central pour autoriser la suppression (projets, registre, transparence/traçabilité)
         const ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
         let adminCentralUnlocked = false;
 
@@ -1352,7 +1351,6 @@
             return false;
         }
 
-        // Catalogue des projets (définitions fixes, montants récoltés calculés uniquement depuis les contributions enregistrées dans Firebase)
         const baseProjectsData = [
             {
                 id: 0,
@@ -1409,7 +1407,6 @@
             }
         ];
 
-        // Catalogue des Parts / Matériaux finançables
         const materialsData = [
             { id: "mat-1", name: "1 Sac de Ciment & Mortier", unitPrice: 15, desc: "Fondations & maçonnerie", sqm: 0 },
             { id: "mat-2", name: "1 Kit Éclairage LED Basse Conso", unitPrice: 30, desc: "Lumière apaisante & économie", sqm: 0 },
@@ -1417,7 +1414,6 @@
             { id: "mat-4", name: "1 m² de Construction Complète", unitPrice: 150, desc: "Part structurelle majeure", sqm: 1 }
         ];
 
-        // État strictement dérivé des données enregistrées dans Firebase Firestore
         let adminProjectsData = [];
         let deletedBaseProjectIds = new Set();
         let donationsData = [];
@@ -1437,7 +1433,6 @@
         let currentUser = null;
         let firestoreReady = false;
 
-        // Fusionne les projets de base (non supprimés) et les projets publiés par l'Adm
         function getAllProjectsMerged() {
             const mergedBase = baseProjectsData
                 .filter(p => !deletedBaseProjectIds.has(String(p.id)))
@@ -1463,7 +1458,6 @@
             return [...mergedBase, ...mergedAdmin];
         }
 
-        // Recalcule les montants par projet et les indicateurs analytiques uniquement à partir des enregistrements Firestore
         function recomputeAnalyticsFromRecordedData() {
             const merged = getAllProjectsMerged();
             const collectedByProject = {};
@@ -1505,7 +1499,6 @@
             document.getElementById("stat-trace").textContent = `${totalRecordedAmount.toLocaleString('fr-FR')} €`;
         }
 
-        // Suppression protégée par le code secret Admin Central (projets)
         window.deleteProjectAdmin = async function(projectId, isAdminPublished) {
             if (!verifyAdminCentralCode()) return;
             if (!currentUser || !firestoreReady) {
@@ -1530,7 +1523,6 @@
             }
         };
 
-        // Suppression protégée par le code secret Admin Central (Registre Firestore Temps Réel)
         window.deleteDonationAdmin = async function(donationId) {
             if (!verifyAdminCentralCode()) return;
             if (!currentUser || !firestoreReady) {
@@ -1547,7 +1539,6 @@
             }
         };
 
-        // Suppression protégée par le code secret Admin Central (Transparence & Traçabilité)
         window.deleteTimelineAdmin = async function(timelineId) {
             if (!verifyAdminCentralCode()) return;
             if (!currentUser || !firestoreReady) {
@@ -1564,7 +1555,6 @@
             }
         };
 
-        // Modale Adm
         window.openAdminModal = function() {
             document.getElementById("admin-modal").classList.remove("hidden");
         };
@@ -1629,7 +1619,6 @@
             }
         };
 
-        // Afficher une notification toast
         function showToast(msg) {
             const banner = document.getElementById("toast-banner");
             document.getElementById("toast-message").textContent = msg;
@@ -1639,12 +1628,10 @@
             }, 4500);
         }
 
-        // Menu mobile
         window.toggleMobileMenu = function() {
             document.getElementById("mobile-menu").classList.toggle("hidden");
         };
 
-        // Filtrer les projets
         window.filterProjects = function(category) {
             currentFilter = category;
             document.querySelectorAll(".filter-btn").forEach(btn => {
@@ -1659,7 +1646,6 @@
             renderProjects();
         };
 
-        // Afficher la grille des projets
         function renderProjects() {
             const grid = document.getElementById("projects-grid");
             const filtered = currentFilter === "Tous"
@@ -1733,7 +1719,6 @@
             }).join("");
         }
 
-        // Mettre à jour la carte Hero (Projet #0)
         function updateHeroProjectCard() {
             const p0 = projectsData.find(p => p.id === 0) || projectsData[0];
             if (!p0) return;
@@ -1747,7 +1732,6 @@
             document.getElementById("hero-remaining").textContent = `Reste ${Number(remaining).toLocaleString('fr-FR')} €`;
         }
 
-        // Afficher la timeline de suivi de chantier uniquement depuis Firestore
         function renderTimeline() {
             const container = document.getElementById("timeline-container");
             if (!timelineData.length) {
@@ -1791,7 +1775,6 @@
             }).join("");
         }
 
-        // Afficher toutes les contributions enregistrées sur Firebase (visible sur tous les appareils)
         function renderRecordedDonations() {
             const listEl = document.getElementById("recorded-donations-list");
             const badgeEl = document.getElementById("donations-count-badge");
@@ -1824,7 +1807,6 @@
             }).join("");
         }
 
-        // Afficher tous les volontaires / artisans enregistrés sur Firebase (visible sur tous les appareils)
         function renderVolunteers() {
             const listEl = document.getElementById("volunteers-list");
             const badgeEl = document.getElementById("volunteers-count-badge");
@@ -1847,7 +1829,6 @@
             `).join("");
         }
 
-        // Modal de détail budgétaire
         window.openProjectModal = function(projectId) {
             const proj = projectsData.find(p => String(p.id) === String(projectId));
             if (!proj) return;
@@ -1896,7 +1877,6 @@
             document.getElementById("project-modal").classList.add("hidden");
         };
 
-        // Remplir le sélecteur de projet dans le module de don
         function populateProjectSelect() {
             const select = document.getElementById("donation-project-select");
             const currentVal = select.value;
@@ -1908,14 +1888,12 @@
             }
         }
 
-        // Sélectionner un projet depuis une carte et défiler vers le module de don
         window.selectProjectForDonation = function(projectId) {
             document.getElementById("donation-project-select").value = String(projectId);
             updateDonationSummary();
             document.getElementById("contribution-materiaux").scrollIntoView({ behavior: "smooth" });
         };
 
-        // Afficher les cartes de matériaux avec boutons +/-
         function renderMaterials() {
             const container = document.getElementById("materials-list");
             container.innerHTML = materialsData.map(mat => {
@@ -1950,7 +1928,6 @@
             updateDonationSummary();
         };
 
-        // Mettre à jour le panier récapitulatif de contribution
         window.updateDonationSummary = function() {
             const cartContainer = document.getElementById("donation-cart-items");
             const customAmount = parseFloat(document.getElementById("custom-donation-amount").value) || 0;
@@ -1990,7 +1967,6 @@
             document.getElementById("donation-total-display").textContent = `${total.toLocaleString('fr-FR')} €`;
         };
 
-        // Enregistrer la contribution sur Firebase Firestore (visible sur tous les téléphones)
         window.submitDonation = async function() {
             if (!currentUser || !firestoreReady) {
                 showToast("Connexion Firebase en cours, veuillez réessayer dans un instant.");
@@ -2065,7 +2041,6 @@
             }
         };
 
-        // Enregistrer un volontaire / artisan sur Firebase Firestore (visible sur tous les téléphones)
         window.submitVolunteerForm = async function(event) {
             event.preventDefault();
             if (!currentUser || !firestoreReady) {
@@ -2097,7 +2072,6 @@
             }
         };
 
-        // Écouter les mises à jour en temps réel depuis Firebase Firestore sur tous les appareils
         function subscribeToFirestore() {
             firestoreReady = true;
 
@@ -2138,7 +2112,6 @@
             });
         }
 
-        // Authentification anonyme puis synchronisation Firestore
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 currentUser = user;
@@ -2152,7 +2125,6 @@
             }
         });
 
-        // Premier rendu immédiat à partir des données enregistrées (0 tant qu'aucune donnée n'est enregistrée)
         recomputeAnalyticsFromRecordedData();
         renderProjects();
         populateProjectSelect();
