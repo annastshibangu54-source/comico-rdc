@@ -1540,6 +1540,30 @@
                 });
             }
 
+            function deleteAdminMessage(msgId) {
+                if (!adminUnlocked && !contactInboxUnlocked) {
+                    showToast('Déverrouillez d’abord l’accès Admin Central.', 'error');
+                    return;
+                }
+                if (!confirm('Voulez-vous vraiment supprimer ce message reçu ? Cette action est irréversible.')) {
+                    return;
+                }
+                try {
+                    messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
+                    if (!Array.isArray(messages)) messages = [];
+                } catch (e) {
+                    messages = [];
+                }
+                messages = messages.filter(m => m.id !== msgId);
+                if (selectedMessageId === msgId) {
+                    selectedMessageId = messages.length > 0 ? messages[0].id : null;
+                }
+                persistMessages();
+                renderAdminMessages();
+                renderContactInbox();
+                showToast('Message supprimé.', 'info');
+            }
+
             function buildMessageDetailHtml(detailId, inputId) {
                 const detailEl = document.getElementById(detailId);
                 if (!detailEl) return;
@@ -1571,7 +1595,10 @@
                     <div class="mb-3">${repliesHtml}</div>
                     <label for="${inputId}" class="form-label fw-bold small">Répondre à ce message</label>
                     <textarea id="${inputId}" class="form-control mb-2" rows="3" placeholder="Écrivez votre réponse..."></textarea>
-                    <button type="button" onclick="sendAdminReply('${escapeHtml(msg.id)}', '${inputId}')" class="btn btn-sm text-white fw-semibold" style="background:#0f5132;">Envoyer la réponse</button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" onclick="sendAdminReply('${escapeHtml(msg.id)}', '${inputId}')" class="btn btn-sm text-white fw-semibold" style="background:#0f5132;">Envoyer la réponse</button>
+                        <button type="button" onclick="deleteAdminMessage('${escapeHtml(msg.id)}')" class="btn btn-sm text-white fw-semibold" style="background:#dc3545;">Supprimer</button>
+                    </div>
                 `;
             }
 
