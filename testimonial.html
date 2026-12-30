@@ -340,7 +340,342 @@
         <script src="lib/owlcarousel/owl.carousel.min.js"></script>
 
         <!-- Template Javascript -->
-        <script src="js/main.js"></script>
+        <script>
+            (function () {
+    var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
+    var TESTIMONIALS_COL = "comicordc_testimonials";
+    var TESTIMONIALS_STORAGE = "comicordc_testimonials_v1";
+    var admCentralUnlocked = false;
+    var testimonialsListenersStarted = false;
+    var authPromise = null;
+    var db = null;
+
+    var DEFAULT_TESTIMONIALS = [
+        {
+            id: "tem-1",
+            name: "Frère Rachid",
+            address: "Kinshasa",
+            comment: "La COMICO-RDC joue un rôle essentiel pour rassembler et guider notre communauté vers l'excellence.",
+            photo: "img/testimonial-1.jpg",
+            rating: 5,
+            createdAt: 1731456002000
+        },
+        {
+            id: "tem-2",
+            name: "Sœur Amina",
+            address: "Lubumbashi",
+            comment: "Des enseignements clairs et un encadrement formidable pour nos enfants.",
+            photo: "img/testimonial-2.jpg",
+            rating: 5,
+            createdAt: 1731456001000
+        }
+    ];
+
+    var testimonials = DEFAULT_TESTIMONIALS.slice();
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function normalizeAuthorKey(item) {
+        if (!item) return "";
+        var email = String(item.email || "").trim().toLowerCase();
+        if (email) return "email:" + email;
+        var name = String(item.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+        var address = String(item.address || "").trim().toLowerCase().replace(/\s+/g, " ");
+        return "author:" + name + "|" + address;
+    }
+
+    function deduplicateTestimonialsByUser(list) {
+        if (!Array.isArray(list)) return [];
+        var sorted = list.slice().sort(function (a, b) {
+            return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        var seen = {};
+        var unique = [];
+        sorted.forEach(function (item) {
+            var key = normalizeAuthorKey(item);
+            if (!key || seen[key]) return;
+            seen[key] = true;
+            unique.push(item);
+        });
+        return unique;
+    }
+
+    function requireAdmCentral() {
+        if (admCentralUnlocked) return true;
+        var code = window.prompt("Code secret Adm Central requis :");
+        if (code === null) return false;
+        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
+            window.alert("Code secret Adm Central incorrect.");
+            return false;
+        }
+        admCentralUnlocked = true;
+        return true;
+    }
+
+    function ensureAuth(app) {
+        if (!app || !window.firebase || !firebase.auth) return Promise.resolve();
+        var auth = firebase.auth(app);
+        if (auth.currentUser) return Promise.resolve();
+        if (!authPromise) {
+            authPromise = auth.signInAnonymously().catch(function () {});
+        }
+        return authPromise;
+    }
+
+    function getDb() {
+        if (db) return db;
+        var cfg = window.COMICO_FIREBASE_CONFIG || (typeof firebaseConfig !== "undefined" ? firebaseConfig : null);
+        if (!window.firebase || !cfg || !cfg.projectId) return null;
+        try {
+            var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+            ensureAuth(app);
+            db = firebase.firestore(app);
+            return db;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function withAuth(fn) {
+        var database = getDb();
+        if (!database) return Promise.resolve(null);
+        var app = firebase.apps && firebase.apps.length ? firebase.app() : null;
+        return ensureAuth(app).then(function () { return fn(database); });
+    }
+
+    function fileToDataUrl(file, cb) {
+        if (!file) return cb("");
+        var reader = new FileReader();
+        reader.onload = function (ev) { cb(ev.target && ev.target.result ? ev.target.result : ""); };
+        reader.onerror = function () { cb(""); };
+        reader.readAsDataURL(file);
+    }
+
+    function loadLocalTestimonials() {
+        try {
+            var raw = localStorage.getItem(TESTIMONIALS_STORAGE);
+            var parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length) {
+                testimonials = deduplicateTestimonialsByUser(parsed);
+            }
+        } catch (_) {}
+    }
+
+    function saveLocalTestimonials() {
+        try { localStorage.setItem(TESTIMONIALS_STORAGE, JSON.stringify(testimonials)); } catch (_) {}
+    }
+
+    function renderStars(n) {
+        var count = Math.max(1, Math.min(5, Number(n) || 5));
+        var html = "";
+        for (var i = 1; i <= 5; i++) {
+            html += '<i class="' + (i <= count ? "fas" : "far") + ' fa-star text-primary me-1"></i>';
+        }
+        return html;
+    }
+
+    function renderTestimonials() {
+        var sec = document.getElementById("testimonial");
+        if (!sec) return;
+        var container = sec.querySelector(".container");
+        if (!container) return;
+
+        testimonials = deduplicateTestimonialsByUser(testimonials);
+
+        var carousel = container.querySelector(".testimonial-carousel");
+        if (carousel) {
+            if (window.jQuery && jQuery.fn && jQuery.fn.owlCarousel && jQuery(carousel).hasClass("owl-loaded")) {
+                jQuery(carousel).trigger("destroy.owl.carousel");
+            }
+            carousel.classList.remove("owl-carousel", "owl-theme", "owl-loaded", "owl-drag");
+            carousel.style.overflow = "hidden";
+            carousel.style.position = "relative";
+
+            var cardsHtml = testimonials.map(function (t) {
+                return (
+                    '<div class="testimonial-item bg-white border rounded p-4 shadow-sm flex-shrink-0" style="width: 340px; max-width: 85vw;">' +
+                        '<div class="d-flex mb-3">' +
+                            '<div class="position-relative">' +
+                                '<img src="' + escapeHtml(t.photo || "img/testimonial-1.jpg") + '" onerror="this.onerror=null;this.src=\'img/testimonial-1.jpg\';" class="img-fluid rounded-circle" style="width:64px;height:64px;object-fit:cover;" alt="' + escapeHtml(t.name) + '">' +
+                                '<div class="btn-md-square bg-primary rounded-circle position-absolute" style="top: 18px; left: -12px;">' +
+                                    '<i class="fa fa-quote-left text-dark"></i>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="ps-3 my-auto">' +
+                                '<h5 class="mb-0">' + escapeHtml(t.name) + '</h5>' +
+                                '<p class="m-0 small text-muted">' + escapeHtml(t.address || "") + '</p>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="testimonial-content">' +
+                            '<div class="d-flex align-items-center justify-content-between">' +
+                                '<div>' + renderStars(t.rating) + '</div>' +
+                                '<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 comico-del-testimonial" data-id="' + escapeHtml(t.id) + '" title="Supprimer (Adm Central seulement)">Supprimer</button>' +
+                            '</div>' +
+                            '<p class="fs-6 m-0 pt-3" style="white-space: pre-wrap;">' + escapeHtml(t.comment) + '</p>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join("");
+
+            var duration = Math.max(18, testimonials.length * 7);
+            carousel.innerHTML =
+                '<style>' +
+                    '@keyframes comicoMarqueeScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }' +
+                    '.comico-marquee-track { display: flex; gap: 24px; width: max-content; animation: comicoMarqueeScroll ' + duration + 's linear infinite; }' +
+                    '.comico-marquee-track:hover { animation-play-state: paused; }' +
+                '</style>' +
+                '<div class="comico-marquee-track">' + cardsHtml + (testimonials.length > 1 ? cardsHtml : "") + '</div>';
+
+            carousel.querySelectorAll(".comico-del-testimonial").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    if (!requireAdmCentral()) return;
+                    var id = btn.getAttribute("data-id");
+                    if (!id) return;
+                    if (!window.confirm("Supprimer ce témoignage définitivement ?")) return;
+                    testimonials = testimonials.filter(function (item) { return item.id !== id; });
+                    saveLocalTestimonials();
+                    renderTestimonials();
+                    withAuth(function (firestore) {
+                        return firestore.collection(TESTIMONIALS_COL).doc(id).delete();
+                    }).catch(function () {});
+                });
+            });
+        }
+
+        if (!document.getElementById("comicoTestimonialFormWrap")) {
+            var formWrap = document.createElement("div");
+            formWrap.id = "comicoTestimonialFormWrap";
+            formWrap.className = "mt-5 p-4 rounded bg-light border mx-auto";
+            formWrap.style.maxWidth = "780px";
+            formWrap.innerHTML =
+                '<h4 class="mb-3">Ajouter un témoignage</h4>' +
+                '<form id="comicoTestimonialForm" class="row g-3">' +
+                    '<div class="col-md-6"><input type="text" class="form-control" id="comicoTemName" required placeholder="Votre nom *"></div>' +
+                    '<div class="col-md-6"><input type="text" class="form-control" id="comicoTemAddress" required placeholder="Votre adresse (ex: Kinshasa, Gombe) *"></div>' +
+                    '<div class="col-md-6"><input type="file" accept="image/*" class="form-control" id="comicoTemPhotoFile"></div>' +
+                    '<div class="col-md-6">' +
+                        '<select class="form-select" id="comicoTemRating" required>' +
+                            '<option value="5" selected>5 étoiles (★★★★★)</option>' +
+                            '<option value="4">4 étoiles (★★★★☆)</option>' +
+                            '<option value="3">3 étoiles (★★★☆☆)</option>' +
+                            '<option value="2">2 étoiles (★★☆☆☆)</option>' +
+                            '<option value="1">1 étoile (★☆☆☆☆)</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div class="col-12"><textarea class="form-control" rows="3" id="comicoTemComment" required placeholder="Votre commentaire *"></textarea></div>' +
+                    '<div class="col-12 d-flex flex-wrap align-items-center gap-2">' +
+                        '<button type="submit" class="btn btn-primary px-4">Publier le témoignage</button>' +
+                        '<span id="comicoTemFeedback" class="small"></span>' +
+                    '</div>' +
+                '</form>';
+            container.appendChild(formWrap);
+
+            document.getElementById("comicoTestimonialForm").addEventListener("submit", function (e) {
+                e.preventDefault();
+                var name = document.getElementById("comicoTemName").value.trim();
+                var address = document.getElementById("comicoTemAddress").value.trim();
+                var comment = document.getElementById("comicoTemComment").value.trim();
+                var rating = Number(document.getElementById("comicoTemRating").value) || 5;
+                var file = document.getElementById("comicoTemPhotoFile").files[0];
+                var fb = document.getElementById("comicoTemFeedback");
+                if (!name || !address || !comment) return;
+
+                function publish(photoUrl) {
+                    var candidate = {
+                        id: "tem-" + Date.now(),
+                        name: name,
+                        address: address,
+                        comment: comment,
+                        photo: photoUrl || "img/testimonial-1.jpg",
+                        rating: rating,
+                        createdAt: Date.now()
+                    };
+                    var candidateKey = normalizeAuthorKey(candidate);
+                    var replacedItems = testimonials.filter(function (oldItem) {
+                        return normalizeAuthorKey(oldItem) === candidateKey;
+                    });
+
+                    testimonials = deduplicateTestimonialsByUser([candidate].concat(testimonials));
+                    saveLocalTestimonials();
+                    renderTestimonials();
+
+                    withAuth(function (firestore) {
+                        var batch = firestore.batch();
+                        replacedItems.forEach(function (oldItem) {
+                            if (oldItem && oldItem.id) {
+                                batch.delete(firestore.collection(TESTIMONIALS_COL).doc(oldItem.id));
+                            }
+                        });
+                        batch.set(firestore.collection(TESTIMONIALS_COL).doc(candidate.id), candidate);
+                        return batch.commit();
+                    }).catch(function () {});
+
+                    document.getElementById("comicoTestimonialForm").reset();
+                    if (fb) {
+                        fb.className = "small text-success";
+                        fb.textContent = replacedItems.length
+                            ? "Témoignage mis à jour (un seul affichage par utilisateur)."
+                            : "Témoignage publié.";
+                    }
+                }
+
+                if (file) {
+                    fileToDataUrl(file, publish);
+                } else {
+                    publish("img/testimonial-1.jpg");
+                }
+            });
+        }
+    }
+
+    function startTestimonialsSync() {
+        var database = getDb();
+        if (!database || testimonialsListenersStarted) return;
+
+        var bind = function () {
+            if (testimonialsListenersStarted) return;
+            testimonialsListenersStarted = true;
+            database.collection(TESTIMONIALS_COL).onSnapshot(function (snap) {
+                if (snap.empty) return;
+                var list = [];
+                snap.forEach(function (doc) {
+                    list.push(Object.assign({ id: doc.id }, doc.data() || {}));
+                });
+                testimonials = deduplicateTestimonialsByUser(list);
+                saveLocalTestimonials();
+                renderTestimonials();
+            }, function () {});
+        };
+
+        try {
+            var app = firebase.app();
+            if (typeof app.auth === "function") {
+                var auth = firebase.auth(app);
+                auth.onAuthStateChanged(function (u) { if (u) bind(); });
+                auth.signInAnonymously().catch(bind);
+            } else {
+                bind();
+            }
+        } catch (_) {
+            bind();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        loadLocalTestimonials();
+        renderTestimonials();
+        startTestimonialsSync();
+    });
+})();
+
+        </script>
     </body>
 
 </html>
