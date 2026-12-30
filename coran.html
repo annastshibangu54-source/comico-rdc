@@ -59,7 +59,7 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--font-ui);margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--font-ui);margin:0;overflow-x:hidden}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--paper)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -668,13 +668,9 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
         </div>
         <!-- Footer End -->
 
-
-
-
         <!-- Back to Top -->
         <a href="#" class="btn btn-primary border-3 border-light back-to-top"><i class="fa fa-arrow-up"></i></a>   
 
-        
         <!-- JavaScript Libraries -->
         <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -685,6 +681,17 @@ footer .wrap{display:flex;flex-direction:column;gap:.5rem}
 
         <!-- Template Javascript -->
         <script src="js/main.js"></script>
+
+        <script>
+        window.COMICO_FIREBASE_CONFIG = {
+          apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+          authDomain: "comico-rdc-cce29.firebaseapp.com",
+          projectId: "comico-rdc-cce29",
+          storageBucket: "comico-rdc-cce29.firebasestorage.app",
+          messagingSenderId: "59405008311",
+          appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+        };
+        </script>
 
         <script>
         (function () {
@@ -1310,7 +1317,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, onSnapshot, query, order
 (function(){
 'use strict';
 
-const firebaseConfig = {
+const firebaseConfig = window.COMICO_FIREBASE_CONFIG || {
   apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
   authDomain: "comico-rdc-cce29.firebaseapp.com",
   projectId: "comico-rdc-cce29",
@@ -1524,7 +1531,7 @@ $('opt-size').addEventListener('input',function(){$('ar').style.setProperty('--a
 var audio=$('audio'),audioUrl=null;
 $('audio-file').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(f);audio.src=audioUrl;audio.hidden=false;audio.playbackRate=+$('audio-rate').value;});
 $('audio-rate').addEventListener('change',function(){audio.playbackRate=+this.value;});
-audio.addEventListener('ended',function(){addRep();if(R.count<R.target){audio.currentTime=0;audio.play().catch(function(){});}});
+audio.addEventListener('ended',function(){addRep();if(R.count<R.target){audio.currentTime=0;var p=audio.play();if(p&&p.catch)p.catch(function(){});}});
 
 var DAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 function renderWeek(){
