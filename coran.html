@@ -61,6 +61,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+::selection,::-moz-selection{color:#ffffff!important;background:var(--emerald)!important}
 html{scroll-behavior:smooth}
 body{background:var(--paper);color:var(--ink);font:400 16px/1.6 var(--font-ui);margin:0;overflow-x:hidden;opacity:1!important;visibility:visible!important}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--paper)}
@@ -986,14 +987,19 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                 var selectEl = document.getElementById("newsletter-msg-recipient");
                 if (!listEl || !badgeEl || !selectEl) return;
 
-                db.collection("newsletter_subscribers").orderBy("createdAt", "desc").get().then(function (snap) {
+                db.collection("newsletter_subscribers").get().then(function (snap) {
                     subscribersCache = [];
                     snap.forEach(function (doc) {
                         var d = doc.data() || {};
-                        if (d.email) {
+                        var emailVal = d.email || decodeURIComponent(doc.id || "");
+                        if (emailVal) {
+                            d.email = emailVal;
                             d._docId = doc.id;
                             subscribersCache.push(d);
                         }
+                    });
+                    subscribersCache.sort(function (a, b) {
+                        return (b.createdAt || 0) - (a.createdAt || 0);
                     });
 
                     badgeEl.textContent = subscribersCache.length;
@@ -1053,8 +1059,8 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
                             deleteSubscriber(db, targetDocId, targetEmail);
                         });
                     });
-                }).catch(function () {
-                    listEl.innerHTML = '<div class="small text-danger py-2">Impossible de charger la liste des e-mails.</div>';
+                }).catch(function (err) {
+                    listEl.innerHTML = '<div class="small text-danger py-2">Impossible de charger la liste des e-mails' + (err && err.message ? ' (' + escapeHtml(err.message) + ')' : '.') + '</div>';
                 });
             }
 
@@ -1458,6 +1464,7 @@ function buildQaydaHtml(){
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600;700&display=swap">
 <style>
+::selection,::-moz-selection{color:#ffffff!important;background:#0d6657!important}
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:#fbf9f4;color:#13221c}
 header{background:#062e22;color:#fff;padding:.9rem 1.2rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;border-bottom:2px solid #c59b27}
 .ar{font-family:Amiri,serif;direction:rtl}
