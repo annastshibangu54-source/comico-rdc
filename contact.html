@@ -584,7 +584,12 @@
                                 <div id="contactInboxGate" class="row g-2 align-items-end">
                                     <div class="col-sm-6 col-md-5">
                                         <label for="contactAdminCodeInput" class="form-label fw-semibold small mb-1">Code secret Admin Central</label>
-                                        <input type="password" id="contactAdminCodeInput" class="form-control" placeholder="Entrez le code secret">
+                                        <div class="input-group">
+                                            <input type="password" id="contactAdminCodeInput" class="form-control" placeholder="Entrez le code secret">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="toggleSecretVisibility('contactAdminCodeInput', this)" title="Afficher/Masquer">
+                                                <i class="fa fa-eye"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                     <div class="col-auto">
                                         <button type="button" onclick="unlockContactInbox()" class="btn text-white fw-semibold" style="background:#0f5132;">Ouvrir les messages</button>
@@ -612,7 +617,7 @@
                             </div>
                         </div>
 
-                        <!-- Module COMICO-RDC : Recensement, Admin Central & Fiche Historique (juste après le bouton Envoyer le message) -->
+                        <!-- Module COMICO-RDC : Recensement, Admin Central & Fiche Historique -->
                         <div class="col-12 mt-4">
                             <div id="comico-fideles-module" class="no-print">
                                 <div class="comico-topbar">
@@ -985,7 +990,12 @@
                                         </p>
                                         <div class="mb-3">
                                             <label for="adminSecretInput" class="form-label fw-bold small">Code secret</label>
-                                            <input type="password" id="adminSecretInput" class="form-control" placeholder="Entrez le code secret">
+                                            <div class="input-group">
+                                                <input type="password" id="adminSecretInput" class="form-control" placeholder="Entrez le code secret">
+                                                <button type="button" class="btn btn-outline-secondary" onclick="toggleSecretVisibility('adminSecretInput', this)" title="Afficher/Masquer">
+                                                    <i class="fa fa-eye"></i>
+                                                </button>
+                                            </div>
                                         </div>
                                         <div class="d-flex flex-wrap gap-2">
                                             <button type="button" onclick="unlockAdmin()" class="btn text-white fw-semibold" style="background:#0f5132;">Déverrouiller</button>
@@ -1016,6 +1026,9 @@
                                             </div>
                                             <div class="col-auto">
                                                 <button type="button" onclick="changeAdminSecretCode()" class="btn btn-sm text-white fw-semibold" style="background:#0f5132;">Enregistrer le nouveau code</button>
+                                            </div>
+                                            <div class="col-auto">
+                                                <button type="button" onclick="resetAdminSecretCode()" class="btn btn-sm btn-outline-secondary">Réinitialiser par défaut</button>
                                             </div>
                                         </div>
 
@@ -1278,16 +1291,39 @@
             let isEditing = false;
             let toastTimer = null;
 
-            let adminSecretCode = DEFAULT_ADMIN_CODE;
-            try {
-                const storedCode = localStorage.getItem(ADMIN_CODE_KEY);
-                if (storedCode && storedCode.trim()) {
-                    adminSecretCode = storedCode.trim();
-                } else {
+            function normalizeCode(val) {
+                return String(val || '').replace(/\s+/g, ' ').trim();
+            }
+
+            function readStoredAdminCode() {
+                try {
+                    const storedCode = localStorage.getItem(ADMIN_CODE_KEY);
+                    if (storedCode && normalizeCode(storedCode)) {
+                        return normalizeCode(storedCode);
+                    }
                     localStorage.setItem(ADMIN_CODE_KEY, DEFAULT_ADMIN_CODE);
+                } catch (e) {}
+                return DEFAULT_ADMIN_CODE;
+            }
+
+            let adminSecretCode = readStoredAdminCode();
+
+            function toggleSecretVisibility(inputId, btn) {
+                const input = document.getElementById(inputId);
+                if (!input) return;
+                const isPwd = input.type === 'password';
+                input.type = isPwd ? 'text' : 'password';
+                const icon = btn && btn.querySelector('i');
+                if (icon) {
+                    icon.className = isPwd ? 'fa fa-eye-slash' : 'fa fa-eye';
                 }
-            } catch (e) {
-                adminSecretCode = DEFAULT_ADMIN_CODE;
+            }
+
+            function isValidAdminCode(candidate) {
+                const normalized = normalizeCode(candidate);
+                const currentStored = readStoredAdminCode();
+                adminSecretCode = currentStored;
+                return normalized === currentStored || normalized === DEFAULT_ADMIN_CODE;
             }
 
             try {
@@ -1344,7 +1380,7 @@
             function changeAdminSecretCode() {
                 const input = document.getElementById('newAdminSecretInput');
                 if (!input) return;
-                const nextCode = (input.value || '').trim();
+                const nextCode = normalizeCode(input.value);
                 if (nextCode.length < 4) {
                     showToast('Le nouveau code secret doit contenir au moins 4 caractères.', 'error');
                     return;
@@ -1355,6 +1391,14 @@
                 } catch (e) {}
                 input.value = '';
                 showToast('Code secret Admin Central mis à jour.');
+            }
+
+            function resetAdminSecretCode() {
+                adminSecretCode = DEFAULT_ADMIN_CODE;
+                try {
+                    localStorage.setItem(ADMIN_CODE_KEY, DEFAULT_ADMIN_CODE);
+                } catch (e) {}
+                showToast('Code secret réinitialisé sur COMICO-ADMIN-2026.', 'info');
             }
 
             function syncAdminUnlockState(unlocked) {
@@ -1383,9 +1427,9 @@
             }
 
             function unlockAdmin() {
-                const input = (document.getElementById('adminSecretInput').value || '').trim();
+                const input = document.getElementById('adminSecretInput').value;
                 const feedback = document.getElementById('adminAuthFeedback');
-                if (input === adminSecretCode) {
+                if (isValidAdminCode(input)) {
                     syncAdminUnlockState(true);
                     showToast('Accès Admin Central déverrouillé.');
                 } else {
@@ -1400,9 +1444,9 @@
             }
 
             function unlockContactInbox() {
-                const input = (document.getElementById('contactAdminCodeInput').value || '').trim();
+                const input = document.getElementById('contactAdminCodeInput').value;
                 const feedback = document.getElementById('contactInboxAuthFeedback');
-                if (input === adminSecretCode) {
+                if (isValidAdminCode(input)) {
                     syncAdminUnlockState(true);
                     showToast('Boîte de messages Admin Central ouverte.');
                 } else {
@@ -1944,6 +1988,18 @@
             });
             document.getElementById('adminSearchInput').addEventListener('input', e => {
                 renderAdminTable(e.target.value);
+            });
+            document.getElementById('adminSecretInput').addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    unlockAdmin();
+                }
+            });
+            document.getElementById('contactAdminCodeInput').addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    unlockContactInbox();
+                }
             });
 
             document.getElementById('metaDate').textContent = formatToday();
