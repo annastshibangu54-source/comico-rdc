@@ -661,7 +661,7 @@
 
                                         <div class="d-flex justify-content-between small text-muted px-1 mb-2">
                                             <span id="modeBadge" class="fw-semibold" style="color:#0f5132;">Mode : Lecture</span>
-                                            <span>Sauvegarde locale automatique dans le navigateur</span>
+                                            <span>Synchronisation cloud Firebase Firestore</span>
                                         </div>
 
                                         <div class="sheet" id="ficheSheet">
@@ -1232,56 +1232,42 @@
 
         <!-- Template Javascript -->
         <script src="js/main.js"></script>
-        <script>
-            (function () {
-                var form = document.getElementById("contactForm");
-                var feedback = document.getElementById("contactFeedback");
-                if (!form || !feedback) return;
 
-                form.addEventListener("submit", function (e) {
-                    e.preventDefault();
-                    var messages = [];
-                    try {
-                        messages = JSON.parse(localStorage.getItem("comico_rdc_messages_v1") || "[]");
-                        if (!Array.isArray(messages)) messages = [];
-                    } catch (err) {
-                        messages = [];
-                    }
-                    var fileInput = document.getElementById("contactFile");
-                    var fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : "";
-                    messages.unshift({
-                        id: "msg-" + Date.now(),
-                        name: (document.getElementById("contactName").value || "").trim(),
-                        email: (document.getElementById("contactEmail").value || "").trim(),
-                        phone: (document.getElementById("contactPhone").value || "").trim(),
-                        org: (document.getElementById("contactOrg").value || "").trim(),
-                        subject: (document.getElementById("contactSubject").value || "").trim(),
-                        message: (document.getElementById("contactMessage").value || "").trim(),
-                        attachment: fileName,
-                        date: new Date().toLocaleString("fr-FR"),
-                        replies: []
-                    });
-                    try {
-                        localStorage.setItem("comico_rdc_messages_v1", JSON.stringify(messages));
-                    } catch (err) {}
-                    if (typeof renderAdminMessages === "function") {
-                        renderAdminMessages();
-                    }
-                    if (typeof renderContactInbox === "function") {
-                        renderContactInbox();
-                    }
-                    feedback.classList.remove("d-none");
-                    form.reset();
-                });
-            })();
-        </script>
-        <script>
-            const STORAGE_KEY = 'comico_rdc_croyants_v1';
-            const MESSAGES_KEY = 'comico_rdc_messages_v1';
-            const ADMIN_CODE_KEY = 'comico_rdc_admin_secret_v1';
+        <!-- Firebase Firestore Cloud Sync (sans localStorage) -->
+        <script type="module">
+            import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+            import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+            import {
+                getFirestore,
+                collection,
+                doc,
+                setDoc,
+                deleteDoc,
+                getDoc,
+                onSnapshot
+            } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+            const firebaseConfig = {
+                apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+                authDomain: "comico-rdc-cce29.firebaseapp.com",
+                projectId: "comico-rdc-cce29",
+                storageBucket: "comico-rdc-cce29.firebasestorage.app",
+                messagingSenderId: "59405008311",
+                appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+            };
+
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+
             const DEFAULT_ADMIN_CODE = 'COMICO-ADMIN-2026';
+            const CONFIG_DOC_REF = doc(db, 'config', 'admin');
+            const CROYANTS_COL = collection(db, 'croyants');
+            const MESSAGES_COL = collection(db, 'messages');
+
             let records = [];
             let messages = [];
+            let adminSecretCode = DEFAULT_ADMIN_CODE;
             let selectedMessageId = null;
             let contactInboxUnlocked = false;
             let adminUnlocked = false;
@@ -1290,23 +1276,78 @@
             let censusPhoto = '';
             let isEditing = false;
             let toastTimer = null;
+            let authReady = false;
+            let unsubCroyants = null;
+            let unsubMessages = null;
+            let unsubConfig = null;
+
+            const fields = [
+                'nom','matricule','kunya','naissance','sexe','etatCivil','telephone','adresse',
+                'recensement','role','structure','formation','mosquee','province','commune','imam',
+                'refActe','statut','dateStatut','historique','cotisation','statutCotisation','contactUrgence'
+            ];
+
+            const initialBeliever = {
+                id: 'croyant-initial-001',
+                nom: 'KABONGO IBRAHIM YUSUF',
+                matricule: 'CMC-KIN-0001',
+                kunya: 'Abu Yusuf',
+                naissance: 'Kinshasa, le 14/05/1988',
+                sexe: 'Masculin',
+                etatCivil: 'Marié(e)',
+                telephone: '+243 81 000 0000',
+                adresse: 'Commune de Kalamu, Q/ Matonge',
+                recensement: 'Kinshasa, le 30/12/2026',
+                role: 'Membre actif du comité',
+                structure: 'Fidèle (Mosquée)',
+                formation: 'Lecture du Coran, Fiqh de base',
+                mosquee: 'Grande Mosquée de Kinshasa',
+                province: 'Kinshasa',
+                commune: 'Kalamu',
+                imam: 'Imam Principal',
+                refActe: 'N° COMICO/KIN/2026/001',
+                statut: 'Actif',
+                dateStatut: '30/12/2026',
+                historique: 'Adhésion enregistrée en 2020. Participation régulière aux activités communautaires et sociales.',
+                cotisation: 'Décembre 2026',
+                statutCotisation: 'À jour',
+                contactUrgence: 'Amina Kabongo (+243 82 000 0000)',
+                photo: ''
+            };
 
             function normalizeCode(val) {
                 return String(val || '').replace(/\s+/g, ' ').trim();
             }
 
-            function readStoredAdminCode() {
-                try {
-                    const storedCode = localStorage.getItem(ADMIN_CODE_KEY);
-                    if (storedCode && normalizeCode(storedCode)) {
-                        return normalizeCode(storedCode);
-                    }
-                    localStorage.setItem(ADMIN_CODE_KEY, DEFAULT_ADMIN_CODE);
-                } catch (e) {}
-                return DEFAULT_ADMIN_CODE;
+            function escapeHtml(str) {
+                return String(str).replace(/[&<>"']/g, m => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[m]));
             }
 
-            let adminSecretCode = readStoredAdminCode();
+            function formatToday() {
+                const d = new Date();
+                return String(d.getDate()).padStart(2, '0') + '/' +
+                    String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+            }
+
+            function showToast(message, type = 'success') {
+                const toast = document.getElementById('comico-toast');
+                if (!toast) return;
+                toast.textContent = message;
+                toast.style.background = type === 'error' ? '#dc3545' : type === 'info' ? '#0d6efd' : '#0f5132';
+                toast.classList.remove('comico-hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('comico-hidden');
+                }, 3000);
+            }
+
+            async function ensureAuth() {
+                if (auth.currentUser) return auth.currentUser;
+                const cred = await signInAnonymously(auth);
+                return cred.user;
+            }
 
             function toggleSecretVisibility(inputId, btn) {
                 const input = document.getElementById(inputId);
@@ -1321,63 +1362,10 @@
 
             function isValidAdminCode(candidate) {
                 const normalized = normalizeCode(candidate);
-                const currentStored = readStoredAdminCode();
-                adminSecretCode = currentStored;
-                return normalized === currentStored || normalized === DEFAULT_ADMIN_CODE;
+                return normalized === normalizeCode(adminSecretCode) || normalized === DEFAULT_ADMIN_CODE;
             }
 
-            try {
-                records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-                if (!Array.isArray(records)) records = [];
-            } catch (e) {
-                records = [];
-            }
-
-            try {
-                messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-                if (!Array.isArray(messages)) messages = [];
-            } catch (e) {
-                messages = [];
-            }
-
-            if (records.length === 0) {
-                records.push({
-                    id: 'croyant-initial-001',
-                    nom: 'KABONGO IBRAHIM YUSUF',
-                    matricule: 'CMC-KIN-0001',
-                    kunya: 'Abu Yusuf',
-                    naissance: 'Kinshasa, le 14/05/1988',
-                    sexe: 'Masculin',
-                    etatCivil: 'Marié(e)',
-                    telephone: '+243 81 000 0000',
-                    adresse: 'Commune de Kalamu, Q/ Matonge',
-                    recensement: 'Kinshasa, le 30/12/2026',
-                    role: 'Membre actif du comité',
-                    structure: 'Fidèle (Mosquée)',
-                    formation: 'Lecture du Coran, Fiqh de base',
-                    mosquee: 'Grande Mosquée de Kinshasa',
-                    province: 'Kinshasa',
-                    commune: 'Kalamu',
-                    imam: 'Imam Principal',
-                    refActe: 'N° COMICO/KIN/2026/001',
-                    statut: 'Actif',
-                    dateStatut: '30/12/2026',
-                    historique: 'Adhésion enregistrée en 2020. Participation régulière aux activités communautaires et sociales.',
-                    cotisation: 'Décembre 2026',
-                    statutCotisation: 'À jour',
-                    contactUrgence: 'Amina Kabongo (+243 82 000 0000)',
-                    photo: ''
-                });
-                persistRecords();
-            }
-
-            const fields = [
-                'nom','matricule','kunya','naissance','sexe','etatCivil','telephone','adresse',
-                'recensement','role','structure','formation','mosquee','province','commune','imam',
-                'refActe','statut','dateStatut','historique','cotisation','statutCotisation','contactUrgence'
-            ];
-
-            function changeAdminSecretCode() {
+            async function changeAdminSecretCode() {
                 const input = document.getElementById('newAdminSecretInput');
                 if (!input) return;
                 const nextCode = normalizeCode(input.value);
@@ -1385,20 +1373,26 @@
                     showToast('Le nouveau code secret doit contenir au moins 4 caractères.', 'error');
                     return;
                 }
-                adminSecretCode = nextCode;
                 try {
-                    localStorage.setItem(ADMIN_CODE_KEY, adminSecretCode);
-                } catch (e) {}
-                input.value = '';
-                showToast('Code secret Admin Central mis à jour.');
+                    await ensureAuth();
+                    await setDoc(CONFIG_DOC_REF, { secretCode: nextCode }, { merge: true });
+                    adminSecretCode = nextCode;
+                    input.value = '';
+                    showToast('Code secret Admin Central mis à jour sur Firebase.');
+                } catch (e) {
+                    showToast('Erreur Firebase lors de la mise à jour du code.', 'error');
+                }
             }
 
-            function resetAdminSecretCode() {
-                adminSecretCode = DEFAULT_ADMIN_CODE;
+            async function resetAdminSecretCode() {
                 try {
-                    localStorage.setItem(ADMIN_CODE_KEY, DEFAULT_ADMIN_CODE);
-                } catch (e) {}
-                showToast('Code secret réinitialisé sur COMICO-ADMIN-2026.', 'info');
+                    await ensureAuth();
+                    await setDoc(CONFIG_DOC_REF, { secretCode: DEFAULT_ADMIN_CODE }, { merge: true });
+                    adminSecretCode = DEFAULT_ADMIN_CODE;
+                    showToast('Code secret réinitialisé sur COMICO-ADMIN-2026.', 'info');
+                } catch (e) {
+                    showToast('Erreur Firebase lors de la réinitialisation.', 'error');
+                }
             }
 
             function syncAdminUnlockState(unlocked) {
@@ -1502,12 +1496,6 @@
                 switchView('fiche');
             }
 
-            function persistMessages() {
-                try {
-                    localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-                } catch (e) {}
-            }
-
             function buildMessagesListHtml(containerId) {
                 const listEl = document.getElementById(containerId);
                 if (!listEl) return;
@@ -1540,7 +1528,7 @@
                 });
             }
 
-            function deleteAdminMessage(msgId) {
+            async function deleteAdminMessage(msgId) {
                 if (!adminUnlocked && !contactInboxUnlocked) {
                     showToast('Déverrouillez d’abord l’accès Admin Central.', 'error');
                     return;
@@ -1549,19 +1537,15 @@
                     return;
                 }
                 try {
-                    messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-                    if (!Array.isArray(messages)) messages = [];
+                    await ensureAuth();
+                    await deleteDoc(doc(MESSAGES_COL, msgId));
+                    if (selectedMessageId === msgId) {
+                        selectedMessageId = null;
+                    }
+                    showToast('Message supprimé sur Firebase.', 'info');
                 } catch (e) {
-                    messages = [];
+                    showToast('Erreur Firebase lors de la suppression.', 'error');
                 }
-                messages = messages.filter(m => m.id !== msgId);
-                if (selectedMessageId === msgId) {
-                    selectedMessageId = messages.length > 0 ? messages[0].id : null;
-                }
-                persistMessages();
-                renderAdminMessages();
-                renderContactInbox();
-                showToast('Message supprimé.', 'info');
             }
 
             function buildMessageDetailHtml(detailId, inputId) {
@@ -1603,13 +1587,6 @@
             }
 
             function renderAdminMessages() {
-                try {
-                    messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-                    if (!Array.isArray(messages)) messages = [];
-                } catch (e) {
-                    messages = [];
-                }
-
                 const badgeEl = document.getElementById('messagesCountBadge');
                 if (badgeEl) badgeEl.textContent = messages.length;
 
@@ -1622,13 +1599,6 @@
             }
 
             function renderContactInbox() {
-                try {
-                    messages = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-                    if (!Array.isArray(messages)) messages = [];
-                } catch (e) {
-                    messages = [];
-                }
-
                 const badgeEl = document.getElementById('contactInboxCountBadge');
                 if (badgeEl) badgeEl.textContent = messages.length;
 
@@ -1642,7 +1612,7 @@
                 buildMessageDetailHtml('contactInboxDetail', 'contactInboxReplyInput');
             }
 
-            function sendAdminReply(msgId, inputId) {
+            async function sendAdminReply(msgId, inputId) {
                 const input = document.getElementById(inputId || 'adminReplyInput');
                 if (!input) return;
                 const text = input.value.trim();
@@ -1652,15 +1622,18 @@
                 }
                 const msg = messages.find(m => m.id === msgId);
                 if (!msg) return;
-                if (!Array.isArray(msg.replies)) msg.replies = [];
-                msg.replies.push({
+                const nextReplies = Array.isArray(msg.replies) ? msg.replies.slice() : [];
+                nextReplies.push({
                     text: text,
                     date: new Date().toLocaleString('fr-FR')
                 });
-                persistMessages();
-                renderAdminMessages();
-                renderContactInbox();
-                showToast('Réponse enregistrée.');
+                try {
+                    await ensureAuth();
+                    await setDoc(doc(MESSAGES_COL, msgId), { replies: nextReplies }, { merge: true });
+                    showToast('Réponse enregistrée sur Firebase.');
+                } catch (e) {
+                    showToast('Erreur Firebase lors de l’envoi de la réponse.', 'error');
+                }
             }
 
             function renderAdminTable(filter = '') {
@@ -1724,7 +1697,7 @@
                 censusPhoto = '';
             }
 
-            function submitCensusForm() {
+            async function submitCensusForm() {
                 const nom = document.getElementById('c_nom').value.trim();
                 const telephone = document.getElementById('c_telephone').value.trim();
                 const adresse = document.getElementById('c_adresse').value.trim();
@@ -1738,9 +1711,10 @@
                 const nextNum = String(records.length + 1).padStart(4, '0');
                 const provinceCode = (document.getElementById('c_province').value.trim() || 'KIN').slice(0, 3).toUpperCase();
                 const today = formatToday();
+                const id = 'croyant-' + Date.now();
 
                 const newBeliever = {
-                    id: 'croyant-' + Date.now(),
+                    id: id,
                     nom: nom.toUpperCase(),
                     matricule: `CMC-${provinceCode}-${nextNum}`,
                     kunya: document.getElementById('c_kunya').value.trim(),
@@ -1764,36 +1738,20 @@
                     cotisation: '',
                     statutCotisation: 'En attente',
                     contactUrgence: document.getElementById('c_contactUrgence').value.trim(),
-                    photo: censusPhoto
+                    photo: censusPhoto,
+                    updatedAt: Date.now()
                 };
 
-                records.unshift(newBeliever);
-                persistRecords();
-                resetCensusForm();
-
-                loadRecord(newBeliever.id);
-                renderAdminTable(document.getElementById('adminSearchInput').value);
-                switchView('recensement');
-                showToast(`Enregistrement réussi ! Matricule : ${newBeliever.matricule}`);
-            }
-
-            function persistRecords() {
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                    await ensureAuth();
+                    await setDoc(doc(CROYANTS_COL, id), newBeliever);
+                    resetCensusForm();
+                    currentId = id;
+                    switchView('recensement');
+                    showToast(`Enregistrement réussi sur Firebase ! Matricule : ${newBeliever.matricule}`);
                 } catch (e) {
-                    showToast('Impossible de sauvegarder (espace local insuffisant).', 'error');
+                    showToast('Erreur Firebase lors de l’enregistrement.', 'error');
                 }
-            }
-
-            function showToast(message, type = 'success') {
-                const toast = document.getElementById('comico-toast');
-                toast.textContent = message;
-                toast.style.background = type === 'error' ? '#dc3545' : type === 'info' ? '#0d6efd' : '#0f5132';
-                toast.classList.remove('comico-hidden');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
-                    toast.classList.add('comico-hidden');
-                }, 3000);
             }
 
             function renderList(filter = '') {
@@ -1864,7 +1822,7 @@
                 showToast('Nouvelle fiche prête à remplir.', 'info');
             }
 
-            function saveRecord() {
+            async function saveRecord() {
                 const nom = document.getElementById('nom').value.trim();
                 if (!nom) {
                     showToast('Veuillez saisir au moins le nom complet du croyant.', 'error');
@@ -1872,23 +1830,23 @@
                     return;
                 }
 
-                const data = { id: currentId || ('croyant-' + Date.now()), photo: currentPhoto };
+                const id = currentId || ('croyant-' + Date.now());
+                const data = { id: id, photo: currentPhoto, updatedAt: Date.now() };
                 fields.forEach(f => {
                     data[f] = document.getElementById(f).value.trim();
                 });
 
-                const idx = records.findIndex(r => r.id === data.id);
-                if (idx >= 0) records[idx] = data;
-                else records.unshift(data);
-
-                currentId = data.id;
-                persistRecords();
-                document.getElementById('recordUid').textContent = 'ID : ' + data.id;
-                updateDeceasedBanner();
-                setEditMode(false);
-                renderList(document.getElementById('searchInput').value);
-                renderAdminTable(document.getElementById('adminSearchInput').value);
-                showToast('Fiche enregistrée avec succès.');
+                try {
+                    await ensureAuth();
+                    await setDoc(doc(CROYANTS_COL, id), data);
+                    currentId = id;
+                    document.getElementById('recordUid').textContent = 'ID : ' + id;
+                    updateDeceasedBanner();
+                    setEditMode(false);
+                    showToast('Fiche enregistrée sur Firebase.');
+                } catch (e) {
+                    showToast('Erreur Firebase lors de la sauvegarde.', 'error');
+                }
             }
 
             function requestDeleteRecord() {
@@ -1906,14 +1864,18 @@
                 document.getElementById('comico-confirm-modal').classList.add('comico-hidden');
             }
 
-            function confirmDeleteRecord() {
-                records = records.filter(r => r.id !== currentId);
-                persistRecords();
-                closeConfirmModal();
-                renderAdminTable(document.getElementById('adminSearchInput').value);
-                showToast('Fiche supprimée avec succès.', 'info');
-                if (records.length > 0) loadRecord(records[0].id);
-                else newRecord();
+            async function confirmDeleteRecord() {
+                if (!currentId) return;
+                const targetId = currentId;
+                try {
+                    await ensureAuth();
+                    await deleteDoc(doc(CROYANTS_COL, targetId));
+                    closeConfirmModal();
+                    showToast('Fiche supprimée sur Firebase.', 'info');
+                    currentId = null;
+                } catch (e) {
+                    showToast('Erreur Firebase lors de la suppression.', 'error');
+                }
             }
 
             function toggleEditMode() {
@@ -1977,18 +1939,64 @@
                 banner.style.display = (statut === 'Décédé(e)') ? 'block' : 'none';
             }
 
-            function formatToday() {
-                const d = new Date();
-                return String(d.getDate()).padStart(2, '0') + '/' +
-                    String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+            // Exposition des fonctions appelées par les attributs onclick du HTML d'origine
+            window.toggleSecretVisibility = toggleSecretVisibility;
+            window.unlockAdmin = unlockAdmin;
+            window.lockAdmin = lockAdmin;
+            window.unlockContactInbox = unlockContactInbox;
+            window.lockContactInbox = lockContactInbox;
+            window.switchView = switchView;
+            window.changeAdminSecretCode = changeAdminSecretCode;
+            window.resetAdminSecretCode = resetAdminSecretCode;
+            window.resetCensusForm = resetCensusForm;
+            window.submitCensusForm = submitCensusForm;
+            window.newRecord = newRecord;
+            window.saveRecord = saveRecord;
+            window.toggleEditMode = toggleEditMode;
+            window.downloadRecord = downloadRecord;
+            window.requestDeleteRecord = requestDeleteRecord;
+            window.closeConfirmModal = closeConfirmModal;
+            window.confirmDeleteRecord = confirmDeleteRecord;
+            window.updateDeceasedBanner = updateDeceasedBanner;
+            window.sendAdminReply = sendAdminReply;
+            window.deleteAdminMessage = deleteAdminMessage;
+            window.openBelieverFromAdmin = openBelieverFromAdmin;
+
+            // Soumission du formulaire de contact -> Firestore (temps réel multi-téléphones)
+            const contactForm = document.getElementById('contactForm');
+            const contactFeedback = document.getElementById('contactFeedback');
+            if (contactForm && contactFeedback) {
+                contactForm.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    try {
+                        await ensureAuth();
+                        const fileInput = document.getElementById('contactFile');
+                        const fileName = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
+                        const id = 'msg-' + Date.now();
+                        const payload = {
+                            id: id,
+                            name: (document.getElementById('contactName').value || '').trim(),
+                            email: (document.getElementById('contactEmail').value || '').trim(),
+                            phone: (document.getElementById('contactPhone').value || '').trim(),
+                            org: (document.getElementById('contactOrg').value || '').trim(),
+                            subject: (document.getElementById('contactSubject').value || '').trim(),
+                            message: (document.getElementById('contactMessage').value || '').trim(),
+                            attachment: fileName,
+                            date: new Date().toLocaleString('fr-FR'),
+                            createdAt: Date.now(),
+                            replies: []
+                        };
+                        await setDoc(doc(MESSAGES_COL, id), payload);
+                        contactFeedback.classList.remove('d-none');
+                        contactForm.reset();
+                        showToast('Message envoyé sur Firebase.');
+                    } catch (err) {
+                        showToast('Erreur Firebase lors de l’envoi du message.', 'error');
+                    }
+                });
             }
 
-            function escapeHtml(str) {
-                return String(str).replace(/[&<>"']/g, m => ({
-                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-                }[m]));
-            }
-
+            // Listeners UI
             document.getElementById('photoInput').addEventListener('change', function (e) {
                 const file = e.target.files[0];
                 if (!file) return;
@@ -2010,31 +2018,78 @@
                 reader.readAsDataURL(file);
             });
 
-            document.getElementById('searchInput').addEventListener('input', e => {
-                renderList(e.target.value);
-            });
-            document.getElementById('adminSearchInput').addEventListener('input', e => {
-                renderAdminTable(e.target.value);
-            });
+            document.getElementById('searchInput').addEventListener('input', e => renderList(e.target.value));
+            document.getElementById('adminSearchInput').addEventListener('input', e => renderAdminTable(e.target.value));
             document.getElementById('adminSecretInput').addEventListener('keydown', e => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    unlockAdmin();
-                }
+                if (e.key === 'Enter') { e.preventDefault(); unlockAdmin(); }
             });
             document.getElementById('contactAdminCodeInput').addEventListener('keydown', e => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    unlockContactInbox();
-                }
+                if (e.key === 'Enter') { e.preventDefault(); unlockContactInbox(); }
             });
 
             document.getElementById('metaDate').textContent = formatToday();
-            if (records.length > 0) loadRecord(records[0].id);
-            else newRecord();
-            renderAdminTable();
-            renderAdminMessages();
-            renderContactInbox();
+
+            function startRealtimeListeners() {
+                if (unsubConfig) unsubConfig();
+                if (unsubCroyants) unsubCroyants();
+                if (unsubMessages) unsubMessages();
+
+                unsubConfig = onSnapshot(CONFIG_DOC_REF, async (snap) => {
+                    if (snap.exists() && snap.data().secretCode) {
+                        adminSecretCode = normalizeCode(snap.data().secretCode);
+                    } else {
+                        try {
+                            await setDoc(CONFIG_DOC_REF, { secretCode: DEFAULT_ADMIN_CODE }, { merge: true });
+                        } catch (e) {}
+                    }
+                });
+
+                unsubCroyants = onSnapshot(CROYANTS_COL, async (snap) => {
+                    const list = [];
+                    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                    list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+                    if (list.length === 0 && auth.currentUser) {
+                        try {
+                            await setDoc(doc(CROYANTS_COL, initialBeliever.id), { ...initialBeliever, updatedAt: Date.now() });
+                        } catch (e) {}
+                        return;
+                    }
+
+                    records = list;
+                    renderList(document.getElementById('searchInput').value);
+                    renderAdminTable(document.getElementById('adminSearchInput').value);
+
+                    if (currentId) {
+                        const exists = records.some(r => r.id === currentId);
+                        if (exists) loadRecord(currentId);
+                        else if (records.length > 0) loadRecord(records[0].id);
+                        else newRecord();
+                    } else if (records.length > 0) {
+                        loadRecord(records[0].id);
+                    }
+                });
+
+                unsubMessages = onSnapshot(MESSAGES_COL, (snap) => {
+                    const list = [];
+                    snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                    list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    messages = list;
+                    renderAdminMessages();
+                    renderContactInbox();
+                });
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user && !authReady) {
+                    authReady = true;
+                    startRealtimeListeners();
+                }
+            });
+
+            signInAnonymously(auth).catch(() => {
+                showToast('Activez Anonymous Auth dans Firebase Console.', 'error');
+            });
         </script>
     </body>
 
