@@ -1233,6 +1233,21 @@
         <!-- Template Javascript -->
         <script src="js/main.js"></script>
 
+        <!-- Firebase SDK Compat (pour newsletter_subscribers & newsletter_messages avec Auth anonyme) -->
+        <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+        <script>
+            window.COMICO_FIREBASE_CONFIG = {
+                apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+                authDomain: "comico-rdc-cce29.firebaseapp.com",
+                projectId: "comico-rdc-cce29",
+                storageBucket: "comico-rdc-cce29.firebasestorage.app",
+                messagingSenderId: "59405008311",
+                appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+            };
+        </script>
+
         <script>
         (function () {
             var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
@@ -1367,6 +1382,10 @@
                 var cfg = window.COMICO_FIREBASE_CONFIG;
                 if (!window.firebase || !cfg || !cfg.projectId) return null;
                 var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+                if (firebase.auth && !app._comicoAnonSignInStarted) {
+                    app._comicoAnonSignInStarted = true;
+                    firebase.auth(app).signInAnonymously().catch(function () {});
+                }
                 return firebase.firestore(app);
             }
 
@@ -1849,7 +1868,7 @@
         })();
         </script>
 
-        <!-- Firebase Firestore Cloud Sync (sans localStorage) -->
+        <!-- Firebase Firestore Cloud Sync (module COMICO-RDC multi-téléphones) -->
         <script type="module">
             import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
             import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -1859,11 +1878,10 @@
                 doc,
                 setDoc,
                 deleteDoc,
-                getDoc,
                 onSnapshot
             } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-            const firebaseConfig = {
+            const firebaseConfig = window.COMICO_FIREBASE_CONFIG || {
                 apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
                 authDomain: "comico-rdc-cce29.firebaseapp.com",
                 projectId: "comico-rdc-cce29",
@@ -2555,7 +2573,6 @@
                 banner.style.display = (statut === 'Décédé(e)') ? 'block' : 'none';
             }
 
-            // Exposition des fonctions appelées par les attributs onclick du HTML d'origine
             window.toggleSecretVisibility = toggleSecretVisibility;
             window.unlockAdmin = unlockAdmin;
             window.lockAdmin = lockAdmin;
@@ -2578,7 +2595,6 @@
             window.deleteAdminMessage = deleteAdminMessage;
             window.openBelieverFromAdmin = openBelieverFromAdmin;
 
-            // Soumission du formulaire de contact -> Firestore (temps réel multi-téléphones)
             const contactForm = document.getElementById('contactForm');
             const contactFeedback = document.getElementById('contactFeedback');
             if (contactForm && contactFeedback) {
@@ -2612,7 +2628,6 @@
                 });
             }
 
-            // Listeners UI
             document.getElementById('photoInput').addEventListener('change', function (e) {
                 const file = e.target.files[0];
                 if (!file) return;
