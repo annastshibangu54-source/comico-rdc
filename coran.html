@@ -232,6 +232,19 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 .reg-item strong{font-size:.98rem}
 .reg-item small{color:var(--muted);font-size:.85rem}
 
+/* Fiche élève Admin & impression */
+.eleve-admin-box{margin-top:1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:1.2rem}
+.eleve-photo-preview{width:84px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-top:.4rem}
+.fiche-card{margin-top:1rem;border:1.5px solid var(--emerald);border-radius:10px;padding:1.25rem;background:var(--paper)}
+.fiche-header{display:flex;gap:1rem;align-items:center;border-bottom:1px solid var(--line);padding-bottom:.9rem;margin-bottom:.9rem;flex-wrap:wrap}
+.fiche-photo{width:92px;height:108px;object-fit:cover;border-radius:8px;border:2px solid var(--gold);background:var(--surface)}
+.fiche-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.55rem 1rem;font-size:.92rem}
+.fiche-grid div strong{color:var(--muted);display:inline-block;min-width:130px}
+@media print{
+  body.printing-fiche-eleve > *:not(#print-fiche-overlay){display:none!important}
+  #print-fiche-overlay{display:block!important;position:static!important;background:#fff!important;color:#000!important;padding:0!important}
+}
+
 /* Correctif complet du footer COMICO-RDC (anti-empilement lettre par lettre) */
 #contact.footer{
   position:relative;
@@ -659,6 +672,40 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
       <label class="field">Modalité
         <select id="f-modalite"><option>Présentiel ou à distance</option><option>Présentiel</option><option>À distance</option></select>
       </label>
+
+      <!-- Rubriques complémentaires élève / inscription (accès fiche réservé à l'Admin) -->
+      <fieldset id="eleve-extra-fields">
+        <legend>Fiche complète de l’élève (réservée à l’Admin après enregistrement)</legend>
+        <div class="grid2">
+          <label class="field">Nom<input type="text" id="f-nom" autocomplete="family-name"></label>
+          <label class="field">Post-nom<input type="text" id="f-postnom"></label>
+          <label class="field">Adresse e-mail<input type="text" id="f-email" inputmode="email" autocomplete="email"></label>
+          <label class="field">Adresses physique<input type="text" id="f-adresse"></label>
+          <label class="field">Numéro téléphone<input type="text" id="f-telephone" inputmode="tel"></label>
+          <label class="field">Date et lieu de naissance<input type="text" id="f-naissance" placeholder="Ex: 12/05/2010 à Kinshasa"></label>
+          <label class="field">Nom du père<input type="text" id="f-pere"></label>
+          <label class="field">Nom de la mère<input type="text" id="f-mere"></label>
+          <label class="field">Situation historique
+            <select id="f-situation">
+              <option value="actif">actif</option>
+              <option value="inactif">inactif</option>
+              <option value="mort">mort</option>
+            </select>
+          </label>
+          <label class="field">Progression<input type="text" id="f-progression" placeholder="Ex: Qa‘idah Chap. 4 / Juz 30"></label>
+          <label class="field">Études faites<input type="text" id="f-etudes"></label>
+          <label class="field">État civil<input type="text" id="f-etat-civil" placeholder="Célibataire, Marié(e)..."></label>
+          <label class="field">Village d'origine<input type="text" id="f-village"></label>
+          <label class="field">Territoire<input type="text" id="f-territoire"></label>
+          <label class="field">Secteur<input type="text" id="f-secteur"></label>
+          <label class="field">Province d'organe<input type="text" id="f-province-organe"></label>
+        </div>
+        <div style="margin-top:.8rem">
+          <label class="field">Photo<input type="file" id="f-photo" accept="image/*"></label>
+          <img id="f-photo-preview" class="eleve-photo-preview" alt="Aperçu photo élève" hidden>
+        </div>
+      </fieldset>
+
       <div class="err" id="form-err" role="alert"></div>
       <div><button class="btn primary" type="submit">Voir mon orientation</button></div>
     </form>
@@ -685,9 +732,36 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
       <h3>Inscrits enregistrés en temps réel (Firebase)</h3>
       <div id="inscrits-list"><p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p></div>
     </div>
+
+    <!-- Gestion Admin exclusive : consultation des fiches complètes & impression -->
+    <div class="eleve-admin-box" id="eleves-admin-box">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h3 style="margin:0">Fiches élèves &amp; impression (Admin uniquement)</h3>
+          <p class="note" style="margin:.2rem 0 0">Les utilisateurs insèrent les données ; seul l’Admin peut ouvrir, choisir et imprimer une fiche.</p>
+        </div>
+        <div class="btnrow">
+          <button type="button" class="btn ghost" id="btn-admin-fiches-toggle">Déverrouiller fiches Admin</button>
+          <button type="button" class="btn ghost" id="btn-admin-fiches-lock" hidden>Verrouiller</button>
+        </div>
+      </div>
+      <div id="eleves-admin-panel" hidden style="margin-top:1rem">
+        <div class="grid2">
+          <label class="field">Choisir un enregistrement d’élève
+            <select id="admin-eleve-select"></select>
+          </label>
+          <div style="display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap">
+            <button type="button" class="btn primary" id="btn-print-eleve-fiche">Imprimer la fiche choisie</button>
+          </div>
+        </div>
+        <div id="admin-eleve-fiche" class="fiche-card"></div>
+      </div>
+    </div>
   </div>
 </section>
 </main>
+
+<div id="print-fiche-overlay" hidden></div>
 
   <!-- Footer Start -->
         <div class="container-fluid footer pt-5 wow fadeIn" id="contact" data-wow-delay="0.1s">
@@ -1569,7 +1643,7 @@ const stateDocRef = doc(db,'iqra_state','shared_circle');
 
 function $(id){return document.getElementById(id);}
 
-/* --- Option Thème Sombre / Clair (ajout sans toucher au reste) --- */
+/* --- Option Thème Sombre / Clair --- */
 const THEME_KEY = 'iqra.theme';
 function getEffectiveTheme(){
   const saved = localStorage.getItem(THEME_KEY);
@@ -2000,13 +2074,150 @@ function renderHonestAnalytics(){
   $('stat-sourates').textContent=String(trackedSurahs);
 }
 
+/* --- Fiches élèves : réservées à l'Admin (code COMICO-ADM-2026) --- */
+var ELEVE_ADMIN_CODE = 'COMICO-ADM-2026';
+var eleveAdminUnlocked = false;
+var photoDataUrl = '';
+
+function formatEleveFullName(u){
+  var parts = [u.nom, u.postnom, u.prenom].filter(Boolean);
+  return parts.length ? parts.join(' ') : (u.prenom || 'Apprenant sans prénom renseigné');
+}
+
 function renderRegisteredUsers(){
   var box=$('inscrits-list');
-  if(!registeredUsers.length){box.innerHTML='<p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p>';return;}
-  box.innerHTML=registeredUsers.map(function(u){
-    var dateTxt=u.createdAt?new Date(u.createdAt).toLocaleString('fr-FR'):'';
-    return '<div class="reg-item"><strong>'+esc(u.prenom||'Apprenant sans prénom renseigné')+' · '+esc(u.cercle||'')+'</strong><small>'+esc(u.parcoursLabel||'')+' · '+esc(u.modalite||'')+(dateTxt?' · '+esc(dateTxt):'')+'</small></div>';
+  if(!registeredUsers.length){box.innerHTML='<p class="note">Aucune inscription enregistrée dans Firebase pour le moment.</p>';}
+  else{
+    box.innerHTML=registeredUsers.map(function(u){
+      var dateTxt=u.createdAt?new Date(u.createdAt).toLocaleString('fr-FR'):'';
+      return '<div class="reg-item"><strong>'+esc(formatEleveFullName(u))+' · '+esc(u.cercle||'')+'</strong><small>'+esc(u.parcoursLabel||'')+' · '+esc(u.modalite||'')+(u.situation?' · Situation : '+esc(u.situation):'')+(dateTxt?' · '+esc(dateTxt):'')+'</small></div>';
+    }).join('');
+  }
+  renderEleveAdminSelect();
+}
+
+function renderEleveAdminSelect(){
+  var sel = $('admin-eleve-select');
+  if(!sel || !eleveAdminUnlocked) return;
+  var prev = sel.value;
+  if(!registeredUsers.length){
+    sel.innerHTML = '<option value="">-- Aucun élève enregistré --</option>';
+    $('admin-eleve-fiche').innerHTML = '<p class="note">Aucun enregistrement disponible.</p>';
+    return;
+  }
+  sel.innerHTML = registeredUsers.map(function(u, idx){
+    var label = formatEleveFullName(u) + (u.situation ? ' (' + u.situation + ')' : '');
+    return '<option value="'+idx+'">'+esc(label)+'</option>';
   }).join('');
+  if(prev !== '' && registeredUsers[Number(prev)]) sel.value = prev;
+  renderSelectedEleveFiche();
+}
+
+function buildEleveFicheHtml(u){
+  var photoHtml = u.photoDataUrl
+    ? '<img src="'+u.photoDataUrl+'" alt="Photo élève" class="fiche-photo">'
+    : '<div class="fiche-photo" style="display:flex;align-items:center;justify-content:center;font-size:.75rem;color:#666">Sans photo</div>';
+  return (
+    '<div class="fiche-header">' +
+      photoHtml +
+      '<div>' +
+        '<div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:#8a6a1c;font-weight:700">Fiche individuelle d’élève · Accès Admin</div>' +
+        '<h4 style="margin:.15rem 0">'+esc(formatEleveFullName(u))+'</h4>' +
+        '<div class="note" style="margin:0">Situation historique : <strong>'+esc(u.situation||'actif')+'</strong> · '+esc(u.cercle||'')+'</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="fiche-grid">' +
+      '<div><strong>Nom :</strong> '+esc(u.nom||'—')+'</div>' +
+      '<div><strong>Post-nom :</strong> '+esc(u.postnom||'—')+'</div>' +
+      '<div><strong>Prénom :</strong> '+esc(u.prenom||'—')+'</div>' +
+      '<div><strong>Adresse e-mail :</strong> '+esc(u.email||'—')+'</div>' +
+      '<div><strong>Adresses physique :</strong> '+esc(u.adresse||'—')+'</div>' +
+      '<div><strong>Numéro téléphone :</strong> '+esc(u.telephone||'—')+'</div>' +
+      '<div><strong>Date et lieu de naissance :</strong> '+esc(u.naissance||'—')+'</div>' +
+      '<div><strong>Nom du père :</strong> '+esc(u.pere||'—')+'</div>' +
+      '<div><strong>Nom de la mère :</strong> '+esc(u.mere||'—')+'</div>' +
+      '<div><strong>Situation historique :</strong> '+esc(u.situation||'—')+'</div>' +
+      '<div><strong>Progression :</strong> '+esc(u.progression||'—')+'</div>' +
+      '<div><strong>Études faites :</strong> '+esc(u.etudes||'—')+'</div>' +
+      '<div><strong>État civil :</strong> '+esc(u.etatCivil||'—')+'</div>' +
+      '<div><strong>Village d\'origine :</strong> '+esc(u.village||'—')+'</div>' +
+      '<div><strong>Territoire :</strong> '+esc(u.territoire||'—')+'</div>' +
+      '<div><strong>Secteur :</strong> '+esc(u.secteur||'—')+'</div>' +
+      '<div><strong>Province d\'organe :</strong> '+esc(u.provinceOrgane||'—')+'</div>' +
+    '</div>'
+  );
+}
+
+function renderSelectedEleveFiche(){
+  var sel = $('admin-eleve-select');
+  var box = $('admin-eleve-fiche');
+  if(!sel || !box || !eleveAdminUnlocked) return;
+  var u = registeredUsers[Number(sel.value)];
+  if(!u){ box.innerHTML = '<p class="note">Sélectionnez un élève.</p>'; return; }
+  box.innerHTML = buildEleveFicheHtml(u);
+}
+
+var photoInput = $('f-photo');
+if(photoInput){
+  photoInput.addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    var prev = $('f-photo-preview');
+    if(!f){ photoDataUrl = ''; if(prev){ prev.hidden = true; prev.src = ''; } return; }
+    var reader = new FileReader();
+    reader.onload = function(){
+      photoDataUrl = String(reader.result || '');
+      if(prev){ prev.src = photoDataUrl; prev.hidden = false; }
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+var unlockBtn = $('btn-admin-fiches-toggle');
+var lockBtn = $('btn-admin-fiches-lock');
+if(unlockBtn){
+  unlockBtn.addEventListener('click', function(){
+    var code = window.prompt('Code secret Admin requis pour consulter et imprimer les fiches élèves :');
+    if(code === null) return;
+    if(code.trim() !== ELEVE_ADMIN_CODE){
+      window.alert('Code Admin incorrect.');
+      return;
+    }
+    eleveAdminUnlocked = true;
+    $('eleves-admin-panel').hidden = false;
+    unlockBtn.hidden = true;
+    if(lockBtn) lockBtn.hidden = false;
+    renderEleveAdminSelect();
+  });
+}
+if(lockBtn){
+  lockBtn.addEventListener('click', function(){
+    eleveAdminUnlocked = false;
+    $('eleves-admin-panel').hidden = true;
+    $('admin-eleve-fiche').innerHTML = '';
+    lockBtn.hidden = true;
+    if(unlockBtn) unlockBtn.hidden = false;
+  });
+}
+var adminEleveSel = $('admin-eleve-select');
+if(adminEleveSel){ adminEleveSel.addEventListener('change', renderSelectedEleveFiche); }
+
+var printFicheBtn = $('btn-print-eleve-fiche');
+if(printFicheBtn){
+  printFicheBtn.addEventListener('click', function(){
+    if(!eleveAdminUnlocked){ window.alert('Accès réservé à l’Admin.'); return; }
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    if(!u){ window.alert('Aucun élève sélectionné.'); return; }
+    var overlay = $('print-fiche-overlay');
+    overlay.innerHTML = '<div class="fiche-card">' + buildEleveFicheHtml(u) + '</div>';
+    overlay.hidden = false;
+    document.body.classList.add('printing-fiche-eleve');
+    window.print();
+    setTimeout(function(){
+      document.body.classList.remove('printing-fiche-eleve');
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+    }, 300);
+  });
 }
 
 var R={s:1,from:1,to:1,target:store.target||5,count:0};
@@ -2099,11 +2310,42 @@ $('form').addEventListener('submit',async function(e){
   $('form-err').textContent='';
   var prenom=$('f-prenom').value.trim(),age=document.querySelector('input[name="age"]:checked').value,mod=$('f-modalite').value;
   var cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
+  var payload={
+    uid:currentAuthUser?currentAuthUser.uid:'',
+    prenom:prenom,
+    nom:$('f-nom').value.trim(),
+    postnom:$('f-postnom').value.trim(),
+    email:$('f-email').value.trim(),
+    adresse:$('f-adresse').value.trim(),
+    telephone:$('f-telephone').value.trim(),
+    naissance:$('f-naissance').value.trim(),
+    pere:$('f-pere').value.trim(),
+    mere:$('f-mere').value.trim(),
+    photoDataUrl:photoDataUrl||'',
+    situation:$('f-situation').value,
+    progression:$('f-progression').value.trim(),
+    etudes:$('f-etudes').value.trim(),
+    etatCivil:$('f-etat-civil').value.trim(),
+    village:$('f-village').value.trim(),
+    territoire:$('f-territoire').value.trim(),
+    secteur:$('f-secteur').value.trim(),
+    provinceOrgane:$('f-province-organe').value.trim(),
+    age:age,
+    cercle:cercle,
+    parcoursLabel:'Parcours adapté',
+    modalite:mod,
+    createdAt:Date.now()
+  };
   $('reco-dl').innerHTML='<dt>Cercle</dt><dd>'+cercle+'</dd><dt>Modalité</dt><dd>'+esc(mod)+'</dd>';
-  $('reco-text').value='Demande d’orientation — Cercles Iqra\n'+(prenom?'Prénom : '+prenom+'\n':'')+'Cercle : '+cercle+'\nModalité : '+mod;
+  $('reco-text').value='Demande d’orientation — Cercles Iqra\n'+(formatEleveFullName(payload)?'Élève : '+formatEleveFullName(payload)+'\n':'')+'Cercle : '+cercle+'\nModalité : '+mod+'\n(Fiche complète et impression réservées à l’Admin)';
   $('reco').hidden=false;
   if(currentAuthUser){
-    try{await addDoc(collection(db,'iqra_inscriptions'),{uid:currentAuthUser.uid,prenom:prenom,age:age,cercle:cercle,parcoursLabel:'Parcours adapté',modalite:mod,createdAt:Date.now()});$('copy-status').textContent='Inscription enregistrée dans Firebase.';}catch(err){$('copy-status').textContent='Erreur Firebase : '+err.message;}
+    try{await addDoc(collection(db,'iqra_inscriptions'),payload);$('copy-status').textContent='Inscription enregistrée dans Firebase (fiche réservée à l’Admin).';}catch(err){$('copy-status').textContent='Erreur Firebase : '+err.message;}
+  }else{
+    registeredUsers.unshift(payload);
+    renderRegisteredUsers();
+    renderHonestAnalytics();
+    $('copy-status').textContent='Inscription enregistrée localement (connexion Firebase en attente).';
   }
 });
 $('btn-copy').addEventListener('click',function(){if(navigator.clipboard)navigator.clipboard.writeText($('reco-text').value);$('copy-status').textContent='Résumé copié.';});
