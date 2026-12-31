@@ -707,7 +707,13 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
       </fieldset>
 
       <div class="err" id="form-err" role="alert"></div>
-      <div><button class="btn primary" type="submit">Voir mon orientation</button></div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Voir mon orientation</button>
+        <button class="btn ghost" type="button" id="user-btn-enregistree">Enregistrée</button>
+        <button class="btn ghost" type="button" id="user-btn-modifier">Modifier</button>
+        <button class="btn ghost" type="button" id="user-btn-supprime">Supprimé</button>
+        <button class="btn ghost" type="button" id="user-btn-fermer">Fermer</button>
+      </div>
     </form>
 
     <div class="reco" id="reco" hidden>
@@ -717,7 +723,13 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
       <label class="field">Résumé à envoyer à votre responsable de cercle
         <textarea id="reco-text" readonly></textarea>
       </label>
-      <div class="btnrow" style="margin-top:.8rem"><button class="btn ghost" type="button" id="btn-copy">Copier le résumé</button></div>
+      <div class="btnrow" style="margin-top:.8rem">
+        <button class="btn ghost" type="button" id="btn-copy">Copier le résumé</button>
+        <button class="btn ghost" type="button" id="reco-btn-enregistree">Enregistrée</button>
+        <button class="btn ghost" type="button" id="reco-btn-modifier">Modifier</button>
+        <button class="btn ghost" type="button" id="reco-btn-supprime">Supprimé</button>
+        <button class="btn ghost" type="button" id="reco-btn-fermer">Fermer</button>
+      </div>
       <div class="status" id="copy-status" role="status"></div>
     </div>
 
@@ -752,8 +764,15 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
           </label>
           <div style="display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap">
             <button type="button" class="btn primary" id="btn-print-eleve-fiche">Imprimer la fiche choisie</button>
+            <button type="button" class="btn ghost" id="admin-btn-enregistree">Enregistrée</button>
+            <button type="button" class="btn ghost" id="admin-btn-modifier">Modifier</button>
+            <button type="button" class="btn ghost" id="admin-btn-supprime">Supprimé</button>
+            <button type="button" class="btn ghost" id="admin-btn-imprime">Imprimé</button>
+            <button type="button" class="btn ghost" id="admin-btn-fermer">Fermer</button>
+            <button type="button" class="btn ghost" id="admin-btn-telechargez">Téléchargez</button>
           </div>
         </div>
+        <div id="admin-eleve-action-status" class="status" role="status"></div>
         <div id="admin-eleve-fiche" class="fiche-card"></div>
       </div>
     </div>
@@ -1622,7 +1641,7 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 (function(){
 'use strict';
@@ -2054,6 +2073,7 @@ function todayKey(){return ymd(new Date());}
 var store={days:{},goal:4,carnet:{},reps:{},target:5};
 var registeredUsers=[];
 var currentAuthUser=null;
+var activeUserDocId='';
 function loadLocalFallback(){try{var r=localStorage.getItem('iqra.v1');if(r){var o=JSON.parse(r);for(var k in o)store[k]=o[k];}}catch(e){}}
 function saveLocalFallback(){try{localStorage.setItem('iqra.v1',JSON.stringify(store));}catch(e){}}
 loadLocalFallback();
@@ -2078,6 +2098,30 @@ function renderHonestAnalytics(){
 var ELEVE_ADMIN_CODE = 'COMICO-ADM-2026';
 var eleveAdminUnlocked = false;
 var photoDataUrl = '';
+
+function compressImageDataUrl(file, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var maxDim = 480;
+      var w = img.width || maxDim;
+      var h = img.height || maxDim;
+      if(w > h && w > maxDim){ h = Math.round(h * maxDim / w); w = maxDim; }
+      else if(h >= w && h > maxDim){ w = Math.round(w * maxDim / h); h = maxDim; }
+      var canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      var out = canvas.toDataURL('image/jpeg', 0.72);
+      if(out.length > 700000) out = canvas.toDataURL('image/jpeg', 0.45);
+      cb(out);
+    };
+    img.onerror = function(){ cb(String(reader.result || '')); };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+}
 
 function formatEleveFullName(u){
   var parts = [u.nom, u.postnom, u.prenom].filter(Boolean);
@@ -2157,18 +2201,77 @@ function renderSelectedEleveFiche(){
   box.innerHTML = buildEleveFicheHtml(u);
 }
 
+function fillFormFromEleve(u){
+  if(!u) return;
+  $('f-prenom').value = u.prenom || '';
+  $('f-nom').value = u.nom || '';
+  $('f-postnom').value = u.postnom || '';
+  $('f-email').value = u.email || '';
+  $('f-adresse').value = u.adresse || '';
+  $('f-telephone').value = u.telephone || '';
+  $('f-naissance').value = u.naissance || '';
+  $('f-pere').value = u.pere || '';
+  $('f-mere').value = u.mere || '';
+  $('f-situation').value = u.situation || 'actif';
+  $('f-progression').value = u.progression || '';
+  $('f-etudes').value = u.etudes || '';
+  $('f-etat-civil').value = u.etatCivil || '';
+  $('f-village').value = u.village || '';
+  $('f-territoire').value = u.territoire || '';
+  $('f-secteur').value = u.secteur || '';
+  $('f-province-organe').value = u.provinceOrgane || '';
+  if(u.modalite) $('f-modalite').value = u.modalite;
+  if(u.age){
+    var r = document.querySelector('input[name="age"][value="'+u.age+'"]');
+    if(r) r.checked = true;
+  }
+  photoDataUrl = u.photoDataUrl || '';
+  var prev = $('f-photo-preview');
+  if(prev){ prev.src = photoDataUrl; prev.hidden = !photoDataUrl; }
+}
+
+function buildPayloadFromForm(existingCreatedAt){
+  var prenom=$('f-prenom').value.trim(),age=document.querySelector('input[name="age"]:checked').value,mod=$('f-modalite').value;
+  var cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
+  return {
+    uid:currentAuthUser?currentAuthUser.uid:'',
+    prenom:prenom,
+    nom:$('f-nom').value.trim(),
+    postnom:$('f-postnom').value.trim(),
+    email:$('f-email').value.trim(),
+    adresse:$('f-adresse').value.trim(),
+    telephone:$('f-telephone').value.trim(),
+    naissance:$('f-naissance').value.trim(),
+    pere:$('f-pere').value.trim(),
+    mere:$('f-mere').value.trim(),
+    photoDataUrl:photoDataUrl||'',
+    situation:$('f-situation').value,
+    progression:$('f-progression').value.trim(),
+    etudes:$('f-etudes').value.trim(),
+    etatCivil:$('f-etat-civil').value.trim(),
+    village:$('f-village').value.trim(),
+    territoire:$('f-territoire').value.trim(),
+    secteur:$('f-secteur').value.trim(),
+    provinceOrgane:$('f-province-organe').value.trim(),
+    age:age,
+    cercle:cercle,
+    parcoursLabel:'Parcours adapté',
+    modalite:mod,
+    createdAt:existingCreatedAt||Date.now(),
+    updatedAt:Date.now()
+  };
+}
+
 var photoInput = $('f-photo');
 if(photoInput){
   photoInput.addEventListener('change', function(){
     var f = this.files && this.files[0];
     var prev = $('f-photo-preview');
     if(!f){ photoDataUrl = ''; if(prev){ prev.hidden = true; prev.src = ''; } return; }
-    var reader = new FileReader();
-    reader.onload = function(){
-      photoDataUrl = String(reader.result || '');
+    compressImageDataUrl(f, function(out){
+      photoDataUrl = out;
       if(prev){ prev.src = photoDataUrl; prev.hidden = false; }
-    };
-    reader.readAsDataURL(f);
+    });
   });
 }
 
@@ -2201,24 +2304,144 @@ if(lockBtn){
 var adminEleveSel = $('admin-eleve-select');
 if(adminEleveSel){ adminEleveSel.addEventListener('change', renderSelectedEleveFiche); }
 
+function printEleveRecord(u){
+  if(!u){ window.alert('Aucun élève sélectionné.'); return; }
+  var overlay = $('print-fiche-overlay');
+  overlay.innerHTML = '<div class="fiche-card">' + buildEleveFicheHtml(u) + '</div>';
+  overlay.hidden = false;
+  document.body.classList.add('printing-fiche-eleve');
+  window.print();
+  setTimeout(function(){
+    document.body.classList.remove('printing-fiche-eleve');
+    overlay.hidden = true;
+    overlay.innerHTML = '';
+  }, 300);
+}
+
 var printFicheBtn = $('btn-print-eleve-fiche');
 if(printFicheBtn){
   printFicheBtn.addEventListener('click', function(){
     if(!eleveAdminUnlocked){ window.alert('Accès réservé à l’Admin.'); return; }
     var u = registeredUsers[Number($('admin-eleve-select').value)];
-    if(!u){ window.alert('Aucun élève sélectionné.'); return; }
-    var overlay = $('print-fiche-overlay');
-    overlay.innerHTML = '<div class="fiche-card">' + buildEleveFicheHtml(u) + '</div>';
-    overlay.hidden = false;
-    document.body.classList.add('printing-fiche-eleve');
-    window.print();
-    setTimeout(function(){
-      document.body.classList.remove('printing-fiche-eleve');
-      overlay.hidden = true;
-      overlay.innerHTML = '';
-    }, 300);
+    printEleveRecord(u);
   });
 }
+
+/* --- Boutons Admin Central (Enregistrée, Modifier, Supprimé, Imprimé, Fermer, Téléchargez) --- */
+function setAdminStatus(msg){ var el = $('admin-eleve-action-status'); if(el) el.textContent = msg; }
+if($('admin-btn-enregistree')){
+  $('admin-btn-enregistree').addEventListener('click', function(){
+    if(!eleveAdminUnlocked) return;
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    if(!u){ setAdminStatus('Aucun enregistrement sélectionné.'); return; }
+    setAdminStatus('Enregistrée : fiche de ' + formatEleveFullName(u) + ' confirmée dans Firebase.');
+  });
+}
+if($('admin-btn-modifier')){
+  $('admin-btn-modifier').addEventListener('click', async function(){
+    if(!eleveAdminUnlocked) return;
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    if(!u || !u._id){ setAdminStatus('Aucun enregistrement sélectionnable.'); return; }
+    fillFormFromEleve(u);
+    activeUserDocId = u._id;
+    var nextVal = window.prompt('Modifier la progression de ' + formatEleveFullName(u) + ' :', u.progression || '');
+    if(nextVal === null) return;
+    try{
+      await updateDoc(doc(db,'iqra_inscriptions',u._id),{ progression: nextVal.trim(), updatedAt: Date.now() });
+      setAdminStatus('Modifiée dans Firebase.');
+    }catch(err){ setAdminStatus('Erreur Firebase : ' + err.message); }
+  });
+}
+if($('admin-btn-supprime')){
+  $('admin-btn-supprime').addEventListener('click', async function(){
+    if(!eleveAdminUnlocked) return;
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    if(!u || !u._id) return;
+    if(!window.confirm('Supprimer définitivement la fiche de ' + formatEleveFullName(u) + ' ?')) return;
+    try{
+      await deleteDoc(doc(db,'iqra_inscriptions',u._id));
+      setAdminStatus('Supprimée de Firebase.');
+    }catch(err){ setAdminStatus('Erreur Firebase : ' + err.message); }
+  });
+}
+if($('admin-btn-imprime')){
+  $('admin-btn-imprime').addEventListener('click', function(){
+    if(!eleveAdminUnlocked) return;
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    printEleveRecord(u);
+    setAdminStatus('Impression lancée.');
+  });
+}
+if($('admin-btn-fermer')){
+  $('admin-btn-fermer').addEventListener('click', function(){
+    eleveAdminUnlocked = false;
+    $('eleves-admin-panel').hidden = true;
+    $('admin-eleve-fiche').innerHTML = '';
+    if(lockBtn) lockBtn.hidden = true;
+    if(unlockBtn) unlockBtn.hidden = false;
+  });
+}
+if($('admin-btn-telechargez')){
+  $('admin-btn-telechargez').addEventListener('click', function(){
+    if(!eleveAdminUnlocked) return;
+    var u = registeredUsers[Number($('admin-eleve-select').value)];
+    if(!u){ setAdminStatus('Aucun élève à télécharger.'); return; }
+    var blob = new Blob([JSON.stringify(u, null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'fiche-eleve-' + (u.nom || 'iqra') + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    setAdminStatus('Téléchargement lancé.');
+  });
+}
+
+/* --- Boutons Utilisateurs (Enregistrée, Modifier, Supprimé, Fermer) --- */
+async function userSaveCurrent(){
+  var dispos=Array.from(document.querySelectorAll('input[name="dispo"]:checked')).map(function(i){return i.value;});
+  if(!dispos.length){$('form-err').textContent='Cochez au moins une disponibilité.';return;}
+  $('form-err').textContent='';
+  var payload = buildPayloadFromForm();
+  if(payload.photoDataUrl && payload.photoDataUrl.length > 900000){
+    payload.photoDataUrl = '';
+  }
+  $('reco-dl').innerHTML='<dt>Cercle</dt><dd>'+payload.cercle+'</dd><dt>Modalité</dt><dd>'+esc(payload.modalite)+'</dd>';
+  $('reco-text').value='Demande d’orientation — Cercles Iqra\n'+(formatEleveFullName(payload)?'Élève : '+formatEleveFullName(payload)+'\n':'')+'Cercle : '+payload.cercle+'\nModalité : '+payload.modalite+'\n(Fiche complète et impression réservées à l’Admin)';
+  $('reco').hidden=false;
+  if(currentAuthUser){
+    try{
+      if(activeUserDocId){
+        await updateDoc(doc(db,'iqra_inscriptions',activeUserDocId),payload);
+        $('copy-status').textContent='Enregistrée / mise à jour dans Firebase.';
+      }else{
+        var refDoc = await addDoc(collection(db,'iqra_inscriptions'),payload);
+        activeUserDocId = refDoc.id;
+        $('copy-status').textContent='Inscription enregistrée dans Firebase (fiche réservée à l’Admin).';
+      }
+    }catch(err){$('copy-status').textContent='Erreur Firebase : '+err.message;}
+  }else{
+    registeredUsers.unshift(payload);
+    renderRegisteredUsers();
+    renderHonestAnalytics();
+    $('copy-status').textContent='Inscription enregistrée localement (connexion Firebase en attente).';
+  }
+}
+
+if($('user-btn-enregistree')) $('user-btn-enregistree').addEventListener('click', userSaveCurrent);
+if($('user-btn-modifier')) $('user-btn-modifier').addEventListener('click', userSaveCurrent);
+if($('user-btn-supprime')) $('user-btn-supprime').addEventListener('click', async function(){
+  if(currentAuthUser && activeUserDocId){
+    try{ await deleteDoc(doc(db,'iqra_inscriptions',activeUserDocId)); activeUserDocId=''; $('copy-status').textContent='Supprimée de Firebase.'; }
+    catch(err){ $('copy-status').textContent='Erreur Firebase : '+err.message; }
+  }
+  $('form').reset(); photoDataUrl=''; var prev=$('f-photo-preview'); if(prev){prev.hidden=true;prev.src='';}
+});
+if($('user-btn-fermer')) $('user-btn-fermer').addEventListener('click', function(){ $('reco').hidden=true; });
+if($('reco-btn-enregistree')) $('reco-btn-enregistree').addEventListener('click', userSaveCurrent);
+if($('reco-btn-modifier')) $('reco-btn-modifier').addEventListener('click', userSaveCurrent);
+if($('reco-btn-supprime')) $('reco-btn-supprime').addEventListener('click', function(){ $('user-btn-supprime').click(); });
+if($('reco-btn-fermer')) $('reco-btn-fermer').addEventListener('click', function(){ $('reco').hidden=true; });
 
 var R={s:1,from:1,to:1,target:store.target||5,count:0};
 var elSurah=$('sel-surah'),elFrom=$('sel-from'),elTo=$('sel-to');
@@ -2305,48 +2528,7 @@ $('carnet-list').addEventListener('change',function(e){var id=e.target.getAttrib
 
 $('form').addEventListener('submit',async function(e){
   e.preventDefault();
-  var dispos=Array.from(document.querySelectorAll('input[name="dispo"]:checked')).map(function(i){return i.value;});
-  if(!dispos.length){$('form-err').textContent='Cochez au moins une disponibilité.';return;}
-  $('form-err').textContent='';
-  var prenom=$('f-prenom').value.trim(),age=document.querySelector('input[name="age"]:checked').value,mod=$('f-modalite').value;
-  var cercle='Cercle '+(age==='Jeune'?'Jeunes':'Adultes');
-  var payload={
-    uid:currentAuthUser?currentAuthUser.uid:'',
-    prenom:prenom,
-    nom:$('f-nom').value.trim(),
-    postnom:$('f-postnom').value.trim(),
-    email:$('f-email').value.trim(),
-    adresse:$('f-adresse').value.trim(),
-    telephone:$('f-telephone').value.trim(),
-    naissance:$('f-naissance').value.trim(),
-    pere:$('f-pere').value.trim(),
-    mere:$('f-mere').value.trim(),
-    photoDataUrl:photoDataUrl||'',
-    situation:$('f-situation').value,
-    progression:$('f-progression').value.trim(),
-    etudes:$('f-etudes').value.trim(),
-    etatCivil:$('f-etat-civil').value.trim(),
-    village:$('f-village').value.trim(),
-    territoire:$('f-territoire').value.trim(),
-    secteur:$('f-secteur').value.trim(),
-    provinceOrgane:$('f-province-organe').value.trim(),
-    age:age,
-    cercle:cercle,
-    parcoursLabel:'Parcours adapté',
-    modalite:mod,
-    createdAt:Date.now()
-  };
-  $('reco-dl').innerHTML='<dt>Cercle</dt><dd>'+cercle+'</dd><dt>Modalité</dt><dd>'+esc(mod)+'</dd>';
-  $('reco-text').value='Demande d’orientation — Cercles Iqra\n'+(formatEleveFullName(payload)?'Élève : '+formatEleveFullName(payload)+'\n':'')+'Cercle : '+cercle+'\nModalité : '+mod+'\n(Fiche complète et impression réservées à l’Admin)';
-  $('reco').hidden=false;
-  if(currentAuthUser){
-    try{await addDoc(collection(db,'iqra_inscriptions'),payload);$('copy-status').textContent='Inscription enregistrée dans Firebase (fiche réservée à l’Admin).';}catch(err){$('copy-status').textContent='Erreur Firebase : '+err.message;}
-  }else{
-    registeredUsers.unshift(payload);
-    renderRegisteredUsers();
-    renderHonestAnalytics();
-    $('copy-status').textContent='Inscription enregistrée localement (connexion Firebase en attente).';
-  }
+  await userSaveCurrent();
 });
 $('btn-copy').addEventListener('click',function(){if(navigator.clipboard)navigator.clipboard.writeText($('reco-text').value);$('copy-status').textContent='Résumé copié.';});
 
@@ -2363,7 +2545,7 @@ fetch('https://api.alquran.cloud/v1/quran/quran-uthmani').then(function(r){retur
 
 function subscribeFirebaseRealtime(){
   onSnapshot(stateDocRef,function(snap){if(snap.exists()){Object.assign(store,snap.data());saveLocalFallback();renderCount();renderWeek();renderCarnet();}},function(){});
-  onSnapshot(query(collection(db,'iqra_inscriptions'),orderBy('createdAt','desc')),function(snap){registeredUsers=snap.docs.map(function(d){return d.data();});renderRegisteredUsers();renderHonestAnalytics();},function(){});
+  onSnapshot(query(collection(db,'iqra_inscriptions'),orderBy('createdAt','desc')),function(snap){registeredUsers=snap.docs.map(function(d){var o=d.data();o._id=d.id;return o;});renderRegisteredUsers();renderHonestAnalytics();},function(){});
 }
 onAuthStateChanged(auth,async function(user){if(user){currentAuthUser=user;subscribeFirebaseRealtime();}else{try{await signInAnonymously(auth);}catch(e){}}});
 
