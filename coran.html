@@ -101,6 +101,8 @@ p{margin:0}
 .links::-webkit-scrollbar{display:none}
 .links a{white-space:nowrap;padding:.45rem .75rem;border-radius:999px;color:var(--muted);text-decoration:none;font-weight:600;font-size:.9rem}
 .links a:hover{background:var(--emerald-soft);color:var(--ink)}
+.theme-toggle{white-space:nowrap;padding:.42rem .8rem;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 .85rem var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;flex-shrink:0}
+.theme-toggle:hover{background:var(--emerald-soft);border-color:var(--emerald)}
 
 /* Boutons et champs */
 .btn{font:600 .95rem var(--font-ui);padding:.7rem 1.15rem;border-radius:8px;border:1px solid var(--emerald);cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none}
@@ -414,6 +416,10 @@ legend{font-size:.85rem;font-weight:600;color:var(--muted);padding:0 .4rem}
       <a href="#encadrement">Encadrement</a>
       <a href="#inscription">Inscription</a>
     </nav>
+    <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-pressed="false" title="Basculer entre thème clair et sombre">
+      <i class="fas fa-moon" id="theme-toggle-icon" aria-hidden="true"></i>
+      <span id="theme-toggle-label">Sombre</span>
+    </button>
   </div>
 </header>
 
@@ -1563,28 +1569,275 @@ const stateDocRef = doc(db,'iqra_state','shared_circle');
 
 function $(id){return document.getElementById(id);}
 
+/* --- Option Thème Sombre / Clair (ajout sans toucher au reste) --- */
+const THEME_KEY = 'iqra.theme';
+function getEffectiveTheme(){
+  const saved = localStorage.getItem(THEME_KEY);
+  if(saved === 'dark' || saved === 'light') return saved;
+  return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+function applyTheme(mode, persist){
+  const root = document.documentElement;
+  if(mode === 'dark' || mode === 'light'){
+    root.setAttribute('data-theme', mode);
+    if(persist) localStorage.setItem(THEME_KEY, mode);
+  }
+  const btn = $('theme-toggle-btn');
+  const icon = $('theme-toggle-icon');
+  const label = $('theme-toggle-label');
+  const isDark = mode === 'dark';
+  if(btn) btn.setAttribute('aria-pressed', String(isDark));
+  if(icon) icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+  if(label) label.textContent = isDark ? 'Clair' : 'Sombre';
+  try{
+    const frame = $('qayda-madani-frame');
+    if(frame && frame.contentWindow){
+      frame.contentWindow.postMessage({ type: 'iqra-theme', theme: mode }, '*');
+    }
+  }catch(e){}
+}
+applyTheme(getEffectiveTheme(), false);
+const themeBtn = $('theme-toggle-btn');
+if(themeBtn){
+  themeBtn.addEventListener('click', function(){
+    const current = document.documentElement.getAttribute('data-theme') || getEffectiveTheme();
+    applyTheme(current === 'dark' ? 'light' : 'dark', true);
+  });
+}
+
+/* --- Nombres arabes complets 0 à 100 (Chapitre 13 enrichi) --- */
+const UNITS_AR = {
+  0:'صِفْر', 1:'وَاحِد', 2:'اِثْنَان', 3:'ثَلَاثَة', 4:'أَرْبَعَة', 5:'خَمْسَة',
+  6:'سِتَّة', 7:'سَبْعَة', 8:'ثَمَانِيَة', 9:'تِسْعَة', 10:'عَشَرَة',
+  11:'أَحَدَ عَشَرَ', 12:'اِثْنَا عَشَرَ', 13:'ثَلَاثَةَ عَشَرَ', 14:'أَرْبَعَةَ عَشَرَ',
+  15:'خَمْسَةَ عَشَرَ', 16:'سِتَّةَ عَشَرَ', 17:'سَبْعَةَ عَشَرَ', 18:'ثَمَانِيَةَ عَشَرَ',
+  19:'تِسْعَةَ عَشَرَ', 20:'عِشْرُون'
+};
+const TENS_AR = {
+  20:'عِشْرُون', 30:'ثَلَاثُون', 40:'أَرْبَعُون', 50:'خَمْسُون',
+  60:'سِتُّون', 70:'سَبْعُون', 80:'ثَمَانُون', 90:'تِسْعُون', 100:'مِائَة'
+};
+const UNITS_FR = {
+  0:'zéro', 1:'un', 2:'deux', 3:'trois', 4:'quatre', 5:'cinq',
+  6:'six', 7:'sept', 8:'huit', 9:'neuf', 10:'dix',
+  11:'onze', 12:'douze', 13:'treize', 14:'quatorze', 15:'quinze',
+  16:'seize', 17:'dix-sept', 18:'dix-huit', 19:'dix-neuf', 20:'vingt'
+};
+const TENS_FR = {
+  20:'vingt', 30:'trente', 40:'quarante', 50:'cinquante',
+  60:'soixante', 70:'soixante-dix', 80:'quatre-vingts', 90:'quatre-vingt-dix', 100:'cent'
+};
+const AR_DIGITS_MAP = '٠١٢٣٤٥٦٧٨٩';
+function numToArDigits(n){ return String(n).replace(/\d/g, d => AR_DIGITS_MAP[+d]); }
+function buildNumbersTable(maxN){
+  const rows = [];
+  for(let n = 0; n <= maxN; n++){
+    let ar = '';
+    let fr = UNITS_FR[n] || '';
+    if(n <= 20){
+      ar = UNITS_AR[n];
+    } else if(n === 100){
+      ar = TENS_AR[100];
+      fr = TENS_FR[100];
+    } else {
+      const tens = Math.floor(n / 10) * 10;
+      const rem = n % 10;
+      if(rem === 0){
+        ar = TENS_AR[tens];
+        fr = TENS_FR[tens];
+      } else {
+        ar = UNITS_AR[rem] + ' وَ' + TENS_AR[tens];
+        if(tens === 70 || tens === 90){
+          const base = tens - 10;
+          const teen = 10 + rem;
+          fr = TENS_FR[base] + '-' + UNITS_FR[teen];
+        } else {
+          fr = UNITS_FR[rem] + ' et ' + TENS_FR[tens];
+        }
+      }
+    }
+    rows.push({ n, arNum: numToArDigits(n), ar, fr });
+  }
+  return rows;
+}
+const NUMBERS_0_23 = buildNumbersTable(23);
+const NUMBERS_0_100 = buildNumbersTable(100);
+
 const QAYDA_SECTIONS = [
-  { id:'meta', badge:'Métadonnées', titleFr:'Métadonnées, édition et diffusion', titleAr:'بيانات الكتاب والنشر', pages:'PDF pp. 1–6, 102–104', items:[
-    ['Titre / العنوان','Al-Qā\'idah Al-Madaniyyah — القاعدة المدنية'],
-    ['Auteur / المؤلف','Dr. Abdul Muhsin ibn Muhammad Al-Qasim — د. عبد المحسن بن محمد القاسم'],
-    ['Édition / الطبعة','Riyad, 1447 H / 2025 — ISBN 978-603-05-9940-0']
-  ]},
-  { id:'intro', badge:'Introduction', titleFr:'Introduction de l’auteur', titleAr:'المقدمة', pages:'PDF p. 7', words:['اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'] },
-  { id:'toc', badge:'Sommaire', titleFr:'Table des matières (13 chapitres)', titleAr:'فهرس المحتويات', words:['الحروف الهجائية','الحركات والسكون','التنوين','الشدة والحركات','الشدة والتنوين','همزتا القطع والوصل','المد الطبيعي','الألف بعد واو الجماعة','التاء المربوطة','اللام القمرية والشمسية','قراءة الكلمات','مصطلحات الرسم القرآني','الأعداد'] },
-  { id:'preface', badge:'Préface', titleFr:'Les 28 lettres de l’alphabet arabe', titleAr:'حروف الهجاء', pages:'PDF p. 13', words:['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','هـ','و','ي'] },
-  { id:'ch1', badge:'Chapitre 1', titleFr:'Formes, Hamzah, Mamdūdah, Maqṣūrah', titleAr:'الفصل الأول', pages:'PDF pp. 15–22', words:['ء','أ','إ','ؤ','ئ','آ','ى','آذَانٌ'] },
-  { id:'ch2', badge:'Chapitre 2', titleFr:'Ḥarakāt et Sukūn', titleAr:'الفصل الثاني', pages:'PDF pp. 23–36', words:['أَخَذَ','بَسَطَ','سَجَدَ','رَحِمَ','عَلِمَ','كَبُرَ','هُدِيَ','قَلْبِ','يَوْمَ'] },
-  { id:'ch3', badge:'Chapitre 3', titleFr:'Tanwīn', titleAr:'الفصل الثالث', pages:'PDF pp. 37–44', words:['أَحَداً','خَيْراً','عَبْدٍ','آيَةٍ','كُتُبٌ','رِزْقٌ'] },
-  { id:'ch4', badge:'Chapitre 4', titleFr:'Shaddah + Ḥarakāt', titleAr:'الفصل الرابع', pages:'PDF pp. 45–52', words:['حَتَّى','سَلَّمَ','سَبِّحِ','يَمَسُّ'] },
-  { id:'ch5', badge:'Chapitre 5', titleFr:'Shaddah + Tanwīn + Double Shaddah', titleAr:'الفصل الخامس', pages:'PDF pp. 53–61', words:['رَبٌّ','كُلّاً','مَرَدٍّ','مُدَّثِّرُ','يَشَقَّقُ'] },
-  { id:'ch6', badge:'Chapitre 6', titleFr:'Hamzat Al-Qaṭʿ et Al-Waṣl', titleAr:'الفصل السادس', pages:'PDF pp. 63–66', words:['أَسْلَمَ','أَعْلَمُ','ابْنُ','فَاصْبِرْ'] },
-  { id:'ch7', badge:'Chapitre 7', titleFr:'Al-Madd Aṭ-Ṭabīʿī', titleAr:'الفصل السابع', pages:'PDF pp. 67–69', words:['تَابَ','رَسُولُ','خَبِيرٌ'] },
-  { id:'ch8', badge:'Chapitre 8', titleFr:'Alif après Wāw Al-Jamāʿah', titleAr:'الفصل الثامن', pages:'PDF pp. 71–73', words:['أُمِرُوا','تَوَاصَوْا','كُلُوا'] },
-  { id:'ch9', badge:'Chapitre 9', titleFr:'At-Tāʾ Al-Marbūṭah', titleAr:'الفصل التاسع', pages:'PDF pp. 75–77', words:['عَالِيَةٌ','لَيْلَةِ','نِعْمَةٍ'] },
-  { id:'ch10', badge:'Chapitre 10', titleFr:'Lām Qamariyyah & Shamsiyyah', titleAr:'الفصل العاشر', pages:'PDF pp. 79–82', words:['الْقَلَمِ','الْعَصْرِ','الرُّوحُ','النُّورِ'] },
-  { id:'ch11', badge:'Chapitre 11', titleFr:'Lecture de mots, phrases et passages', titleAr:'الفصل الحادي عشر', pages:'PDF pp. 83–89', words:['اللَّهُ رَبِّي','الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ','خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ'] },
-  { id:'ch12', badge:'Chapitre 12', titleFr:'Termes du script coranique', titleAr:'الفصل الثاني عشر', pages:'PDF pp. 91–97', words:['الْقُرْءَانُ','الصَّلَوَةَ','أُوْلَئِكَ'] },
-  { id:'ch13', badge:'Chapitre 13', titleFr:'Les nombres de 0 à 23', titleAr:'الفصل الثالث عشر', pages:'PDF pp. 99–101', words:['صِفْر','وَاحِد','اثْنَان','ثَلَاثَة','عَشَرَة','عِشْرُون'] }
+  { id:'meta', badge:'Métadonnées', titleFr:'Métadonnées, édition et diffusion', titleAr:'بيانات الكتاب والنشر',
+    summaryFr:'Informations bibliographiques complètes, statut d’édition, droits de diffusion et objectifs pédagogiques de la Qa‘idah.',
+    summaryAr:'المعلومات الببليوغرافية الكاملة وحالة الطباعة وحقوق النشر والأهداف التعليمية للقاعدة المدنية.',
+    pages:'PDF pp. 1–6, 102–104',
+    items:[
+      ['Titre / العنوان','Al-Qā\'idah Al-Madaniyyah — القاعدة المدنية (Méthode de lecture coranique)'],
+      ['Auteur / المؤلف','Dr. Abdul Muhsin ibn Muhammad Al-Qasim — د. عبد المحسن بن محمد القاسم'],
+      ['Édition / الطبعة','Riyad, 1447 H / 2025 — ISBN 978-603-05-9940-0'],
+      ['Langue / اللغة','Arabe vocalisé (Rasm ‘Uthmānī) avec adaptation pédagogique française'],
+      ['Public cible / الفئة','Débutants, enfants, adultes et cercles d’apprentissage (Ḥalaqāt)']
+    ],
+    words:['الْقَاعِدَةُ الْمَدَنِيَّةُ','تَعْلِيمُ الْقِرَاءَةِ','الْقُرْآنُ الْكَرِيمُ']
+  },
+  { id:'intro', badge:'Introduction', titleFr:'Introduction de l’auteur', titleAr:'المقدمة',
+    summaryFr:'Orientations méthodologiques : commencer par la précision des lettres, l’écoute active et la progression graduée avant la lecture continue du Muṣḥaf.',
+    summaryAr:'التوجيهات المنهجية: البدء بإتقان الحروف والاستماع الفعّال والتدرج المنظم قبل القراءة المتصلة في المصحف.',
+    pages:'PDF p. 7',
+    notes:[
+      ['Arabe / العربية','البدء بالحروف المفردة ثم المركبة مع مراعاة مخارج الحروف وصفاتها.'],
+      ['Français','Commencer par les lettres isolées puis composées en respectant les points d’articulation (Makhārij) et caractéristiques (Ṣifāt).']
+    ],
+    words:['اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ','بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ','عَلَّمَ الْقُرْآنَ']
+  },
+  { id:'toc', badge:'Sommaire', titleFr:'Table des matières (13 chapitres)', titleAr:'فهرس المحتويات',
+    summaryFr:'Architecture complète du programme : de l’alphabet et des voyelles jusqu’aux règles de liaison, au script coranique et aux nombres.',
+    summaryAr:'الهيكل الكامل للمنهج: من الحروف والحركات إلى أحكام الوصل والرسم القرآني والأعداد.',
+    notes:[
+      ['Arabe / العربية','ثلاثة عشر فصلاً متدرجة من الحروف الهجائية إلى الأعداد.'],
+      ['Français','13 chapitres progressifs : alphabet, voyelles, tanwīn, shadda, hamzāt, madd, lām solaire/lunaire, script coranique et nombres.']
+    ],
+    words:['الحروف الهجائية','الحركات والسكون','التنوين','الشدة والحركات','الشدة والتنوين','همزتا القطع والوصل','المد الطبيعي','الألف بعد واو الجماعة','التاء المربوطة','اللام القمرية والشمسية','قراءة الكلمات','مصطلحات الرسم القرآني','الأعداد']
+  },
+  { id:'preface', badge:'Préface', titleFr:'Les 28 lettres de l’alphabet arabe', titleAr:'حروف الهجاء',
+    summaryFr:'Inventaire des 28 consonnes de base (sans compter les variantes de forme). Chaque clic prononce la lettre.',
+    summaryAr:'حصر الحروف الهجائية الثمانية والعشرين الأساسية؛ انقر على أي حرف للاستماع إلى نطقه.',
+    pages:'PDF p. 13',
+    notes:[
+      ['Arabe / العربية','الحروف اللثوية: ث، ذ، ظ — الحروف المفخمة: خ، ص، ض، ط، ظ، ق، غ.'],
+      ['Français','Lettres interdentales : ث، ذ، ظ — Lettres emphatiques (Isti‘lā’) : خ، ص، ض، ط، ظ، ق، غ.']
+    ],
+    words:['ا','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','هـ','و','ي']
+  },
+  { id:'ch1', badge:'Chapitre 1', titleFr:'Formes, Hamzah, Mamdūdah, Maqṣūrah', titleAr:'الفصل الأول — أشكال الهمزة والألفات',
+    summaryFr:'Différentes graphies de la Hamzah (isolée, sur Alif, Wāw, Yā’), Alif Mamdūdah (آ) et Alif Maqṣūrah (ى).',
+    summaryAr:'صور الهمزة المختلفة (على السطر، الألف، الواو، الياء) والألف الممدودة (آ) والألف المقصورة (ى).',
+    pages:'PDF pp. 15–22',
+    notes:[
+      ['Arabe / العربية','الهمزة تقبل الحركات الثلاث والسكون، والألف الممدودة تُمد بمقدار حركتين.'],
+      ['Français','La Hamzah reçoit les voyelles courtes et le sukūn ; l’Alif mamdūdah s’allonge de 2 temps (ḥarakāt).']
+    ],
+    words:['ء','أ','إ','ؤ','ئ','آ','ى','آذَانٌ','سَمَاءٌ','هُدًى']
+  },
+  { id:'ch2', badge:'Chapitre 2', titleFr:'Ḥarakāt et Sukūn', titleAr:'الفصل الثاني — الحركات والسكون',
+    summaryFr:'Voyelles courtes (Fatḥa, Kasra, Ḍamma) et absence de voyelle (Sukūn) : prononciation sèche et régulière sans allongement.',
+    summaryAr:'الفتحة والكسرة والضمة والسكون: نطق منضبط دون مطّ أو إشباع للحركة.',
+    pages:'PDF pp. 23–36',
+    notes:[
+      ['Arabe / العربية','الفتحة تتبعها الألف، الكسرة تتبعها الياء، الضمة تتبعها الواو.'],
+      ['Français','Éviter d’allonger involontairement les voyelles courtes ; marquer nettement la coupure du sukūn.']
+    ],
+    words:['أَخَذَ','بَسَطَ','سَجَدَ','رَحِمَ','عَلِمَ','كَبُرَ','هُدِيَ','قَلْبِ','يَوْمَ','مِنْ','عَنْ']
+  },
+  { id:'ch3', badge:'Chapitre 3', titleFr:'Tanwīn', titleAr:'الفصل الثالث — التنوين',
+    summaryFr:'Doublement des voyelles en fin de nom (Fatḥatān, Kasratān, Ḍammatān) équivalent à un Nūn quiescent prononcé.',
+    summaryAr:'نون ساكنة زائدة تلحق آخر الاسم لفظاً وتفارقُه خطاً (تنوين فتح، كسر، ضم).',
+    pages:'PDF pp. 37–44',
+    notes:[
+      ['Arabe / العربية','عند الوقف على تنوين الفتح يُوقف بالألف (عوضاً) إلا في التاء المربوطة.'],
+      ['Français','À la pause sur un tanwīn al-fatḥ, on prolonge en Alif (sauf sur ة qui devient هْ).']
+    ],
+    words:['أَحَداً','خَيْراً','عَبْدٍ','آيَةٍ','كُتُبٌ','رِزْقٌ','عَلِيمًا حَكِيمًا']
+  },
+  { id:'ch4', badge:'Chapitre 4', titleFr:'Shaddah + Ḥarakāt', titleAr:'الفصل الرابع — الشدة مع الحركات',
+    summaryFr:'Gémination d’une consonne : fusion d’une lettre quiescente et d’une lettre vocalisée (Fatḥa, Kasra, Ḍamma).',
+    summaryAr:'إدغام حرفين الأول ساكن والثاني متحرك بحركة (فتحة، كسرة، ضمة) مع مراعاة الغنة في النون والميم.',
+    pages:'PDF pp. 45–52',
+    notes:[
+      ['Arabe / العربية','النون والميم المشددتان فيهما غنة بمقدار حركتين.'],
+      ['Français','Nūn et Mīm redoublés (نّ / مّ) portent une nasalisation (ghunna) de 2 temps.']
+    ],
+    words:['حَتَّى','سَلَّمَ','سَبِّحِ','يَمَسُّ','إِنَّ','ثُمَّ','كَبَّرَ']
+  },
+  { id:'ch5', badge:'Chapitre 5', titleFr:'Shaddah + Tanwīn + Double Shaddah', titleAr:'الفصل الخامس — الشدة مع التنوين والشدتان',
+    summaryFr:'Combinaison de la gémination et du tanwīn, ainsi que les mots comportant deux lettres redoublées successives.',
+    summaryAr:'الجمع بين الشدة والتنوين، والتدريب على الكلمات التي تحوي شدتين متتاليتين.',
+    pages:'PDF pp. 53–61',
+    notes:[
+      ['Arabe / العربية','تُبيَّن الشدة بوضوح ثم يُنطق التنوين أو يُراعى حكم الوقف.'],
+      ['Français','Appuyer nettement sur la double consonne avant de terminer le tanwīn.']
+    ],
+    words:['رَبٌّ','كُلّاً','مَرَدٍّ','مُدَّثِّرُ','يَشَقَّقُ','حَقٌّ','بَرًّا']
+  },
+  { id:'ch6', badge:'Chapitre 6', titleFr:'Hamzat Al-Qaṭʿ et Al-Waṣl', titleAr:'الفصل السادس — همزتا القطع والوصل',
+    summaryFr:'Hamzat Al-Qaṭʿ : toujours prononcée au début et au milieu. Hamzat Al-Waṣl : prononcée au début, élidée en liaison.',
+    summaryAr:'همزة القطع تثبت ابتداءً ووصلاً، وهمزة الوصل تثبت ابتداءً وتسقط وصلاً.',
+    pages:'PDF pp. 63–66',
+    notes:[
+      ['Arabe / العربية','في الأفعال: تُكسر همزة الوصل إذا كان ثالث الفعل مفتوحاً أو مكسوراً، وتُضم إذا كان مضموماً ضماً لازماً.'],
+      ['Français','En lecture continue (waṣl), la hamza de liaison disparaît ; en début de phrase, sa voyelle dépend du verbe ou du nom.']
+    ],
+    words:['أَسْلَمَ','أَعْلَمُ','ابْنُ','فَاصْبِرْ','اهْدِنَا','اسْتَغْفِرْ']
+  },
+  { id:'ch7', badge:'Chapitre 7', titleFr:'Al-Madd Aṭ-Ṭabīʿī', titleAr:'الفصل السابع — المد الطبيعي',
+    summaryFr:'Allongement naturel de 2 temps lorsque Alif suit une Fatḥa, Yā’ suit une Kasra, ou Wāw suit une Ḍamma.',
+    summaryAr:'مدّ بمقدار حركتين لا تقوم ذات الحرف إلا به: ألف بعد فتحة، ياء بعد كسرة، واو بعد ضمة.',
+    pages:'PDF pp. 67–69',
+    notes:[
+      ['Arabe / العربية','لا يُزاد عن حركتين ولا يُنقص عنهما في غير مواضع المد الفرعي.'],
+      ['Français','Durée stable de 2 temps (ni trop court, ni étiré excessivement).']
+    ],
+    words:['تَابَ','رَسُولُ','خَبِيرٌ','قَالَ','يَقُولُ','قِيلَ']
+  },
+  { id:'ch8', badge:'Chapitre 8', titleFr:'Alif après Wāw Al-Jamāʿah', titleAr:'الفصل الثامن — الألف بعد واو الجماعة',
+    summaryFr:'L’Alif dite « fāriqah » (séparatrice) s’écrit après le Wāw du pluriel verbal mais ne se prononce jamais.',
+    summaryAr:'ألف فارقة تُرسم بعد واو الجماعة في الأفعال ولا تُنطق وصلاً ولا وقفاً.',
+    pages:'PDF pp. 71–73',
+    notes:[
+      ['Arabe / العربية','تُميِّز واو الجماعة عن واو العطف أو أصل الكلمة (مثل: يدعو).'],
+      ['Français','L’Alif muet indique le pluriel verbal (ex. كُلُوا) ; ne pas le confondre avec يَدْعُو.']
+    ],
+    words:['أُمِرُوا','تَوَاصَوْا','كُلُوا','آمَنُوا','لَا تَقُولُوا']
+  },
+  { id:'ch9', badge:'Chapitre 9', titleFr:'At-Tāʾ Al-Marbūṭah', titleAr:'الفصل التاسع — التاء المربوطة',
+    summaryFr:'Se prononce [t] en liaison (waṣl) et [h] quiescent à la pause (waqf).',
+    summaryAr:'تُلفظ تاءً عند الوصل، وهاءً ساكنة عند الوقف.',
+    pages:'PDF pp. 75–77',
+    notes:[
+      ['Arabe / العربية','رسمها (ة) يدل غالباً على التأنيث في الأسماء.'],
+      ['Français','Exemple : لَيْلَةُ الْقَدْرِ (t en liaison) vs لَيْلَةْ (h à la pause).']
+    ],
+    words:['عَالِيَةٌ','لَيْلَةِ','نِعْمَةٍ','رَحْمَةً','الْقَارِعَةُ']
+  },
+  { id:'ch10', badge:'Chapitre 10', titleFr:'Lām Qamariyyah & Shamsiyyah', titleAr:'الفصل العاشر — اللام القمرية والشمسية',
+    summaryFr:'Lām lunaire (الْـ) : prononcée clairement avec sukūn. Lām solaire (الـ + شدة) : assimilée dans la lettre suivante.',
+    summaryAr:'اللام القمرية مُظهرة ساكنة، واللام الشمسية مُدغمة في الحرف الذي يليها مع تشديده.',
+    pages:'PDF pp. 79–82',
+    notes:[
+      ['Arabe / العربية','حروف اللام القمرية مجموعة في: ابغ حجك وخف عقيمه.'],
+      ['Français','14 lettres lunaires (claires) et 14 lettres solaires (assimilées avec shaddah).']
+    ],
+    words:['الْقَلَمِ','الْعَصْرِ','الْكِتَابُ','الرُّوحُ','النُّورِ','الشَّمْسُ','السَّمَاءُ']
+  },
+  { id:'ch11', badge:'Chapitre 11', titleFr:'Lecture de mots, phrases et passages', titleAr:'الفصل الحادي عشر — قراءة الكلمات والجمل',
+    summaryFr:'Synthèse pratique : enchaînement fluide des règles précédentes dans des expressions et versets coraniques.',
+    summaryAr:'تطبيق عملي شامل لربط القواعد السابقة في قراءة الكلمات والجمل والآيات.',
+    pages:'PDF pp. 83–89',
+    notes:[
+      ['Arabe / العربية','مراعاة التدرج من الكلمة إلى الجملة ثم إلى المقطع الكامل.'],
+      ['Français','Maintenir le rythme, les pauses et les allongements sur des phrases complètes.']
+    ],
+    words:['اللَّهُ رَبِّي','الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ','خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ','إِيَّاكَ نَعْبُدُ']
+  },
+  { id:'ch12', badge:'Chapitre 12', titleFr:'Termes du script coranique', titleAr:'الفصل الثاني عشر — مصطلحات الرسم القرآني',
+    summaryFr:'Particularités orthographiques du Muṣḥaf ‘Uthmānī : Alif khanjariyyah, lettres supprimées à l’écrit mais récitées, signes de pause.',
+    summaryAr:'علامات الضبط والرسم العثماني: الألف الخنجرية، الحروف المحذوفة رسماً والمنطوقة، وعلامات الوقف.',
+    pages:'PDF pp. 91–97',
+    notes:[
+      ['Arabe / العربية','مثل: الألف الصغيرة (ٰ) في الرَّحْمَٰنِ والواو الزائدة رسماً في أُوْلَئِكَ.'],
+      ['Français','Ne pas se fier uniquement à l’orthographe moderne ; observer les signes du Muṣḥaf.']
+    ],
+    words:['الْقُرْءَانُ','الصَّلَوَةَ','أُوْلَئِكَ','الرَّحْمَٰنِ','مَـٰلِكِ']
+  },
+  { id:'ch13', badge:'Chapitre 13', titleFr:'Les nombres de 0 à 23 & table complète de 0 à 100', titleAr:'الفصل الثالث عشر — الأعداد من ٠ إلى ٢٣ وجدول من ٠ إلى ١٠٠',
+    summaryFr:'Apprentissage détaillé des nombres de 0 à 23 (base du chapitre) suivi de la table complète de 0 à 100 en chiffres arabes, lettres arabes et français.',
+    summaryAr:'الأعداد التفصيلية من ٠ إلى ٢٣ متبوعة بجدول الأعداد الكامل من ٠ إلى ١٠٠ بالأرقام والحروف العربية والترجمة الفرنسية.',
+    pages:'PDF pp. 99–101 + 0–100',
+    notes:[
+      ['Arabe / العربية','من ١١ إلى ١٩ أعداد مركبة، ومن ٢٠ إلى ٩٠ ألفاظ العقود، و١٠٠ مائة.'],
+      ['Français','0–23 détaillés ci-dessous, puis grille complète 0–100 avec prononciation au clic.']
+    ],
+    words: NUMBERS_0_23.map(r => r.ar),
+    numbers0to23: NUMBERS_0_23,
+    numbers0to100: NUMBERS_0_100
+  }
 ];
 
 function buildQaydaHtml(){
@@ -1593,43 +1846,88 @@ function buildQaydaHtml(){
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;600;700&display=swap">
 <style>
 ::selection,::-moz-selection{color:#ffffff!important;background:#0d6657!important}
-body{margin:0;font-family:Inter,system-ui,sans-serif;background:#fbf9f4;color:#13221c}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#fbf9f4;color:#13221c;transition:background .2s,color .2s}
+body.dark{background:#0e1917;color:#e4eee9}
 header{background:#062e22;color:#fff;padding:.9rem 1.2rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;border-bottom:2px solid #c59b27}
 .ar{font-family:Amiri,serif;direction:rtl}
-.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:680px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:680px}
 aside{background:#fff;border-right:1px solid #dce8e2;padding:.8rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;max-height:700px}
+body.dark aside{background:#142320;border-right-color:#27403a}
 aside button{text-align:left;padding:.58rem .75rem;border:0;border-radius:8px;background:transparent;cursor:pointer;font:600 .88rem Inter,sans-serif;color:#13221c}
+body.dark aside button{color:#e4eee9}
 aside button.active{background:#0b4634;color:#fff}
+body.dark aside button.active{background:#4fbfa6;color:#06231d}
 main{padding:1.4rem;overflow-y:auto;max-height:700px}
 .card{background:#fff;border:1px solid #dce8e2;border-radius:12px;padding:1.3rem}
+body.dark .card{background:#142320;border-color:#27403a}
+.summary{margin:.75rem 0;padding:.85rem 1rem;border-radius:10px;background:#f4f8f6;border-left:4px solid #0d6657;font-size:.93rem}
+body.dark .summary{background:#173a32;border-left-color:#4fbfa6}
+.summary .ar-sum{font-family:Amiri,serif;direction:rtl;text-align:right;font-size:1.18rem;margin-top:.35rem;color:#0b4634}
+body.dark .summary .ar-sum{color:#9fd8c9}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.6rem;margin:.8rem 0}
+.note-box{padding:.7rem .85rem;border-radius:8px;background:#fbf9f4;border:1px solid #dce8e2;font-size:.88rem}
+body.dark .note-box{background:#0e1917;border-color:#27403a}
 .words{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1rem}
-.pill{font-family:Amiri,serif;font-size:1.55rem;padding:.42rem .88rem;border-radius:10px;background:#f2f8f5;border:1px solid #cfe3d9;color:#062e22;cursor:pointer}
+.pill{font-family:Amiri,serif;font-size:1.45rem;padding:.38rem .82rem;border-radius:10px;background:#f2f8f5;border:1px solid #cfe3d9;color:#062e22;cursor:pointer}
+body.dark .pill{background:#173a32;border-color:#27403a;color:#e4eee9}
 .pill:hover{background:#fdf6e3;border-color:#c59b27}
 .meta-list{margin-top:1rem;display:grid;gap:.5rem}
-.meta-row{padding:.7rem .9rem;border-radius:8px;background:#fbf9f4;border:1px solid #dce8e2;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.meta-row{padding:.7rem .9rem;border-radius:8px;background:#fbf9f4;border:1px solid #dce8e2;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.92rem}
+body.dark .meta-row{background:#0e1917;border-color:#27403a}
+.num-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:.5rem;margin-top:.7rem}
+.num-card{border:1px solid #dce8e2;border-radius:8px;padding:.55rem .65rem;background:#fbf9f4;cursor:pointer;text-align:left}
+body.dark .num-card{background:#0e1917;border-color:#27403a}
+.num-card:hover{border-color:#c59b27}
+.num-top{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem}
+.num-ar{font-family:Amiri,serif;font-size:1.25rem;color:#0b4634;font-weight:700}
+body.dark .num-ar{color:#4fbfa6}
+.num-fr{font-size:.82rem;color:#4d625c;margin-top:.2rem}
+body.dark .num-fr{color:#9db3ab}
+.tabs{display:flex;gap:.4rem;margin-top:1rem;flex-wrap:wrap}
+.tab-btn{padding:.42rem .8rem;border-radius:8px;border:1px solid #cfe3d9;background:#f2f8f5;color:#062e22;font:600 .84rem Inter,sans-serif;cursor:pointer}
+body.dark .tab-btn{background:#173a32;border-color:#27403a;color:#e4eee9}
+.tab-btn.active{background:#0b4634;color:#fff;border-color:#0b4634}
 @media(max-width:720px){.layout{grid-template-columns:1fr}aside{flex-direction:row;overflow-x:auto;max-height:none;border-right:0;border-bottom:1px solid #dce8e2}}
 </style></head><body>
-<header><div><strong>Al-Qā'idah Al-Madaniyyah</strong> · <span class="ar">القاعدة المدنية</span></div><input id="q" type="search" placeholder="Rechercher..." style="padding:.45rem .7rem;border-radius:8px;border:0"></header>
+<header><div><strong>Al-Qā'idah Al-Madaniyyah</strong> · <span class="ar">القاعدة المدنية</span></div><input id="q" type="search" placeholder="Rechercher (FR / AR / nombre)..." style="padding:.45rem .7rem;border-radius:8px;border:0;min-width:210px"></header>
 <div class="layout"><aside id="nav"></aside><main id="view"></main></div>
 <script>
 const DATA=${JSON.stringify(QAYDA_SECTIONS)};
-let cur=DATA[0].id,filter='';
+let cur=DATA[0].id,filter='',numTab='0-23';
 function speak(t){try{if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=.85;speechSynthesis.speak(u);}}catch(e){}}
+window.addEventListener('message',function(ev){
+  if(ev && ev.data && ev.data.type==='iqra-theme'){
+    document.body.classList.toggle('dark', ev.data.theme==='dark');
+  }
+});
 function render(){
   const nav=document.getElementById('nav');
-  const list=DATA.filter(s=>!filter||s.titleFr.toLowerCase().includes(filter)||s.badge.toLowerCase().includes(filter)||(s.words&&s.words.some(w=>w.includes(filter))));
+  const f=filter;
+  const list=DATA.filter(s=>!f || s.titleFr.toLowerCase().includes(f) || s.titleAr.includes(f) || s.badge.toLowerCase().includes(f) || (s.summaryFr&&s.summaryFr.toLowerCase().includes(f)) || (s.summaryAr&&s.summaryAr.includes(f)) || (s.words&&s.words.some(w=>w.includes(f))) || (s.numbers0to100&&s.numbers0to100.some(r=>String(r.n)===f||r.arNum.includes(f)||r.ar.includes(f)||r.fr.toLowerCase().includes(f))));
   nav.innerHTML=list.map(s=>'<button data-id="'+s.id+'" class="'+(s.id===cur?'active':'')+'">'+s.badge+'</button>').join('');
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{cur=b.dataset.id;render();});
   const sec=DATA.find(s=>s.id===cur)||DATA[0];
   let body='';
-  if(sec.items){
-    body='<div class="meta-list">'+sec.items.map(([k,v])=>'<div class="meta-row"><strong>'+k+'</strong><span>'+v+'</span></div>').join('')+'</div>';
+  if(sec.summaryFr || sec.summaryAr){
+    body+='<div class="summary"><div>'+sec.summaryFr+'</div>'+(sec.summaryAr?'<div class="ar-sum">'+sec.summaryAr+'</div>':'')+'</div>';
   }
-  if(sec.words){
+  if(sec.notes){
+    body+='<div class="notes">'+sec.notes.map(([k,v])=>'<div class="note-box"><strong>'+k+' :</strong> '+v+'</div>').join('')+'</div>';
+  }
+  if(sec.items){
+    body+='<div class="meta-list">'+sec.items.map(([k,v])=>'<div class="meta-row"><strong>'+k+'</strong><span>'+v+'</span></div>').join('')+'</div>';
+  }
+  if(sec.numbers0to23 && sec.numbers0to100){
+    const rows = (numTab==='0-100' ? sec.numbers0to100 : sec.numbers0to23).filter(r=>!f || String(r.n).includes(f) || r.arNum.includes(f) || r.ar.includes(f) || r.fr.toLowerCase().includes(f));
+    body+='<div class="tabs"><button type="button" class="tab-btn '+(numTab==='0-23'?'active':'')+'" data-tab="0-23">Nombres 0 à 23 (Chapitre 13)</button><button type="button" class="tab-btn '+(numTab==='0-100'?'active':'')+'" data-tab="0-100">Table complète 0 à 100</button></div>';
+    body+='<div class="num-grid">'+rows.map(r=>'<button type="button" class="num-card" data-speak="'+r.ar+'"><div class="num-top"><strong>'+r.n+' ('+r.arNum+')</strong><span class="num-ar">'+r.ar+'</span></div><div class="num-fr">'+r.fr+'</div></button>').join('')+'</div>';
+  } else if(sec.words){
     body+='<div class="words">'+sec.words.map(w=>'<button class="pill" data-w="'+w+'">'+w+'</button>').join('')+'</div>';
   }
   document.getElementById('view').innerHTML='<div class="card"><div style="color:#8a6a1c;font-weight:700;font-size:.8rem">'+sec.badge+(sec.pages?' · '+sec.pages:'')+'</div><h2 style="margin:.2rem 0">'+sec.titleFr+'</h2><div class="ar" style="font-size:1.5rem;color:#0b4634">'+sec.titleAr+'</div>'+body+'</div>';
   document.querySelectorAll('.pill').forEach(p=>p.onclick=()=>speak(p.dataset.w));
+  document.querySelectorAll('.num-card').forEach(c=>c.onclick=()=>speak(c.dataset.speak));
+  document.querySelectorAll('.tab-btn').forEach(t=>t.onclick=()=>{numTab=t.dataset.tab;render();});
 }
 document.getElementById('q').oninput=e=>{filter=e.target.value.trim().toLowerCase();render();};
 render();
@@ -1646,6 +1944,12 @@ ${closeScript}</body></html>`;
   }catch(e){
     frame.srcdoc=html;
   }
+  frame.addEventListener('load', function(){
+    try{
+      const mode = document.documentElement.getAttribute('data-theme') || getEffectiveTheme();
+      frame.contentWindow.postMessage({ type: 'iqra-theme', theme: mode }, '*');
+    }catch(e){}
+  });
 })();
 
 var SURAHS=[
