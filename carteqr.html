@@ -5,27 +5,28 @@
     <title>COMICO-RDC - Cartes QR &amp; Identifications</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Google Web Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
+
+    <!-- Icon Font Stylesheet -->
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css"/>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Libraries Stylesheet -->
+    <link href="lib/animate/animate.min.css" rel="stylesheet">
+    <link href="lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
+
+    <!-- Customized Bootstrap Stylesheet -->
     <link href="css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Template Stylesheet -->
     <link href="css/style.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
 
-<!-- Icon Font Stylesheet -->
-<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css"/>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
-
-<!-- Libraries Stylesheet -->
-<link href="lib/animate/animate.min.css" rel="stylesheet">
-<link href="lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
-
-<!-- Customized Bootstrap Stylesheet -->
-<link href="css/bootstrap.min.css" rel="stylesheet">
-
-<!-- Template Stylesheet -->
-<link href="css/style.css" rel="stylesheet">
-
+    <!-- Firebase Compat SDK (Auth + Firestore) -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
 
     <!-- html2canvas pour permettre le téléchargement direct de la carte en image -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -50,7 +51,6 @@
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
         }
-        /* Logo de la Madras transparent en fond au centre */
         .id-card::before {
             content: "";
             position: absolute;
@@ -79,7 +79,6 @@
             border-radius: 3px;
             background-color: #ffffff;
         }
-        /* Rubrique d'identité taille police 12 */
         .card-details { font-size: 12px; line-height: 1.12; color: #fff; }
         .qr-container {
             position: absolute;
@@ -92,7 +91,6 @@
             height: 0.9cm;
         }
         .qr-container img { width: 100%; height: 100%; object-fit: contain; }
-        /* Mot d'assistance tout en bas, taille police 10, avec espace protégé pour ne pas passer sous le QR code */
         .assistance-text {
             font-size: 10px;
             text-align: center;
@@ -126,7 +124,8 @@
             <button type="button" onclick="ouvrirEspace()" class="btn btn-primary w-100 py-2 fw-bold">
                 <i class="fa fa-key me-2"></i>Ouvrir l'Espace COMICO-RDC
             </button>
-            <div class="mt-3 text-center">
+            <div id="firebaseAuthBadge" class="small text-muted text-center mt-2">Connexion Firebase en cours...</div>
+            <div class="mt-2 text-center">
                 <a href="edu_comico.html" class="text-muted small"><i class="fa fa-arrow-left me-1"></i> Retour à la gestion des Madras</a>
             </div>
         </div>
@@ -147,7 +146,6 @@
                 <div class="bg-white p-3 rounded shadow-sm border">
                     <h5 class="text-primary mb-3">Formulaire Carte &amp; QR - COMICO-RDC</h5>
 
-                    <!-- Sélection du type de carte -->
                     <div class="mb-2">
                         <label class="form-label small fw-bold mb-1">Type de Carte :</label>
                         <select class="form-select form-select-sm mb-2" id="selectCardType" onchange="mettreAJour()">
@@ -185,8 +183,8 @@
                         <label class="form-label small fw-bold mb-1">Photo (PC / Téléphone) :</label>
                         <input type="file" class="form-control form-control-sm mb-2" id="inputPhotoFile" accept="image/*" onchange="chargerPhoto(event)">
                     </div>
-                    <button type="button" onclick="enregistrerSurFirebase()" class="btn btn-outline-primary w-100 py-2 fw-bold">
-                        <i class="fa fa-cloud-upload-alt me-2"></i>Enregistrer dans COMICO-RDC (Local)
+                    <button type="button" onclick="enregistrerSurFirebase()" class="btn btn-primary w-100 py-2 fw-bold">
+                        <i class="fa fa-cloud-upload-alt me-2"></i>Enregistrer sur Firebase &amp; Local
                     </button>
                 </div>
             </div>
@@ -194,7 +192,6 @@
             <div class="col-lg-6 text-center">
                 <div id="cardPreviewContainer">
                     <div class="id-card" id="cardPreview">
-                        <!-- En-tête : taille de police 13 -->
                         <div>
                             <div class="d-flex justify-content-between align-items-center pb-1 border-bottom" style="font-size: 13px;">
                                 <div class="d-flex align-items-center">
@@ -203,13 +200,10 @@
                                 </div>
                                 <img id="viewSchoolLogoHeader" src="img/team-1.jpg" style="width: 0.42cm; height: 0.42cm; object-fit: cover; border-radius: 50%; border: 1px solid #fff;" alt="Logo">
                             </div>
-
-                            <!-- Nom complet de la Madras : taille de police 13 -->
                             <div class="text-center fw-bold my-1" id="viewSchoolNameTitle" style="font-size: 13px; text-transform: uppercase;">COMICO-RDC</div>
                             <div style="border-bottom: 1px solid rgba(255,255,255,0.5); margin-bottom: 2px;"></div>
                         </div>
 
-                        <!-- Corps de la carte : Détails à gauche (taille 12), Photo à droite -->
                         <div class="d-flex align-items-start justify-content-between my-auto">
                             <div class="card-details text-start" style="width: 72%;">
                                 <div><strong>Nom :</strong> <span id="viewNom">KALOMBO</span></div>
@@ -226,19 +220,16 @@
                             </div>
                         </div>
 
-                        <!-- Mot d'assistance tout en bas, taille de police 10 -->
                         <div>
                             <div class="assistance-text">
                                 Prière aux autorités civiles et militaires de porter assistance au porteur en cas de besoin.
                             </div>
                         </div>
 
-                        <!-- QR Code -->
                         <div class="qr-container" id="qrcodePreview"></div>
                     </div>
                 </div>
 
-                <!-- Espace d'actions : Télécharger et Imprimer -->
                 <div class="d-flex justify-content-center gap-2 mt-3">
                     <button type="button" onclick="telechargerCarte()" class="btn btn-primary py-2 px-3 fw-bold"><i class="fa fa-download me-1"></i> Télécharger la Carte</button>
                     <button type="button" onclick="window.print()" class="btn btn-success py-2 px-3 fw-bold"><i class="fa fa-print me-1"></i> Imprimer la Carte</button>
@@ -246,7 +237,7 @@
             </div>
         </div>
 
-        <!-- Espace de Liste / Répertoire des Cartes Enregistrées -->
+        <!-- Répertoire des Cartes Enregistrées -->
         <div class="row mt-4">
             <div class="col-12">
                 <div class="bg-white p-3 rounded shadow-sm border">
@@ -278,108 +269,154 @@
     </div>
 
     <!-- Footer Start -->
-      <!-- Footer Start -->
-        <div class="container-fluid footer pt-5 wow fadeIn" id="contact" data-wow-delay="0.1s">
-            <div class="container py-5">
-                <div class="row py-5">
-                    <div class="col-lg-7">
-                        <h1 class="text-light mb-0">Abonnez-vous à notre newsletter</h1>
-                        <p class="text-secondary">Recevez les dernières actualités et notes circulaires</p>
-                    </div>
-                    <div class="col-lg-5">
-                        <div class="position-relative mx-auto">
-                            <input class="form-control border-0 w-100 py-3 ps-4 pe-5" type="text" placeholder="Votre e-mail">
-                            <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2">S'abonner</button>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <div class="border-top border-secondary"></div>
+    <div class="container-fluid footer pt-5 wow fadeIn" id="contact" data-wow-delay="0.1s">
+        <div class="container py-5">
+            <div class="row py-5">
+                <div class="col-lg-7">
+                    <h1 class="text-light mb-0">Abonnez-vous à notre newsletter</h1>
+                    <p class="text-secondary">Recevez les dernières actualités et notes circulaires</p>
+                </div>
+                <div class="col-lg-5">
+                    <div class="position-relative mx-auto">
+                        <input class="form-control border-0 w-100 py-3 ps-4 pe-5" type="text" placeholder="Votre e-mail">
+                        <button type="button" class="btn btn-primary py-2 position-absolute top-0 end-0 mt-2 me-2">S'abonner</button>
                     </div>
                 </div>
-                <div class="row g-4 footer-inner">
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">COMICO<span class="text-primary">RDC</span></h4>
-                            <p class="mb-4 text-secondary"> COMICO — Communauté Islamique en République Démocratique du Congo.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Siège National & Administratif : Kinshasa, RD Congo • Reconnue par l'Ordonnance n°72/194 du 28 Mars 1972</h4>
-                            <div class="d-flex flex-column">
-                                <h6 class="text-secondary mb-0">Adresse E-mail : comico@-rdc.@gmail.com </h6>
-                                <h6 class="text-secondary mb-0">• Site Web : www.comico-rdc.onrender.com</h6>
-                                <h6 class="text-secondary mb-0">Document authentifié — Direction de la Chancellerie et Garde des Sceaux (Office Notarial)</h6>
-                                <div class="d-flex align-items-center border-bottom py-4">
-                                    <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-map-marker-alt text-dark"></i></span>
-                                    <a href="#" class="text-body">C/Lingwala, Kinshasa, RDC</a>
-                                </div>
-                                <h6 class="text-secondary mt-4 mb-0">Téléphone</h6>
-                                <div class="d-flex align-items-center py-4">
-                                    <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-phone-alt text-dark"></i></span>
-                                    <a href="tel:+243906819993" class="text-body">+243 90 681 99 93</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Liens Utiles</h4>
-                            <div class="d-flex flex-column align-items-start">
-                                <a class="text-body mb-2" href="index.html"><i class="fa fa-check text-primary me-2"></i>Accueil</a>
-                                <a class="text-body mb-2" href="about.html"><i class="fa fa-check text-primary me-2"></i>À propos de nous</a>
-                                <a class="text-body mb-2" href="activity.html"><i class="fa fa-check text-primary me-2"></i>Nos Activités</a>
-                                <a class="text-body mb-2" href="blog.html"><i class="fa fa-check text-primary me-2"></i>Notre Blog</a>
-                                <a class="text-body mb-2" href="event.html"><i class="fa fa-check text-primary me-2"></i>Événements</a>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-lg-6 col-xl-3">
-                        <div class="footer-item mt-5">
-                            <h4 class="text-light mb-4">Contact Direct</h4>
-                            <div class="d-flex border-bottom border-secondary py-4">
-                                <div class="ps-3">
-                                    <p class="mb-0 text-muted">Email officiel</p>
-                                    <a href="mailto:annastshibangu54@gmail.com" class="text-body">annastshibangu54@gmail.com</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-12">
+                    <div class="border-top border-secondary"></div>
                 </div>
             </div>
-            <div class="container py-4">
-                <div class="border-top border-secondary pb-4"></div>
-                <div class="row">
-                    <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
-                        &copy; <a class="border-bottom text-primary" href="#">COMICO-RDC</a>, Tous droits réservés.
+            <div class="row g-4 footer-inner">
+                <div class="col-md-6 col-lg-6 col-xl-3">
+                    <div class="footer-item mt-5">
+                        <h4 class="text-light mb-4">COMICO<span class="text-primary">RDC</span></h4>
+                        <p class="mb-4 text-secondary">COMICO — Communauté Islamique en République Démocratique du Congo.</p>
                     </div>
-                    <div class="col-md-6 text-center text-md-end">
-                        Conçu par <a class="border-bottom" href="https://jsd-app.onrender.com">Ir Annas TSHIBANGU</a> pour COMICO-RDC
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-3">
+                    <div class="footer-item mt-5">
+                        <h4 class="text-light mb-4">Siège National &amp; Administratif : Kinshasa, RD Congo • Reconnue par l'Ordonnance n°72/194 du 28 Mars 1972</h4>
+                        <div class="d-flex flex-column">
+                            <h6 class="text-secondary mb-0">Adresse E-mail : comico-rdc@gmail.com</h6>
+                            <h6 class="text-secondary mb-0">• Site Web : www.comico-rdc.onrender.com</h6>
+                            <h6 class="text-secondary mb-0">Document authentifié — Direction de la Chancellerie et Garde des Sceaux (Office Notarial)</h6>
+                            <div class="d-flex align-items-center border-bottom py-4">
+                                <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-map-marker-alt text-dark"></i></span>
+                                <a href="#" class="text-body">C/Lingwala, Kinshasa, RDC</a>
+                            </div>
+                            <h6 class="text-secondary mt-4 mb-0">Téléphone</h6>
+                            <div class="d-flex align-items-center py-4">
+                                <span class="flex-shrink-0 btn-square bg-primary me-3 p-4"><i class="fa fa-phone-alt text-dark"></i></span>
+                                <a href="tel:+243906819993" class="text-body">+243 90 681 99 93</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-3">
+                    <div class="footer-item mt-5">
+                        <h4 class="text-light mb-4">Liens Utiles</h4>
+                        <div class="d-flex flex-column align-items-start">
+                            <a class="text-body mb-2" href="index.html"><i class="fa fa-check text-primary me-2"></i>Accueil</a>
+                            <a class="text-body mb-2" href="about.html"><i class="fa fa-check text-primary me-2"></i>À propos de nous</a>
+                            <a class="text-body mb-2" href="activity.html"><i class="fa fa-check text-primary me-2"></i>Nos Activités</a>
+                            <a class="text-body mb-2" href="blog.html"><i class="fa fa-check text-primary me-2"></i>Notre Blog</a>
+                            <a class="text-body mb-2" href="event.html"><i class="fa fa-check text-primary me-2"></i>Événements</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-6 col-xl-3">
+                    <div class="footer-item mt-5">
+                        <h4 class="text-light mb-4">Contact Direct</h4>
+                        <div class="d-flex border-bottom border-secondary py-4">
+                            <div class="ps-3">
+                                <p class="mb-0 text-muted">Email officiel</p>
+                                <a href="mailto:annastshibangu54@gmail.com" class="text-body">annastshibangu54@gmail.com</a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-        <!-- Footer End -->
+        <div class="container py-4">
+            <div class="border-top border-secondary pb-4"></div>
+            <div class="row">
+                <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
+                    &copy; <a class="border-bottom text-primary" href="#">COMICO-RDC</a>, Tous droits réservés.
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    Conçu par <a class="border-bottom" href="https://jsd-app.onrender.com">Ir Annas TSHIBANGU</a> pour COMICO-RDC
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Footer End -->
 
+    <a href="#" class="btn btn-primary border-3 border-light back-to-top"><i class="fa fa-arrow-up"></i></a>
 
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="lib/wow/wow.min.js" onerror="void(0)"></script>
+    <script src="lib/easing/easing.min.js" onerror="void(0)"></script>
+    <script src="lib/waypoints/waypoints.min.js" onerror="void(0)"></script>
+    <script src="lib/owlcarousel/owl.carousel.min.js" onerror="void(0)"></script>
+    <script src="js/main.js" onerror="void(0)"></script>
 
+    <script>
+        const firebaseConfig = {
+          apiKey: "AIzaSyD42j05X9CY6BkNKmCu3aVCZeyvn3l5JOI",
+          authDomain: "comico-rdc-cce29.firebaseapp.com",
+          projectId: "comico-rdc-cce29",
+          storageBucket: "comico-rdc-cce29.firebasestorage.app",
+          messagingSenderId: "59405008311",
+          appId: "1:59405008311:web:0eda5469402a2586e6fc32"
+        };
+        window.COMICO_FIREBASE_CONFIG = firebaseConfig;
 
-        <!-- Back to Top -->
-        <a href="#" class="btn btn-primary border-3 border-light back-to-top"><i class="fa fa-arrow-up"></i></a>   
+        function getFirebaseApp() {
+            if (!window.firebase) return null;
+            return firebase.apps && firebase.apps.length
+                ? firebase.app()
+                : firebase.initializeApp(firebaseConfig);
+        }
 
-        
-        <!-- JavaScript Libraries -->
-        <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
-        <script src="lib/wow/wow.min.js"></script>
-        <script src="lib/easing/easing.min.js"></script>
-        <script src="lib/waypoints/waypoints.min.js"></script>
-        <script src="lib/owlcarousel/owl.carousel.min.js"></script>
+        function ensureFirebaseAuth(cb) {
+            const app = getFirebaseApp();
+            if (!app || !firebase.auth) {
+                if (cb) cb(null, new Error("Firebase Auth indisponible"));
+                return Promise.resolve(null);
+            }
+            const auth = firebase.auth();
+            if (auth.currentUser) {
+                if (cb) cb(auth.currentUser);
+                return Promise.resolve(auth.currentUser);
+            }
+            return auth.signInAnonymously()
+                .then(function (cred) {
+                    if (cb) cb(cred.user);
+                    return cred.user;
+                })
+                .catch(function (err) {
+                    if (cb) cb(null, err);
+                    return null;
+                });
+        }
 
-        <!-- Template Javascript -->
-        <script src="js/main.js"></script>
+        (function initAuthBadge() {
+            const badge = document.getElementById("firebaseAuthBadge");
+            ensureFirebaseAuth(function (user, err) {
+                if (!badge) return;
+                if (user) {
+                    badge.className = "small text-success text-center mt-2";
+                    badge.textContent = "Firebase connecté (session sécurisée active).";
+                } else {
+                    badge.className = "small text-warning text-center mt-2";
+                    badge.textContent = "Mode local actif (" + (err && err.message ? err.message : "connexion différée") + ").";
+                }
+            });
+        })();
+    </script>
 
-        <script>
+    <script>
         (function () {
             var ADMIN_CENTRAL_SECRET_CODE = "COMICO-ADM-2026";
             var adminUnlocked = false;
@@ -417,10 +454,7 @@
             subscriberPanel.className = "mt-3 p-3 p-md-4 rounded bg-white text-dark border shadow d-none text-start";
             subscriberPanel.innerHTML =
                 '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
-                    '<div>' +
-                        '<h6 class="mb-0 fw-bold text-dark">Espace Concerné — Lecture & Réponse</h6>' +
-                        '<small class="text-muted">Consultez les messages de l\'Admin Central et envoyez votre réponse</small>' +
-                    '</div>' +
+                    '<div><h6 class="mb-0 fw-bold text-dark">Espace Concerné — Lecture & Réponse</h6></div>' +
                     '<button type="button" id="newsletter-subscriber-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
                 '</div>' +
                 '<div class="input-group input-group-sm mb-2">' +
@@ -428,15 +462,9 @@
                     '<button type="button" id="newsletter-sub-load-btn" class="btn btn-primary">Charger mes messages</button>' +
                 '</div>' +
                 '<div id="newsletter-sub-feedback" class="small mb-2"></div>' +
-                '<div id="newsletter-sub-thread" class="bg-light rounded p-2 border small mb-3" style="max-height: 200px; overflow-y: auto;">' +
-                    '<div class="text-muted fst-italic">Saisissez votre e-mail inscrit pour lire les messages.</div>' +
-                '</div>' +
-                '<div class="mb-2">' +
-                    '<textarea id="newsletter-sub-reply-body" rows="2" class="form-control form-control-sm" placeholder="Écrire votre réponse à l\'Admin Central..."></textarea>' +
-                '</div>' +
-                '<button type="button" id="newsletter-sub-send-reply-btn" class="btn btn-success btn-sm">' +
-                    '<i class="fa fa-reply me-1"></i>Envoyer ma réponse' +
-                '</button>';
+                '<div id="newsletter-sub-thread" class="bg-light rounded p-2 border small mb-3" style="max-height:200px;overflow-y:auto;"></div>' +
+                '<div class="mb-2"><textarea id="newsletter-sub-reply-body" rows="2" class="form-control form-control-sm" placeholder="Écrire votre réponse à l\'Admin Central..."></textarea></div>' +
+                '<button type="button" id="newsletter-sub-send-reply-btn" class="btn btn-success btn-sm"><i class="fa fa-reply me-1"></i>Envoyer ma réponse</button>';
             input.parentNode.appendChild(subscriberPanel);
 
             var adminPanel = document.createElement("div");
@@ -444,563 +472,186 @@
             adminPanel.className = "mt-3 p-3 p-md-4 rounded bg-white text-dark border shadow d-none text-start";
             adminPanel.innerHTML =
                 '<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">' +
-                    '<div>' +
-                        '<h6 class="mb-0 fw-bold text-dark">Espace Admin Central — Abonnés Newsletter</h6>' +
-                        '<small class="text-muted">Consultation des e-mails & correspondance professionnelle</small>' +
-                    '</div>' +
+                    '<div><h6 class="mb-0 fw-bold text-dark">Espace Admin Central — Abonnés Newsletter</h6></div>' +
                     '<button type="button" id="newsletter-admin-close-btn" class="btn btn-sm btn-outline-secondary">Fermer</button>' +
                 '</div>' +
                 '<div class="mb-3">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                    '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
                         '<span class="small fw-bold text-uppercase text-primary">Liste des e-mails enregistrés</span>' +
-                        '<span id="newsletter-admin-count-badge" class="badge bg-primary text-white">0</span>' +
-                    '</div>' +
-                    '<div id="newsletter-admin-list" class="list-group" style="max-height: 220px; overflow-y: auto;">' +
-                        '<div class="small text-muted fst-italic py-2">Chargement...</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="border-top pt-3 mt-3">' +
-                    '<h6 class="fw-bold text-dark mb-2">Correspondance professionnelle</h6>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Destinataire</label>' +
-                        '<select id="newsletter-msg-recipient" class="form-select form-select-sm">' +
-                            '<option value="">-- Sélectionner un e-mail enregistré --</option>' +
-                        '</select>' +
-                    '</div>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Objet</label>' +
-                        '<input type="text" id="newsletter-msg-subject" class="form-control form-control-sm" placeholder="Ex: Confirmation / Note circulaire COMICO-RDC">' +
-                    '</div>' +
-                    '<div class="mb-2">' +
-                        '<label class="form-label small fw-bold mb-1">Message / Réponse</label>' +
-                        '<textarea id="newsletter-msg-body" rows="3" class="form-control form-control-sm" placeholder="Rédigez votre message professionnel..."></textarea>' +
-                    '</div>' +
-                    '<div class="d-flex flex-wrap gap-2 mb-3">' +
-                        '<button type="button" id="newsletter-send-admin-btn" class="btn btn-primary btn-sm">' +
-                            '<i class="fa fa-paper-plane me-1"></i>Envoyer (Admin Central)' +
-                        '</button>' +
-                        '<button type="button" id="newsletter-save-reply-btn" class="btn btn-outline-success btn-sm">' +
-                            '<i class="fa fa-reply me-1"></i>Enregistrer réponse reçue' +
-                        '</button>' +
-                        '<button type="button" id="newsletter-mailto-btn" class="btn btn-outline-dark btn-sm">' +
-                            '<i class="fa fa-envelope me-1"></i>Ouvrir dans Messagerie (E-mail)' +
-                        '</button>' +
-                    '</div>' +
-                    '<div id="newsletter-msg-feedback" class="small mb-2"></div>' +
-                    '<div class="bg-light rounded p-2 border">' +
-                        '<div class="small fw-bold text-secondary mb-2">Fil d\'échange avec le concerné</div>' +
-                        '<div id="newsletter-thread-container" class="small" style="max-height: 200px; overflow-y: auto;">' +
-                            '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>' +
+                        '<div class="d-flex align-items-center gap-2">' +
+                            '<span id="newsletter-admin-count-badge" class="badge bg-primary text-white">0</span>' +
+                            '<button type="button" id="newsletter-download-csv-btn" class="btn btn-success btn-sm py-1 px-2">CSV</button>' +
+                            '<button type="button" id="newsletter-download-txt-btn" class="btn btn-outline-primary btn-sm py-1 px-2">TXT</button>' +
                         '</div>' +
                     '</div>' +
+                    '<div id="newsletter-admin-list" class="list-group" style="max-height:220px;overflow-y:auto;"></div>' +
+                '</div>' +
+                '<div class="border-top pt-3 mt-3">' +
+                    '<div class="mb-2"><select id="newsletter-msg-recipient" class="form-select form-select-sm"><option value="">-- Sélectionner un e-mail enregistré --</option></select></div>' +
+                    '<div class="mb-2"><input type="text" id="newsletter-msg-subject" class="form-control form-control-sm" placeholder="Objet"></div>' +
+                    '<div class="mb-2"><textarea id="newsletter-msg-body" rows="3" class="form-control form-control-sm" placeholder="Message / Réponse"></textarea></div>' +
+                    '<div class="d-flex flex-wrap gap-2 mb-3">' +
+                        '<button type="button" id="newsletter-send-admin-btn" class="btn btn-primary btn-sm">Envoyer (Admin Central)</button>' +
+                        '<button type="button" id="newsletter-save-reply-btn" class="btn btn-outline-success btn-sm">Enregistrer réponse reçue</button>' +
+                    '</div>' +
+                    '<div id="newsletter-msg-feedback" class="small mb-2"></div>' +
+                    '<div id="newsletter-thread-container" class="bg-light rounded p-2 border small" style="max-height:200px;overflow-y:auto;"></div>' +
                 '</div>';
             input.parentNode.appendChild(adminPanel);
 
-            function isValidEmail(val) {
-                return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
-            }
-
+            function isValidEmail(val) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val); }
             function escapeHtml(str) {
-                return String(str || "")
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;")
-                    .replace(/'/g, "&#39;");
+                return String(str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
             }
-
             function getDb() {
-                var cfg = window.COMICO_FIREBASE_CONFIG;
-                if (!window.firebase || !cfg || !cfg.projectId) return null;
-                var app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
-                return firebase.firestore(app);
+                var app = getFirebaseApp();
+                return app && firebase.firestore ? firebase.firestore(app) : null;
             }
-
+            function triggerFileDownload(filename, content, mimeType) {
+                var blob = new Blob(["\uFEFF" + content], { type: mimeType });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = url; a.download = filename;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            }
             function refreshCount(db) {
-                db.collection("newsletter_subscribers").get().then(function (snap) {
-                    counter.textContent = "Inscrits enregistrés : " + snap.size;
-                }).catch(function () {});
-            }
-
-            function deleteSubscriber(db, docId, email) {
-                if (!adminUnlocked) {
-                    var code = window.prompt("Code secret Admin Central requis pour supprimer :");
-                    if (code === null) return;
-                    if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
-                        var fb = document.getElementById("newsletter-msg-feedback");
-                        if (fb) {
-                            fb.className = "small mb-2 text-danger";
-                            fb.textContent = "Code secret Admin Central incorrect.";
-                        }
-                        return;
-                    }
-                    adminUnlocked = true;
-                }
-                if (!window.confirm("Supprimer l'e-mail " + email + " de la liste ?")) return;
-
-                var targetDocId = docId || encodeURIComponent(email);
-                db.collection("newsletter_subscribers").doc(targetDocId).delete().then(function () {
-                    return db.collection("newsletter_messages").where("email", "==", email).get().then(function (snap) {
-                        var batch = db.batch();
-                        snap.forEach(function (mDoc) {
-                            batch.delete(mDoc.ref);
-                        });
-                        return batch.commit();
+                ensureFirebaseAuth(function (user) {
+                    if (!user) return;
+                    db.collection("newsletter_subscribers").get().then(function (snap) {
+                        counter.textContent = "Inscrits enregistrés : " + snap.size;
                     }).catch(function () {});
-                }).then(function () {
-                    if (selectedEmail === email) {
-                        selectedEmail = "";
-                        var threadEl = document.getElementById("newsletter-thread-container");
-                        if (threadEl) {
-                            threadEl.innerHTML = '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>';
-                        }
-                    }
-                    var fb = document.getElementById("newsletter-msg-feedback");
-                    if (fb) {
-                        fb.className = "small mb-2 text-success";
-                        fb.textContent = "E-mail supprimé : " + email;
-                    }
-                    renderSubscribersList(db);
-                }).catch(function () {
-                    var fb = document.getElementById("newsletter-msg-feedback");
-                    if (fb) {
-                        fb.className = "small mb-2 text-danger";
-                        fb.textContent = "Erreur lors de la suppression de " + email + ".";
-                    }
                 });
             }
-
             function renderSubscribersList(db) {
                 var listEl = document.getElementById("newsletter-admin-list");
                 var badgeEl = document.getElementById("newsletter-admin-count-badge");
                 var selectEl = document.getElementById("newsletter-msg-recipient");
-                if (!listEl || !badgeEl || !selectEl) return;
-
-                db.collection("newsletter_subscribers").orderBy("createdAt", "desc").get().then(function (snap) {
-                    subscribersCache = [];
-                    snap.forEach(function (doc) {
-                        var d = doc.data() || {};
-                        if (d.email) {
-                            d._docId = doc.id;
-                            subscribersCache.push(d);
-                        }
-                    });
-
-                    badgeEl.textContent = subscribersCache.length;
-                    counter.textContent = "Inscrits enregistrés : " + subscribersCache.length;
-
-                    if (!subscribersCache.length) {
-                        listEl.innerHTML = '<div class="small text-muted fst-italic py-2">Aucun e-mail enregistré pour le moment.</div>';
-                        selectEl.innerHTML = '<option value="">-- Aucun e-mail enregistré --</option>';
-                        return;
-                    }
-
-                    var previous = selectedEmail || selectEl.value;
-                    selectEl.innerHTML = '<option value="">-- Sélectionner un e-mail enregistré --</option>' +
-                        subscribersCache.map(function (s) {
-                            return '<option value="' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</option>';
-                        }).join("");
-
-                    listEl.innerHTML = subscribersCache.map(function (s) {
-                        var dateLabel = s.createdAt
-                            ? new Date(s.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })
-                            : "—";
-                        var activeClass = s.email === previous ? " active" : "";
-                        return (
-                            '<div data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small newsletter-sub-item' + activeClass + '" style="cursor: pointer;">' +
-                                '<span class="text-truncate me-2">' + escapeHtml(s.email) + '</span>' +
-                                '<div class="d-flex align-items-center gap-2 flex-shrink-0">' +
-                                    '<span class="badge bg-secondary">' + escapeHtml(dateLabel) + '</span>' +
-                                    '<button type="button" class="btn btn-danger btn-sm py-0 px-2 newsletter-delete-btn" data-email="' + escapeHtml(s.email) + '" data-doc-id="' + escapeHtml(s._docId) + '">Supprimer</button>' +
-                                '</div>' +
-                            '</div>'
-                        );
-                    }).join("");
-
-                    if (previous && subscribersCache.some(function (s) { return s.email === previous; })) {
-                        selectEl.value = previous;
-                        selectedEmail = previous;
-                        renderThread(db, selectedEmail);
-                    }
-
-                    listEl.querySelectorAll(".newsletter-sub-item").forEach(function (itemRow) {
-                        itemRow.addEventListener("click", function () {
-                            selectedEmail = itemRow.getAttribute("data-email") || "";
-                            selectEl.value = selectedEmail;
-                            listEl.querySelectorAll(".newsletter-sub-item").forEach(function (b) {
-                                b.classList.remove("active");
+                ensureFirebaseAuth(function (user) {
+                    if (!user) { listEl.innerHTML = '<div class="small text-danger">Authentification requise.</div>'; return; }
+                    db.collection("newsletter_subscribers").get().then(function (snap) {
+                        subscribersCache = [];
+                        snap.forEach(function (doc) {
+                            var d = doc.data() || {};
+                            var em = d.email || decodeURIComponent(doc.id || "");
+                            if (em) { d.email = em; d._docId = doc.id; subscribersCache.push(d); }
+                        });
+                        subscribersCache.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+                        badgeEl.textContent = subscribersCache.length;
+                        counter.textContent = "Inscrits enregistrés : " + subscribersCache.length;
+                        selectEl.innerHTML = '<option value="">-- Sélectionner un e-mail enregistré --</option>' +
+                            subscribersCache.map(function (s) { return '<option value="' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</option>'; }).join("");
+                        listEl.innerHTML = subscribersCache.length ? subscribersCache.map(function (s) {
+                            return '<div data-email="' + escapeHtml(s.email) + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 small newsletter-sub-item" style="cursor:pointer;"><span>' + escapeHtml(s.email) + '</span></div>';
+                        }).join("") : '<div class="small text-muted py-2">Aucun inscrit.</div>';
+                        listEl.querySelectorAll(".newsletter-sub-item").forEach(function (row) {
+                            row.addEventListener("click", function () {
+                                selectedEmail = row.getAttribute("data-email") || "";
+                                selectEl.value = selectedEmail;
+                                renderThread(db, selectedEmail);
                             });
-                            itemRow.classList.add("active");
-                            renderThread(db, selectedEmail);
                         });
                     });
-
-                    listEl.querySelectorAll(".newsletter-delete-btn").forEach(function (delBtn) {
-                        delBtn.addEventListener("click", function (ev) {
-                            ev.stopPropagation();
-                            var targetEmail = delBtn.getAttribute("data-email") || "";
-                            var targetDocId = delBtn.getAttribute("data-doc-id") || "";
-                            deleteSubscriber(db, targetDocId, targetEmail);
-                        });
-                    });
-                }).catch(function () {
-                    listEl.innerHTML = '<div class="small text-danger py-2">Impossible de charger la liste des e-mails.</div>';
                 });
             }
-
-            function buildThreadHtml(msgs, email) {
-                if (!msgs.length) {
-                    return '<div class="text-muted fst-italic">Aucun message échangé avec ' + escapeHtml(email) + ' pour le moment.</div>';
-                }
-                return msgs.map(function (m) {
-                    var isAdmin = m.sender === "admin";
-                    var dateTxt = m.createdAt
-                        ? new Date(m.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
-                        : "";
-                    return (
-                        '<div class="p-2 mb-2 rounded border ' + (isAdmin ? "bg-white ms-3 border-primary" : "bg-success bg-opacity-10 me-3 border-success") + '">' +
-                            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                                '<strong class="' + (isAdmin ? "text-primary" : "text-success") + '">' + (isAdmin ? "Admin Central" : "Concerné (" + escapeHtml(email) + ")") + '</strong>' +
-                                '<span class="text-muted" style="font-size: 11px;">' + escapeHtml(dateTxt) + '</span>' +
-                            '</div>' +
-                            (m.subject ? '<div class="fw-semibold text-dark mb-1">Objet : ' + escapeHtml(m.subject) + '</div>' : '') +
-                            '<div class="text-dark" style="white-space: pre-wrap;">' + escapeHtml(m.body) + '</div>' +
-                        '</div>'
-                    );
-                }).join("");
-            }
-
             function renderThread(db, email) {
                 var threadEl = document.getElementById("newsletter-thread-container");
-                if (!threadEl) return;
-                if (!email) {
-                    threadEl.innerHTML = '<div class="text-muted fst-italic">Sélectionnez une adresse e-mail pour afficher les échanges.</div>';
-                    return;
-                }
-
-                threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des échanges...</div>';
-                db.collection("newsletter_messages")
-                    .where("email", "==", email)
-                    .get()
-                    .then(function (snap) {
-                        var msgs = [];
-                        snap.forEach(function (doc) {
-                            msgs.push(doc.data() || {});
-                        });
-                        msgs.sort(function (a, b) {
-                            return (a.createdAt || 0) - (b.createdAt || 0);
-                        });
-                        threadEl.innerHTML = buildThreadHtml(msgs, email);
-                        threadEl.scrollTop = threadEl.scrollHeight;
-                    })
-                    .catch(function () {
-                        threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des échanges.</div>';
+                if (!email) { threadEl.innerHTML = '<div class="text-muted">Sélectionnez un e-mail.</div>'; return; }
+                ensureFirebaseAuth(function (user) {
+                    if (!user) return;
+                    db.collection("newsletter_messages").where("email", "==", email).get().then(function (snap) {
+                        var msgs = []; snap.forEach(function (d) { msgs.push(d.data() || {}); });
+                        msgs.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+                        threadEl.innerHTML = msgs.length ? msgs.map(function (m) {
+                            return '<div class="p-2 mb-2 rounded border bg-white"><strong>' + (m.sender === "admin" ? "Admin Central" : "Concerné") + '</strong><div>' + escapeHtml(m.body) + '</div></div>';
+                        }).join("") : '<div class="text-muted">Aucun message.</div>';
                     });
-            }
-
-            function renderSubscriberThread(db, email) {
-                var threadEl = document.getElementById("newsletter-sub-thread");
-                var feedbackEl = document.getElementById("newsletter-sub-feedback");
-                if (!threadEl) return;
-
-                var cleanEmail = (email || "").trim().toLowerCase();
-                if (!isValidEmail(cleanEmail)) {
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Saisissez une adresse e-mail valide.";
-                    }
-                    return;
-                }
-
-                db.collection("newsletter_subscribers").doc(encodeURIComponent(cleanEmail)).get().then(function (docSnap) {
-                    if (!docSnap.exists) {
-                        subscriberActiveEmail = "";
-                        if (feedbackEl) {
-                            feedbackEl.className = "small mb-2 text-warning";
-                            feedbackEl.textContent = "Cette adresse n'est pas inscrite à la newsletter.";
-                        }
-                        threadEl.innerHTML = '<div class="text-muted fst-italic">Aucune inscription trouvée pour ' + escapeHtml(cleanEmail) + '.</div>';
-                        return;
-                    }
-
-                    subscriberActiveEmail = cleanEmail;
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-success";
-                        feedbackEl.textContent = "Boîte chargée pour " + cleanEmail + ".";
-                    }
-
-                    threadEl.innerHTML = '<div class="text-muted fst-italic">Chargement des messages...</div>';
-                    db.collection("newsletter_messages")
-                        .where("email", "==", cleanEmail)
-                        .get()
-                        .then(function (snap) {
-                            var msgs = [];
-                            snap.forEach(function (doc) {
-                                msgs.push(doc.data() || {});
-                            });
-                            msgs.sort(function (a, b) {
-                                return (a.createdAt || 0) - (b.createdAt || 0);
-                            });
-                            threadEl.innerHTML = buildThreadHtml(msgs, cleanEmail);
-                            threadEl.scrollTop = threadEl.scrollHeight;
-                        })
-                        .catch(function () {
-                            threadEl.innerHTML = '<div class="text-danger">Erreur lors du chargement des messages.</div>';
-                        });
-                }).catch(function () {
-                    if (feedbackEl) {
-                        feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur de vérification de l'inscription.";
-                    }
                 });
             }
-
             function saveMessage(senderRole) {
                 var db = getDb();
-                var selectEl = document.getElementById("newsletter-msg-recipient");
-                var subjectEl = document.getElementById("newsletter-msg-subject");
-                var bodyEl = document.getElementById("newsletter-msg-body");
-                var feedbackEl = document.getElementById("newsletter-msg-feedback");
-                if (!db || !selectEl || !subjectEl || !bodyEl || !feedbackEl) return;
+                var email = (document.getElementById("newsletter-msg-recipient").value || "").trim().toLowerCase();
+                var subject = (document.getElementById("newsletter-msg-subject").value || "").trim();
+                var body = (document.getElementById("newsletter-msg-body").value || "").trim();
+                var fb = document.getElementById("newsletter-msg-feedback");
+                if (!email || !body) { fb.textContent = "Destinataire et message requis."; return; }
+                ensureFirebaseAuth(function (user) {
+                    if (!user) return;
+                    db.collection("newsletter_messages").add({ email: email, sender: senderRole, subject: subject, body: body, createdAt: Date.now() })
+                        .then(function () { fb.textContent = "Message enregistré."; document.getElementById("newsletter-msg-body").value = ""; renderThread(db, email); });
+                });
+            }
 
-                var email = (selectEl.value || "").trim().toLowerCase();
-                var subject = (subjectEl.value || "").trim();
-                var body = (bodyEl.value || "").trim();
-
-                if (!email) {
-                    feedbackEl.className = "small mb-2 text-warning";
-                    feedbackEl.textContent = "Veuillez d'abord sélectionner une adresse e-mail.";
-                    return;
+            document.getElementById("newsletter-download-csv-btn").addEventListener("click", function () {
+                triggerFileDownload("comico-newsletter.csv", "email\n" + subscribersCache.map(function (r) { return r.email; }).join("\n"), "text/csv;charset=utf-8");
+            });
+            document.getElementById("newsletter-download-txt-btn").addEventListener("click", function () {
+                triggerFileDownload("comico-newsletter.txt", subscribersCache.map(function (r) { return r.email; }).join("\n"), "text/plain;charset=utf-8");
+            });
+            document.getElementById("newsletter-admin-open-btn").addEventListener("click", function () {
+                if (!adminUnlocked) {
+                    var code = window.prompt("Code secret Admin Central requis :");
+                    if (code === null || code.trim() !== ADMIN_CENTRAL_SECRET_CODE) return;
+                    adminUnlocked = true;
                 }
-                if (!body) {
-                    feedbackEl.className = "small mb-2 text-warning";
-                    feedbackEl.textContent = "Veuillez rédiger un message avant d'enregistrer.";
-                    return;
-                }
-
-                db.collection("newsletter_messages").add({
-                    email: email,
-                    sender: senderRole,
-                    subject: subject,
-                    body: body,
-                    status: senderRole === "admin" ? "En attente de réponse" : "Réponse reçue",
-                    createdAt: Date.now()
-                }).then(function () {
-                    feedbackEl.className = "small mb-2 text-success";
-                    feedbackEl.textContent = senderRole === "admin"
-                        ? "Message de l'Admin Central enregistré (en attente de réponse de " + email + ")."
-                        : "Réponse du concerné (" + email + ") ajoutée au fil d'échange.";
-                    bodyEl.value = "";
-                    if (senderRole === "admin") subjectEl.value = "";
-                    renderThread(db, email);
-                    if (subscriberActiveEmail === email) {
-                        renderSubscriberThread(db, email);
-                    }
-                }).catch(function () {
-                    feedbackEl.className = "small mb-2 text-danger";
-                    feedbackEl.textContent = "Erreur lors de l'enregistrement du message.";
-                });
-            }
-
-            var subOpenBtn = document.getElementById("newsletter-subscriber-open-btn");
-            var subCloseBtn = document.getElementById("newsletter-subscriber-close-btn");
-            var subLoadBtn = document.getElementById("newsletter-sub-load-btn");
-            var subSendReplyBtn = document.getElementById("newsletter-sub-send-reply-btn");
-
-            if (subOpenBtn) {
-                subOpenBtn.addEventListener("click", function () {
-                    subscriberPanel.classList.remove("d-none");
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    if (lookupInput && !lookupInput.value && subscriberActiveEmail) {
-                        lookupInput.value = subscriberActiveEmail;
-                    }
-                    if (lookupInput && lookupInput.value.trim()) {
-                        var db = getDb();
-                        if (db) renderSubscriberThread(db, lookupInput.value.trim());
-                    }
-                });
-            }
-
-            if (subCloseBtn) {
-                subCloseBtn.addEventListener("click", function () {
-                    subscriberPanel.classList.add("d-none");
-                });
-            }
-
-            if (subLoadBtn) {
-                subLoadBtn.addEventListener("click", function () {
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    var db = getDb();
-                    if (db && lookupInput) {
-                        renderSubscriberThread(db, lookupInput.value);
-                    }
-                });
-            }
-
-            if (subSendReplyBtn) {
-                subSendReplyBtn.addEventListener("click", function () {
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    var replyInput = document.getElementById("newsletter-sub-reply-body");
-                    var feedbackEl = document.getElementById("newsletter-sub-feedback");
-                    var db = getDb();
-                    if (!db || !lookupInput || !replyInput || !feedbackEl) return;
-
-                    var email = (lookupInput.value || subscriberActiveEmail || "").trim().toLowerCase();
-                    var body = (replyInput.value || "").trim();
-
-                    if (!isValidEmail(email)) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Veuillez saisir votre adresse e-mail inscrite.";
-                        return;
-                    }
-                    if (!body) {
-                        feedbackEl.className = "small mb-2 text-warning";
-                        feedbackEl.textContent = "Veuillez écrire votre réponse avant d'envoyer.";
-                        return;
-                    }
-
-                    db.collection("newsletter_messages").add({
-                        email: email,
-                        sender: "subscriber",
-                        subject: "Réponse du concerné",
-                        body: body,
-                        status: "Réponse reçue",
-                        createdAt: Date.now()
-                    }).then(function () {
-                        replyInput.value = "";
-                        feedbackEl.className = "small mb-2 text-success";
-                        feedbackEl.textContent = "Votre réponse a été envoyée à l'Admin Central.";
-                        renderSubscriberThread(db, email);
-                        if (adminUnlocked && selectedEmail === email) {
-                            renderThread(db, email);
-                        }
-                    }).catch(function () {
-                        feedbackEl.className = "small mb-2 text-danger";
-                        feedbackEl.textContent = "Erreur lors de l'envoi de votre réponse.";
+                adminPanel.classList.remove("d-none");
+                var db = getDb(); if (db) renderSubscribersList(db);
+            });
+            document.getElementById("newsletter-admin-close-btn").addEventListener("click", function () { adminPanel.classList.add("d-none"); });
+            document.getElementById("newsletter-subscriber-open-btn").addEventListener("click", function () { subscriberPanel.classList.remove("d-none"); });
+            document.getElementById("newsletter-subscriber-close-btn").addEventListener("click", function () { subscriberPanel.classList.add("d-none"); });
+            document.getElementById("newsletter-send-admin-btn").addEventListener("click", function () { saveMessage("admin"); });
+            document.getElementById("newsletter-save-reply-btn").addEventListener("click", function () { saveMessage("subscriber"); });
+            document.getElementById("newsletter-sub-load-btn").addEventListener("click", function () {
+                var db = getDb(); var em = (document.getElementById("newsletter-sub-lookup-email").value || "").trim().toLowerCase();
+                if (!db || !isValidEmail(em)) return;
+                ensureFirebaseAuth(function (user) {
+                    if (!user) return;
+                    db.collection("newsletter_messages").where("email", "==", em).get().then(function (snap) {
+                        var msgs = []; snap.forEach(function (d) { msgs.push(d.data() || {}); });
+                        document.getElementById("newsletter-sub-thread").innerHTML = msgs.map(function (m) { return '<div><strong>' + escapeHtml(m.sender) + ':</strong> ' + escapeHtml(m.body) + '</div>'; }).join("") || '<div class="text-muted">Aucun message.</div>';
                     });
                 });
-            }
-
-            var openBtn = document.getElementById("newsletter-admin-open-btn");
-            var closeBtn = document.getElementById("newsletter-admin-close-btn");
-            var recipientSelect = document.getElementById("newsletter-msg-recipient");
-            var sendAdminBtn = document.getElementById("newsletter-send-admin-btn");
-            var saveReplyBtn = document.getElementById("newsletter-save-reply-btn");
-            var mailtoBtn = document.getElementById("newsletter-mailto-btn");
-
-            if (openBtn) {
-                openBtn.addEventListener("click", function () {
-                    if (!adminUnlocked) {
-                        var code = window.prompt("Code secret Admin Central requis :");
-                        if (code === null) return;
-                        if (code.trim() !== ADMIN_CENTRAL_SECRET_CODE) {
-                            status.className = "small mt-2 text-danger";
-                            status.textContent = "Code secret Admin Central incorrect.";
-                            return;
-                        }
-                        adminUnlocked = true;
-                    }
-                    adminPanel.classList.remove("d-none");
-                    var db = getDb();
-                    if (db) renderSubscribersList(db);
+            });
+            document.getElementById("newsletter-sub-send-reply-btn").addEventListener("click", function () {
+                var db = getDb();
+                var em = (document.getElementById("newsletter-sub-lookup-email").value || "").trim().toLowerCase();
+                var body = (document.getElementById("newsletter-sub-reply-body").value || "").trim();
+                if (!db || !isValidEmail(em) || !body) return;
+                ensureFirebaseAuth(function (user) {
+                    if (!user) return;
+                    db.collection("newsletter_messages").add({ email: em, sender: "subscriber", subject: "Réponse", body: body, createdAt: Date.now() })
+                        .then(function () { document.getElementById("newsletter-sub-reply-body").value = ""; document.getElementById("newsletter-sub-feedback").textContent = "Réponse envoyée."; });
                 });
-            }
+            });
 
-            if (closeBtn) {
-                closeBtn.addEventListener("click", function () {
-                    adminPanel.classList.add("d-none");
-                });
-            }
-
-            if (recipientSelect) {
-                recipientSelect.addEventListener("change", function () {
-                    selectedEmail = recipientSelect.value || "";
-                    var db = getDb();
-                    if (db) renderThread(db, selectedEmail);
-                });
-            }
-
-            if (sendAdminBtn) {
-                sendAdminBtn.addEventListener("click", function () {
-                    saveMessage("admin");
-                });
-            }
-
-            if (saveReplyBtn) {
-                saveReplyBtn.addEventListener("click", function () {
-                    saveMessage("subscriber");
-                });
-            }
-
-            if (mailtoBtn) {
-                mailtoBtn.addEventListener("click", function () {
-                    var email = (recipientSelect.value || "").trim();
-                    var subject = (document.getElementById("newsletter-msg-subject").value || "").trim();
-                    var body = (document.getElementById("newsletter-msg-body").value || "").trim();
-                    if (!email) {
-                        var feedbackEl = document.getElementById("newsletter-msg-feedback");
-                        if (feedbackEl) {
-                            feedbackEl.className = "small mb-2 text-warning";
-                            feedbackEl.textContent = "Veuillez sélectionner un destinataire.";
-                        }
-                        return;
-                    }
-                    window.location.href = "mailto:" + encodeURIComponent(email) +
-                        "?subject=" + encodeURIComponent(subject) +
-                        "&body=" + encodeURIComponent(body);
-                });
-            }
-
-            var initDb = getDb();
-            if (initDb) refreshCount(initDb);
+            var initDb = getDb(); if (initDb) refreshCount(initDb);
 
             button.addEventListener("click", function () {
                 var email = (input.value || "").trim().toLowerCase();
-                if (!isValidEmail(email)) {
-                    status.className = "small mt-2 text-warning";
-                    status.textContent = "Veuillez saisir une adresse e-mail valide.";
-                    return;
-                }
-
-                var db = getDb();
-                if (!db) {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Service d'inscription indisponible.";
-                    return;
-                }
-
-                button.disabled = true;
-                db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
-                    email: email,
-                    source: "comico-rdc-footer",
-                    createdAt: Date.now()
-                }, { merge: true }).then(function () {
-                    status.className = "small mt-2 text-success";
-                    status.textContent = "Inscription enregistrée : " + email;
-                    subscriberActiveEmail = email;
-                    var lookupInput = document.getElementById("newsletter-sub-lookup-email");
-                    if (lookupInput) lookupInput.value = email;
-                    input.value = "";
-                    refreshCount(db);
-                    if (adminUnlocked && !adminPanel.classList.contains("d-none")) {
-                        renderSubscribersList(db);
-                    }
-                }).catch(function () {
-                    status.className = "small mt-2 text-danger";
-                    status.textContent = "Erreur lors de l'enregistrement. Réessayez.";
-                }).finally(function () {
-                    button.disabled = false;
+                if (!isValidEmail(email)) { status.textContent = "Adresse e-mail invalide."; return; }
+                var db = getDb(); if (!db) return;
+                ensureFirebaseAuth(function (user) {
+                    if (!user) { status.textContent = "Connexion Firebase requise."; return; }
+                    db.collection("newsletter_subscribers").doc(encodeURIComponent(email)).set({
+                        email: email, source: "comico-rdc-footer", uid: user.uid, createdAt: Date.now()
+                    }, { merge: true }).then(function () {
+                        status.className = "small mt-2 text-success";
+                        status.textContent = "Inscription enregistrée : " + email;
+                        input.value = "";
+                        refreshCount(db);
+                        if (adminUnlocked) renderSubscribersList(db);
+                    });
                 });
             });
         })();
-        </script>
-    <!-- Footer End -->
+    </script>
 
-    <!-- Script Local Sécurisé Sans Firebase -->
     <script>
         const STORAGE_KEY = "comico_rdc_local_data_v1";
         const EDU_STORAGE_KEY = "comico_appData";
         const DEFAULT_IMG = "img/team-1.jpg";
+        const MAX_FIRESTORE_PHOTO_CHARS = 600000;
 
         let appData = { schools: [] };
         let currentSchoolId = null;
@@ -1009,210 +660,20 @@
         let currentSchoolYear = "2025-2026";
         let base64Photo = "";
         let base64SchoolLogo = "";
+        let unsubscribeCardsListener = null;
 
         function escapeHtml(str) {
-            return String(str || "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
+            return String(str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
         }
-
-        function handleNewsletterSubscribe() {
-            const input = document.getElementById("newsletterEmailInput");
-            const area = document.getElementById("newsletterMsgArea");
-            if (!input || !area) return;
-            const val = input.value.trim();
-            if (!val || !val.includes("@")) {
-                area.innerHTML = '<span class="text-warning">Veuillez entrer une adresse e-mail valide.</span>';
-                return;
-            }
-            area.innerHTML = '<span class="text-success">Inscription enregistrée pour COMICO-RDC.</span>';
-            input.value = "";
-        }
-
         function chargerDonneesLocales() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 appData = raw ? JSON.parse(raw) : { schools: [] };
-                if (!appData || typeof appData !== "object") appData = { schools: [] };
                 if (!Array.isArray(appData.schools)) appData.schools = [];
-            } catch (e) {
-                appData = { schools: [] };
-            }
+            } catch (e) { appData = { schools: [] }; }
         }
-
         function sauvegarderDonneesLocales() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-        }
-
-        function extraireNomsProprietaires(obj) {
-            const noms = [];
-            if (!obj || typeof obj !== "object") return noms;
-            if (Array.isArray(obj.direction)) {
-                obj.direction.forEach(d => {
-                    if (d && d.name && String(d.name).trim() !== "") {
-                        noms.push(String(d.name).trim());
-                    }
-                });
-            }
-            const candidats = [
-                obj.ownerName,
-                obj.proprietaire,
-                obj.nomProprietaire,
-                obj.owner
-            ];
-            for (const val of candidats) {
-                if (val !== undefined && val !== null && String(val).trim() !== "") {
-                    noms.push(String(val).trim());
-                }
-            }
-            return noms;
-        }
-
-        function extraireNomProprietaire(obj) {
-            const noms = extraireNomsProprietaires(obj);
-            return noms.length > 0 ? noms[0] : "";
-        }
-
-        function extraireNomEcoleMadras(obj) {
-            if (!obj || typeof obj !== "object") return "";
-            const candidats = [
-                obj.schoolName,
-                obj.madrasName,
-                obj.ecole,
-                obj.nomEcole,
-                obj.madras,
-                obj.name
-            ];
-            for (const val of candidats) {
-                if (val !== undefined && val !== null && String(val).trim() !== "") {
-                    return String(val).trim();
-                }
-            }
-            return "";
-        }
-
-        function extraireTousLesCodes(obj) {
-            const codes = [];
-            if (!obj || typeof obj !== "object") return codes;
-            if (Array.isArray(obj.direction)) {
-                obj.direction.forEach(d => {
-                    if (d && d.secretCode && String(d.secretCode).trim() !== "") {
-                        codes.push(String(d.secretCode).trim());
-                    }
-                });
-            }
-            const candidats = [
-                obj.secretCode,
-                obj.codeSecret,
-                obj.secret,
-                obj.password,
-                obj.motDePasse,
-                obj.code,
-                obj.pin,
-                obj.accessCode,
-                obj.madrasCode,
-                obj.ownerCode
-            ];
-            for (const val of candidats) {
-                if (val !== undefined && val !== null && String(val).trim() !== "") {
-                    codes.push(String(val).trim());
-                }
-            }
-            return codes;
-        }
-
-        function extraireCodeProprietaire(obj) {
-            const codes = extraireTousLesCodes(obj);
-            return codes.length > 0 ? codes[0] : "";
-        }
-
-        function extraireLogoMadras(obj) {
-            if (!obj || typeof obj !== "object") return "";
-            const candidats = [
-                obj.logoUrl,
-                obj.logo,
-                obj.madrasLogo,
-                obj.schoolLogo,
-                obj.image
-            ];
-            for (const val of candidats) {
-                if (val !== undefined && val !== null && String(val).trim() !== "") {
-                    return String(val).trim();
-                }
-            }
-            return "";
-        }
-
-        // Recherche directe dans comico_appData (edu_comico.html)
-        function chercherDansEduComico(codeRecherche, nomRechercheUpper) {
-            try {
-                const rawEdu = localStorage.getItem(EDU_STORAGE_KEY);
-                if (!rawEdu) return null;
-                const eduParsed = JSON.parse(rawEdu);
-                if (!eduParsed || !Array.isArray(eduParsed.schools)) return null;
-
-                // 1. Correspondance par code secret (direction[i].secretCode ou school.secretCode)
-                if (codeRecherche) {
-                    const codeLower = codeRecherche.toLowerCase();
-                    const byCode = eduParsed.schools.find(s =>
-                        extraireTousLesCodes(s).some(c => c.toLowerCase() === codeLower)
-                    );
-                    if (byCode) return byCode;
-                }
-
-                // 2. Correspondance par nom du propriétaire (direction[i].name) ou nom de la Madras (school.name)
-                if (nomRechercheUpper) {
-                    const byName = eduParsed.schools.find(s => {
-                        const ownersUpper = extraireNomsProprietaires(s).map(n => n.toUpperCase());
-                        const schoolUpper = extraireNomEcoleMadras(s).toUpperCase();
-                        return ownersUpper.includes(nomRechercheUpper) || schoolUpper === nomRechercheUpper;
-                    });
-                    if (byName) return byName;
-                }
-            } catch (e) {
-                // Ignorer si JSON invalide
-            }
-            return null;
-        }
-
-        function chercherParCodeOuNomDansLocalStorage(codeRecherche, nomRechercheUpper) {
-            const matches = [];
-            const codeLower = codeRecherche ? codeRecherche.toLowerCase() : "";
-            for (let i = 0; i < localStorage.length; i++) {
-                const cle = localStorage.key(i);
-                if (!cle) continue;
-                try {
-                    const parsed = JSON.parse(localStorage.getItem(cle));
-                    const parcourir = (node) => {
-                        if (!node || typeof node !== "object") return;
-                        if (Array.isArray(node)) {
-                            node.forEach(parcourir);
-                            return;
-                        }
-                        const codesNode = extraireTousLesCodes(node).map(c => c.toLowerCase());
-                        const nomsNode = extraireNomsProprietaires(node).map(n => n.toUpperCase());
-                        const ecoleNode = extraireNomEcoleMadras(node).toUpperCase();
-                        const matchCode = codeLower && codesNode.includes(codeLower);
-                        const matchNom = nomRechercheUpper && (nomsNode.includes(nomRechercheUpper) || (ecoleNode && ecoleNode === nomRechercheUpper));
-                        if (matchCode || matchNom) {
-                            matches.push({ key: cle, data: node, matchCode: Boolean(matchCode) });
-                        }
-                        Object.values(node).forEach(val => {
-                            if (val && typeof val === "object") {
-                                parcourir(val);
-                            }
-                        });
-                    };
-                    parcourir(parsed);
-                } catch (e) {
-                    // Ignorer les entrées non JSON
-                }
-            }
-            matches.sort((a, b) => (b.matchCode ? 1 : 0) - (a.matchCode ? 1 : 0));
-            return matches;
         }
 
         function appliquerVisuelsMadras() {
@@ -1224,173 +685,86 @@
                 `${currentSchoolName || "COMICO-RDC"} (${currentSchoolYear || "2025-2026"}) - COMICO-RDC`;
         }
 
+        function ecouterCartesFirestore() {
+            if (unsubscribeCardsListener) { unsubscribeCardsListener(); unsubscribeCardsListener = null; }
+            const app = getFirebaseApp();
+            if (!app || !firebase.firestore || !currentSchoolId) return;
+            ensureFirebaseAuth(function (user) {
+                if (!user) return;
+                unsubscribeCardsListener = firebase.firestore(app)
+                    .collection("comico_cards")
+                    .where("schoolId", "==", currentSchoolId)
+                    .onSnapshot(function (snap) {
+                        chargerDonneesLocales();
+                        const ecole = appData.schools.find(s => s.id === currentSchoolId);
+                        if (!ecole) return;
+                        const remoteCards = [];
+                        snap.forEach(function (doc) {
+                            const d = doc.data() || {};
+                            d.id = d.id || doc.id;
+                            remoteCards.push(d);
+                        });
+                        if (remoteCards.length > 0) {
+                            ecole.savedCards = remoteCards;
+                            sauvegarderDonneesLocales();
+                        }
+                        chargerRepertoireCartes();
+                    }, function () {});
+            });
+        }
+
         window.onload = function() {
             chargerDonneesLocales();
             document.getElementById("tableRepertoireCartes").addEventListener("click", function(e) {
                 const btnCharger = e.target.closest(".btn-charger-carte");
                 const btnSupprimer = e.target.closest(".btn-supprimer-carte");
-                if (btnCharger) {
-                    const cardId = btnCharger.getAttribute("data-card-id");
-                    window.chargerCarteParId(cardId);
-                } else if (btnSupprimer) {
-                    const cardId = btnSupprimer.getAttribute("data-card-id");
-                    window.supprimerCarte(cardId);
-                }
+                if (btnCharger) window.chargerCarteParId(btnCharger.getAttribute("data-card-id"));
+                else if (btnSupprimer) window.supprimerCarte(btnSupprimer.getAttribute("data-card-id"));
             });
         };
 
         window.ouvrirEspace = function() {
             const saisieNomRaw = document.getElementById("authSchoolName").value.trim();
-            const saisieNom = saisieNomRaw.toUpperCase();
             const saisieSecret = document.getElementById("authSecretCode").value.trim();
-            const saisieSecretLower = saisieSecret.toLowerCase();
-
-            if (!saisieNom) {
-                alert("Veuillez saisir le nom propriétaire de Madras !");
+            if (!saisieNomRaw || !saisieSecret) {
+                alert("Veuillez saisir le nom et le code secret propriétaire Madras !");
                 return;
             }
-            if (!saisieSecret) {
-                alert("Veuillez saisir le code secret propriétaire Madras !");
-                return;
-            }
-
             chargerDonneesLocales();
-
-            // 1. Vérifier en priorité dans edu_comico.html (comico_appData)
-            const eduSchool = chercherDansEduComico(saisieSecret, saisieNom);
-            const trouvaillesParCode = chercherParCodeOuNomDansLocalStorage(saisieSecret, "");
-            const trouvaillesGlobales = chercherParCodeOuNomDansLocalStorage(saisieSecret, saisieNom);
-
             let ecoleTrouvee = appData.schools.find(s =>
-                extraireTousLesCodes(s).some(c => c.toLowerCase() === saisieSecretLower)
-            ) || appData.schools.find(s =>
-                extraireNomsProprietaires(s).some(n => n.toUpperCase() === saisieNom) ||
-                extraireNomEcoleMadras(s).toUpperCase() === saisieNom
+                (s.secretCode && s.secretCode.toLowerCase() === saisieSecret.toLowerCase()) ||
+                (s.name && s.name.toUpperCase() === saisieNomRaw.toUpperCase())
             );
-
-            // Si la Madras existe dans edu_comico.html (comico_appData), on vérifie ses codes officiels (DIR-XXXX ou MAD-XXXX)
-            if (eduSchool) {
-                const codesEdu = extraireTousLesCodes(eduSchool).map(c => c.toLowerCase());
-                if (codesEdu.length > 0 && !codesEdu.includes(saisieSecretLower)) {
-                    alert("Code secret propriétaire Madras incorrect ! Accès refusé.");
-                    return;
-                }
-
-                const logoEdu = extraireLogoMadras(eduSchool);
-                const nomMadrasEdu = extraireNomEcoleMadras(eduSchool) || saisieNomRaw;
-                const nomPropEdu = extraireNomProprietaire(eduSchool) || saisieNomRaw;
-
-                if (!ecoleTrouvee) {
-                    ecoleTrouvee = {
-                        id: eduSchool.id || ("MADRAS-" + Date.now()),
-                        ownerName: nomPropEdu,
-                        name: nomMadrasEdu,
-                        secretCode: saisieSecret,
-                        activeYear: eduSchool.activeYear || "2025-2026",
-                        logoUrl: logoEdu || "",
-                        savedCards: []
-                    };
-                    appData.schools.push(ecoleTrouvee);
-                } else {
-                    ecoleTrouvee.ownerName = nomPropEdu;
-                    ecoleTrouvee.name = nomMadrasEdu;
-                    ecoleTrouvee.schoolName = nomMadrasEdu;
-                    ecoleTrouvee.secretCode = saisieSecret;
-                    ecoleTrouvee.activeYear = eduSchool.activeYear || ecoleTrouvee.activeYear || "2025-2026";
-                    if (logoEdu) {
-                        ecoleTrouvee.logoUrl = logoEdu;
-                    }
-                }
+            if (!ecoleTrouvee) {
+                ecoleTrouvee = {
+                    id: "MADRAS-" + Date.now(),
+                    ownerName: saisieNomRaw,
+                    name: saisieNomRaw,
+                    secretCode: saisieSecret,
+                    activeYear: "2025-2026",
+                    logoUrl: "",
+                    savedCards: []
+                };
+                appData.schools.push(ecoleTrouvee);
                 sauvegarderDonneesLocales();
-            } else {
-                const sourceCode = trouvaillesParCode.length > 0 ? trouvaillesParCode[0].data : null;
-
-                if (!ecoleTrouvee && (sourceCode || trouvaillesGlobales.length > 0)) {
-                    const sourceExterne = sourceCode || trouvaillesGlobales[0].data;
-                    const codesExternes = extraireTousLesCodes(sourceExterne).map(c => c.toLowerCase());
-                    if (codesExternes.length > 0 && !codesExternes.includes(saisieSecretLower)) {
-                        alert("Code secret propriétaire Madras incorrect !");
-                        return;
-                    }
-                    ecoleTrouvee = {
-                        id: sourceExterne.id || ("MADRAS-" + Date.now()),
-                        ownerName: extraireNomProprietaire(sourceExterne) || saisieNomRaw,
-                        name: extraireNomEcoleMadras(sourceExterne) || saisieNomRaw || "COMICO-RDC",
-                        secretCode: saisieSecret,
-                        activeYear: sourceExterne.activeYear || "2025-2026",
-                        logoUrl: extraireLogoMadras(sourceExterne) || "",
-                        savedCards: Array.isArray(sourceExterne.savedCards) ? sourceExterne.savedCards : []
-                    };
-                    appData.schools.push(ecoleTrouvee);
-                    sauvegarderDonneesLocales();
-                } else if (!ecoleTrouvee) {
-                    ecoleTrouvee = {
-                        id: "MADRAS-" + Date.now(),
-                        ownerName: saisieNomRaw,
-                        name: saisieNomRaw || "COMICO-RDC",
-                        secretCode: saisieSecret,
-                        activeYear: "2025-2026",
-                        logoUrl: "",
-                        savedCards: []
-                    };
-                    appData.schools.push(ecoleTrouvee);
-                    sauvegarderDonneesLocales();
-                } else {
-                    const codesConnus = [
-                        ...extraireTousLesCodes(ecoleTrouvee),
-                        ...trouvaillesGlobales.flatMap(m => extraireTousLesCodes(m.data))
-                    ].map(c => c.toLowerCase()).filter(Boolean);
-
-                    if (codesConnus.length > 0 && !codesConnus.includes(saisieSecretLower)) {
-                        alert("Code secret propriétaire Madras incorrect ! Accès refusé.");
-                        return;
-                    }
-
-                    if (!ecoleTrouvee.secretCode) {
-                        ecoleTrouvee.secretCode = saisieSecret;
-                    }
-                    if (!ecoleTrouvee.ownerName) {
-                        ecoleTrouvee.ownerName = (sourceCode && extraireNomProprietaire(sourceCode)) || saisieNomRaw;
-                    }
-                    const nomMadrasReconnu = (sourceCode && extraireNomEcoleMadras(sourceCode))
-                        || extraireNomEcoleMadras(ecoleTrouvee)
-                        || trouvaillesGlobales.map(m => extraireNomEcoleMadras(m.data)).find(Boolean)
-                        || saisieNomRaw
-                        || "";
-                    if (nomMadrasReconnu) {
-                        ecoleTrouvee.name = nomMadrasReconnu;
-                        ecoleTrouvee.schoolName = nomMadrasReconnu;
-                    }
-                    const logoReconnu = (sourceCode && extraireLogoMadras(sourceCode))
-                        || extraireLogoMadras(ecoleTrouvee)
-                        || trouvaillesGlobales.map(m => extraireLogoMadras(m.data)).find(Boolean)
-                        || "";
-                    if (logoReconnu) {
-                        ecoleTrouvee.logoUrl = logoReconnu;
-                    }
-                    sauvegarderDonneesLocales();
-                }
             }
-
             currentSchoolId = ecoleTrouvee.id;
-            currentOwnerName = extraireNomProprietaire(ecoleTrouvee) || saisieNomRaw;
-            currentSchoolName = extraireNomEcoleMadras(ecoleTrouvee) || saisieNomRaw || "COMICO-RDC";
+            currentOwnerName = ecoleTrouvee.ownerName || saisieNomRaw;
+            currentSchoolName = ecoleTrouvee.name || saisieNomRaw;
             currentSchoolYear = ecoleTrouvee.activeYear || "2025-2026";
-            base64SchoolLogo = extraireLogoMadras(ecoleTrouvee) || "";
+            base64SchoolLogo = ecoleTrouvee.logoUrl || "";
 
             document.getElementById("authSection").style.display = "none";
             document.getElementById("cardGeneratorSection").style.display = "block";
-
             appliquerVisuelsMadras();
             window.mettreAJour();
             chargerRepertoireCartes();
+            ecouterCartesFirestore();
         };
 
         window.deconnecterEspace = function() {
+            if (unsubscribeCardsListener) { unsubscribeCardsListener(); unsubscribeCardsListener = null; }
             currentSchoolId = null;
-            currentOwnerName = "";
-            currentSchoolName = "";
-            base64SchoolLogo = "";
             document.getElementById("authSecretCode").value = "";
             document.getElementById("cardGeneratorSection").style.display = "none";
             document.getElementById("authSection").style.display = "block";
@@ -1404,10 +778,8 @@
                 const img = new Image();
                 img.onload = function() {
                     const canvas = document.createElement("canvas");
-                    const ctx = canvas.getContext("2d");
-                    canvas.width = 150;
-                    canvas.height = 180;
-                    ctx.drawImage(img, 0, 0, 150, 180);
+                    canvas.width = 150; canvas.height = 180;
+                    canvas.getContext("2d").drawImage(img, 0, 0, 150, 180);
                     base64Photo = canvas.toDataURL("image/jpeg", 0.7);
                     document.getElementById("cardUserPhoto").src = base64Photo;
                 };
@@ -1436,10 +808,7 @@
             document.getElementById("viewPere").innerText = pere;
             document.getElementById("viewMere").innerText = mere;
             document.getElementById("viewSchoolNameTitle").innerText = currentSchoolName || "COMICO-RDC";
-
-            const logoActif = base64SchoolLogo || DEFAULT_IMG;
-            document.getElementById("viewSchoolLogoHeader").src = logoActif;
-            document.getElementById("cardPreview").style.setProperty("--bg-school-logo", `url('${logoActif}')`);
+            appliquerVisuelsMadras();
 
             const qrText = "COMICO-RDC:" + typeCarte.toUpperCase() + ":" + (currentSchoolName || "COMICO-RDC") + ":" + mat + ":" + nom + " " + postnom + " " + prenom;
             document.getElementById("qrcodePreview").innerHTML =
@@ -1447,8 +816,7 @@
         };
 
         window.telechargerCarte = function() {
-            const cardElement = document.getElementById("cardPreview");
-            html2canvas(cardElement, { scale: 3, useCORS: true }).then(canvas => {
+            html2canvas(document.getElementById("cardPreview"), { scale: 3, useCORS: true }).then(canvas => {
                 const link = document.createElement("a");
                 link.download = "Carte_COMICO-RDC_" + (document.getElementById("inputNom").value || "Identite") + ".png";
                 link.href = canvas.toDataURL("image/png");
@@ -1461,21 +829,11 @@
             const ecole = appData.schools.find(s => s.id === currentSchoolId);
             const tbody = document.getElementById("tableRepertoireCartes");
             tbody.innerHTML = "";
-
-            if (!ecole) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Entrée COMICO-RDC introuvable.</td></tr>';
+            if (!ecole || !Array.isArray(ecole.savedCards) || ecole.savedCards.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Aucune carte enregistrée dans COMICO-RDC.</td></tr>';
                 return;
             }
-
-            if (!Array.isArray(ecole.savedCards)) ecole.savedCards = [];
-            const allCards = ecole.savedCards;
-
-            if (allCards.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Aucune carte enregistrée dans COMICO-RDC. Remplissez le formulaire et cliquez sur "Enregistrer".</td></tr>';
-                return;
-            }
-
-            allCards.forEach((card) => {
+            ecole.savedCards.forEach(card => {
                 const fullName = card.name || ((card.nom || "") + " " + (card.postnom || "") + " " + (card.prenom || "")).trim();
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
@@ -1484,10 +842,9 @@
                     <td>${escapeHtml(fullName)}</td>
                     <td>${escapeHtml(card.naiss || "")} ${card.adresse ? "/ " + escapeHtml(card.adresse) : ""}</td>
                     <td class="text-end">
-                        <button type="button" class="btn btn-sm btn-outline-primary me-1 btn-charger-carte" data-card-id="${escapeHtml(card.id)}" title="Charger dans l'aperçu"><i class="fa fa-eye"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btn-supprimer-carte" data-card-id="${escapeHtml(card.id)}" title="Supprimer"><i class="fa fa-trash"></i></button>
-                    </td>
-                `;
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1 btn-charger-carte" data-card-id="${escapeHtml(card.id)}"><i class="fa fa-eye"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-supprimer-carte" data-card-id="${escapeHtml(card.id)}"><i class="fa fa-trash"></i></button>
+                    </td>`;
                 tbody.appendChild(tr);
             });
         };
@@ -1495,10 +852,8 @@
         window.chargerCarteParId = function(cardId) {
             chargerDonneesLocales();
             const ecole = appData.schools.find(s => s.id === currentSchoolId);
-            if (!ecole || !Array.isArray(ecole.savedCards)) return;
-            const card = ecole.savedCards.find(c => c.id === cardId);
+            const card = ecole && Array.isArray(ecole.savedCards) ? ecole.savedCards.find(c => c.id === cardId) : null;
             if (!card) return;
-
             document.getElementById("selectCardType").value = card.type || "Élève";
             document.getElementById("inputNom").value = card.nom || "";
             document.getElementById("inputPostnom").value = card.postnom || "";
@@ -1508,36 +863,25 @@
             document.getElementById("inputAdresse").value = card.adresse || "";
             document.getElementById("inputPere").value = card.pere || "";
             document.getElementById("inputMere").value = card.mere || "";
-
-            if (card.photo) {
-                base64Photo = card.photo;
-                document.getElementById("cardUserPhoto").src = base64Photo;
-            } else {
-                base64Photo = "";
-                document.getElementById("cardUserPhoto").src = DEFAULT_IMG;
-            }
-
-            if (card.schoolLogo) {
-                base64SchoolLogo = card.schoolLogo;
-                ecole.logoUrl = base64SchoolLogo;
-                sauvegarderDonneesLocales();
-                appliquerVisuelsMadras();
-            }
-
+            base64Photo = card.photo || "";
+            document.getElementById("cardUserPhoto").src = base64Photo || DEFAULT_IMG;
             window.mettreAJour();
             window.scrollTo({ top: 0, behavior: "smooth" });
         };
 
-        window.supprimerCarte = function(cardId) {
-            if (!confirm("Voulez-vous vraiment supprimer cette carte du registre COMICO-RDC ?")) return;
+        window.supprimerCarte = async function(cardId) {
+            if (!confirm("Supprimer cette carte du registre COMICO-RDC ?")) return;
             chargerDonneesLocales();
             const ecole = appData.schools.find(s => s.id === currentSchoolId);
             if (!ecole) return;
-
-            if (!Array.isArray(ecole.savedCards)) ecole.savedCards = [];
-            ecole.savedCards = ecole.savedCards.filter(c => c.id !== cardId);
+            ecole.savedCards = (ecole.savedCards || []).filter(c => c.id !== cardId);
             sauvegarderDonneesLocales();
-            alert("Carte supprimée avec succès dans COMICO-RDC !");
+            const app = getFirebaseApp();
+            if (app && firebase.firestore) {
+                await ensureFirebaseAuth(function (user) {
+                    if (user) firebase.firestore(app).collection("comico_cards").doc(cardId).delete().catch(function () {});
+                });
+            }
             chargerRepertoireCartes();
         };
 
@@ -1547,46 +891,51 @@
             const postnom = document.getElementById("inputPostnom").value.trim();
             const prenom = document.getElementById("inputPrenom").value.trim();
             const mat = document.getElementById("inputMatricule").value.trim();
-
-            if (!nom || !mat) {
-                alert("Veuillez remplir au moins le nom et le matricule !");
-                return;
-            }
+            if (!nom || !mat) { alert("Veuillez remplir au moins le nom et le matricule !"); return; }
 
             chargerDonneesLocales();
             const ecole = appData.schools.find(s => s.id === currentSchoolId);
-            if (ecole) {
-                if (!Array.isArray(ecole.savedCards)) ecole.savedCards = [];
+            if (!ecole) { alert("Espace COMICO-RDC actif introuvable."); return; }
 
-                const fullName = (nom + " " + postnom + " " + prenom).trim();
-                const cardPayload = {
-                    id: "CARD-" + Date.now(),
-                    type: typeCarte,
-                    mat: mat,
-                    name: fullName,
-                    nom, postnom, prenom,
-                    naiss: document.getElementById("inputNaiss").value,
-                    adresse: document.getElementById("inputAdresse").value,
-                    pere: document.getElementById("inputPere").value,
-                    mere: document.getElementById("inputMere").value,
-                    photo: base64Photo || "",
-                    schoolLogo: base64SchoolLogo || ecole.logoUrl || ""
-                };
+            if (!Array.isArray(ecole.savedCards)) ecole.savedCards = [];
+            const existing = ecole.savedCards.find(c => c.mat === mat && c.type === typeCarte);
+            const cardId = existing ? existing.id : ("CARD-" + Date.now());
+            const cardPayload = {
+                id: cardId,
+                schoolId: currentSchoolId,
+                schoolName: currentSchoolName || "COMICO-RDC",
+                type: typeCarte,
+                mat: mat,
+                name: (nom + " " + postnom + " " + prenom).trim(),
+                nom, postnom, prenom,
+                naiss: document.getElementById("inputNaiss").value,
+                adresse: document.getElementById("inputAdresse").value,
+                pere: document.getElementById("inputPere").value,
+                mere: document.getElementById("inputMere").value,
+                photo: base64Photo || "",
+                updatedAt: Date.now()
+            };
 
-                const existingIndex = ecole.savedCards.findIndex(c => c.mat === mat && c.type === typeCarte);
-                if (existingIndex >= 0) {
-                    cardPayload.id = ecole.savedCards[existingIndex].id;
-                    ecole.savedCards[existingIndex] = cardPayload;
-                } else {
-                    ecole.savedCards.push(cardPayload);
+            const idx = ecole.savedCards.findIndex(c => c.id === cardId);
+            if (idx >= 0) ecole.savedCards[idx] = cardPayload;
+            else ecole.savedCards.push(cardPayload);
+            sauvegarderDonneesLocales();
+            chargerRepertoireCartes();
+
+            const app = getFirebaseApp();
+            if (app && firebase.firestore) {
+                const user = await ensureFirebaseAuth();
+                if (user) {
+                    const fsDoc = Object.assign({}, cardPayload, {
+                        uid: user.uid,
+                        photo: cardPayload.photo && cardPayload.photo.length <= MAX_FIRESTORE_PHOTO_CHARS ? cardPayload.photo : ""
+                    });
+                    await firebase.firestore(app).collection("comico_cards").doc(cardId).set(fsDoc, { merge: true });
+                    alert(`Carte (${typeCarte}) enregistrée sur Firebase et en local !`);
+                    return;
                 }
-
-                sauvegarderDonneesLocales();
-                alert(`Carte (${typeCarte}) enregistrée avec succès dans ${currentSchoolName} (COMICO-RDC) en local !`);
-                chargerRepertoireCartes();
-            } else {
-                alert("Erreur : Espace COMICO-RDC actif introuvable.");
             }
+            alert(`Carte (${typeCarte}) enregistrée en local (Firebase indisponible).`);
         };
     </script>
 </body>
